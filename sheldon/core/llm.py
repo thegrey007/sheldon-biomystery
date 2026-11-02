@@ -80,7 +80,9 @@ PRICING: dict[str, tuple[float, float]] = {
     "gpt-5.4": (2.50, 15.00),
     "gpt-5.4-mini": (0.75, 4.50),
     "gpt-5.4-nano": (0.20, 1.25),
-    # Direct Anthropic.
+    # Direct Anthropic. Opus 5.5 under both its API id and the proxy's alias.
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-opus-5.5": (4.00, 20.00),
     "claude-opus-5": (5.00, 25.00),
     "claude-opus-4-8": (5.00, 25.00),
     "claude-sonnet-5": (3.00, 15.00),
@@ -94,6 +96,8 @@ DEFAULT_MODEL = "gpt-5.6-terra"
 # Models where thinking is adaptive and sampling params are rejected.
 # Everything current falls here; kept explicit so an older model still works.
 _ADAPTIVE_THINKING = {
+    "claude-opus-5-5",
+    "claude-opus-5.5",
     "claude-opus-5",
     "claude-opus-4-8",
     "claude-opus-4-7",
@@ -203,8 +207,26 @@ class AnthropicBackend(Backend):
 
     async def call(self, req: dict[str, Any], schema: type[BaseModel] | None) -> LLMResult:
         if schema is not None:
-            resp = await self.client.messages.parse(output_format=schema, **req)
-            parsed = getattr(resp, "parsed_output", None)
+            try:
+                # `parse` takes no `cache_control` keyword (anthropic 2.3); the
+                # field still goes on the wire through extra_body.
+                kw = {k: v for k, v in req.items() if k != "cache_control"}
+                if "cache_control" in req:
+                    kw["extra_body"] = {"cache_control": req["cache_control"]}
+                resp = await self.client.messages.parse(output_format=schema, **kw)
+                parsed = getattr(resp, "parsed_output", None)
+            except Exception as e:
+                # A LiteLLM proxy's /v1/messages (the genie one, in front of
+                # Databricks) rejects structured output for Claude. Ask with the
+                # schema in the prompt and validate the reply, as OpenAIBackend does.
+                if not _is_response_format_error(e):
+                    raise
+                log.info("structured output rejected; retrying with the schema in the prompt")
+                messages = [*req["messages"][:-1], _append_schema_block(req["messages"][-1], schema)]
+                resp = await self.client.messages.create(**{**req, "messages": messages})
+                text = "".join(getattr(b, "text", "") or "" for b in resp.content
+                               if getattr(b, "type", "") == "text")
+                parsed = _parse_json_into(schema, text)
         else:
             if req["max_tokens"] >= 32000:
                 # Large max_tokens needs streaming or the request can time out.
@@ -251,7 +273,8 @@ class OpenAIBackend(Backend):
 
       server tools     `web_search` / `web_fetch` have no equivalent; dropped
                        with a warning, so a browsing run fails loudly
-      thinking/effort  no portable equivalent across proxied models
+      thinking         no portable equivalent across proxied models; effort
+                       is passed as reasoning_effort for Claude models only
       cache_control    OpenAI-compatible endpoints cache automatically
     """
 
@@ -370,6 +393,13 @@ class OpenAIBackend(Backend):
         tools = self._tools(req.get("tools"))
         if tools:
             params["tools"] = tools
+        # Only Claude models carry output_config (see _ADAPTIVE_THINKING);
+        # LiteLLM maps reasoning_effort onto their effort. Without it Opus 5.5
+        # runs at its default, medium. gpt-5.x never gets here: the proxy
+        # rejects reasoning_effort with function tools on chat completions.
+        effort = (req.get("output_config") or {}).get("effort")
+        if effort:
+            params["reasoning_effort"] = effort
         if schema is not None:
             params["response_format"] = {
                 "type": "json_schema",
@@ -394,7 +424,18 @@ class OpenAIBackend(Backend):
                 *params["messages"][:-1],
                 _append_schema_hint(params["messages"][-1], schema),
             ]
-            resp = await self.client.chat.completions.create(**params)
+            try:
+                resp = await self.client.chat.completions.create(**params)
+            except Exception as e2:
+                # LiteLLM translates both modes for Anthropic into forced tool
+                # use, which newer Claude models reject. The hint is already in
+                # the prompt and the reply is validated below, so ask in plain
+                # text.
+                if not _is_response_format_error(e2):
+                    raise
+                log.info("json_object rejected too; retrying with the schema in the prompt only")
+                del params["response_format"]
+                resp = await self.client.chat.completions.create(**params)
 
         choice = resp.choices[0]
         message = choice.message
@@ -460,15 +501,26 @@ class OpenAIBackend(Backend):
 
 def _is_response_format_error(e: Exception) -> bool:
     blob = str(e).lower()
-    return "response_format" in blob or "json_schema" in blob
+    return "response_format" in blob or "json_schema" in blob or "structured output" in blob
 
 
 def _append_schema_hint(message: dict[str, Any], schema: type[BaseModel]) -> dict[str, Any]:
     hint = (
-        "\n\nReply with JSON only, matching this schema:\n"
+        # Not "Reply with JSON only": the genie LiteLLM proxy answers that
+        # phrasing with a 500 ("Invalid response object") on Claude.
+        "\n\nYour reply must be a single JSON object that matches this JSON Schema:\n"
         + json.dumps(schema.model_json_schema())
     )
     return {**message, "content": f"{message.get('content', '')}{hint}"}
+
+
+def _append_schema_block(message: dict[str, Any], schema: type[BaseModel]) -> dict[str, Any]:
+    """`_append_schema_hint` for an Anthropic message, whose content may be blocks."""
+    content = message.get("content")
+    if isinstance(content, str):
+        return _append_schema_hint(message, schema)
+    hint = _append_schema_hint({"content": ""}, schema)["content"].lstrip()
+    return {**message, "content": [*(content or []), {"type": "text", "text": hint}]}
 
 
 def _parse_json_into(schema: type[BaseModel], text: str) -> BaseModel | None:

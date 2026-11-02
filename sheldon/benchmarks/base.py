@@ -73,6 +73,10 @@ class Benchmark(ABC):
     #: `-p offer_tools=false` still overrides this, which is the control arm that
     #: measures codex with nothing but its own tools.
     probes_essential: ClassVar[bool] = False
+    #: Whether a lone read-only file in the workspace is a starting program to
+    #: improve (skydiscover's seed). A benchmark whose workspace holds evidence
+    #: instead -- one data file is not a program -- sets this False.
+    seeds_program: ClassVar[bool] = True
     #: one-line description shown by `sheldon ls`
     blurb: ClassVar[str] = ""
 

@@ -1,0 +1,28 @@
+# Smoke test for BioMysteryBench: one small task, one round, $1. Checks that
+# Opus 5.5 gets through the proxy (structured output, tools, effort high), that
+# the isolated shell sees the data, and that the judge returns a verdict.
+#
+#   docker/biomystery/run.sh run -c configs/experiments/096_biomystery_smoke.yaml
+#
+# hb041 is a 0.3 MB methylation matrix ("what fruit?") that plain Claude Code
+# solved in 15 of 15 runs, so a wrong answer here points at the harness.
+extends: 095_biomystery_sheldon_mixed10.yaml
+
+split: full
+tasks: hb041
+effort: high
+
+max_rounds: 1
+max_usd: 1
+max_seconds: 1800
+concurrency: 1
+
+tag: exp096
+notes: >-
+  BioMysteryBench smoke test: hb041, sheldon session mode on claude-opus-5.5,
+  effort high, isolated shell, one round, $1.
+
+params:
+  rounds: 1
+  n_initial: 2
+  select_k: 2

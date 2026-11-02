@@ -6,6 +6,7 @@ Add a benchmark: drop a module in here, decorate the class with
 
 from sheldon.benchmarks import (  # noqa: F401
     arc_agi,
+    biomystery,
     dockstring,
     med_dx,
     orca_bench,

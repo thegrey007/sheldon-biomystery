@@ -121,6 +121,8 @@ class Run:
         ws = self.workspace()
         if not ws or not Path(ws).is_dir():
             return ""
+        if not getattr(self.ctx.benchmark, "seeds_program", True):
+            return ""
         seeded = sorted(p for p in Path(ws).iterdir() if p.is_file() and not p.stat().st_mode & 0o222)
         return str(seeded[0]) if len(seeded) == 1 else ""
 

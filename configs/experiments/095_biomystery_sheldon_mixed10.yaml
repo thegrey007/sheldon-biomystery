@@ -1,0 +1,63 @@
+# BioMysteryBench, sheldon session mode on claude-opus-5.5, ten problems: five that some
+# expert solved and five that none did, each archive at most 2 GB (`MIXED10`
+# in sheldon/benchmarks/biomystery.py says how they were picked).
+#
+#   ./scripts/prepare_biomysterybench.py --split mixed10
+#   docker/biomystery/run.sh run -c configs/experiments/095_biomystery_sheldon_mixed10.yaml
+#
+# Inside docker/biomystery/ only: `isolate` needs bubblewrap, and without it
+# the agent's shell can read meta/problems.csv, which holds every rubric.
+#
+# The limits follow Vals AI's BioMysteryBench harness where they map: four
+# hours of wall clock per task, and a binary judge told
+# to flag cheating. Spend binds before rounds do.
+#
+# probes: [] -- the benchmark's own run_shell is the tool. web_search and
+# web_fetch are Anthropic server tools and are dropped on an OpenAI-compatible
+# endpoint in any case.
+extends: ../default.yaml
+
+benchmark: biomysterybench
+split: mixed10
+method: sheldon
+engine: toolloop
+model: claude-opus-5.5
+# Not gpt-5.6-terra, the paper's model: the genie LiteLLM proxy rejects function
+# tools with reasoning_effort for every gpt-5.x on /v1/chat/completions, the only
+# endpoint the openai backend speaks. Claude through the same proxy accepts both.
+#
+# provider: anthropic -- the proxy's /v1/messages route, reached through
+# ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY in .env. On these data Opus 5.5 often
+# answers with a redacted_thinking block, which the chat-completions route cannot
+# translate (a 500, "Invalid response object"); /v1/messages carries it.
+provider: anthropic
+
+max_rounds: null
+max_calls: null
+max_usd: 10
+max_seconds: 14400
+# Ten tasks; a handful of alignments at once is what a laptop's Docker VM holds.
+concurrency: 4
+
+tag: exp095
+notes: >-
+  BioMysteryBench mixed10 (5 human-solvable, 5 human-difficult, <=2 GB each),
+  sheldon session mode on claude-opus-5.5, isolated shell, $10 and 4 h per task.
+
+params:
+  mode: session
+  rounds: 6
+  n_initial: 5
+  select_k: 5
+  # Analysis here is many shell commands -- install, index, align, call,
+  # count -- and the stage defaults were sized for one evaluator run each.
+  explore_probe_calls: 20
+  candidate_analysis_probe_calls: 30
+  comparative_analysis_probe_calls: 15
+  finalize_probe_calls: 20
+  probes: []
+  benchmark_opts:
+    isolate: true
+    proxy: http://127.0.0.1:8888
+    judge_model: claude-opus-5.5
+    shell_timeout: 1800
