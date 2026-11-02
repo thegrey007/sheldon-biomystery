@@ -204,8 +204,12 @@ class AnthropicBackend(Backend):
         if api_key:
             kwargs["api_key"] = api_key
         self.client = anthropic.AsyncAnthropic(**kwargs)
+        #: Behind a proxy (ANTHROPIC_BASE_URL), see `_mark_tool_results`.
+        self.proxied = bool(os.environ.get("ANTHROPIC_BASE_URL"))
 
     async def call(self, req: dict[str, Any], schema: type[BaseModel] | None) -> LLMResult:
+        if self.proxied:
+            req = {**req, "messages": _mark_tool_results(req["messages"])}
         if schema is not None:
             try:
                 # `parse` takes no `cache_control` keyword (anthropic 2.3); the
@@ -514,6 +518,39 @@ def _append_schema_hint(message: dict[str, Any], schema: type[BaseModel]) -> dic
         + json.dumps(schema.model_json_schema())
     )
     return {**message, "content": f"{message.get('content', '')}{hint}"}
+
+
+#: Appended to a tool-result turn; see `_mark_tool_results`.
+_TOOL_RESULTS_NOTE = "(tool results above)"
+
+
+def _mark_tool_results(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give each tool-result turn that answers a text-plus-tool_use turn a text block.
+
+    The genie LiteLLM proxy reaches Claude through Databricks in chat-completions
+    form, and an assistant turn holding text and a tool call comes back from that
+    round trip with the text after the tool result: the conversation then ends on
+    the assistant, and Opus 5.5 rejects it as prefill (400). A user text block
+    after the results keeps the user turn last. It is applied to every such turn
+    on every request, so the history each later call sends is the same prefix --
+    an edit made only on the latest turn would invalidate the thinking blocks
+    that followed it.
+    """
+    out: list[dict[str, Any]] = []
+    for i, m in enumerate(messages):
+        prev = messages[i - 1] if i else None
+        content = m.get("content")
+        if (
+            m.get("role") == "user" and isinstance(content, list)
+            and any(b.get("type") == "tool_result" for b in content)
+            and not any(b.get("type") == "text" for b in content)
+            and prev is not None and prev.get("role") == "assistant"
+            and isinstance(prev.get("content"), list)
+            and {"text", "tool_use"} <= {b.get("type") for b in prev["content"]}
+        ):
+            m = {**m, "content": [*content, {"type": "text", "text": _TOOL_RESULTS_NOTE}]}
+        out.append(m)
+    return out
 
 
 def _append_schema_block(message: dict[str, Any], schema: type[BaseModel]) -> dict[str, Any]:
