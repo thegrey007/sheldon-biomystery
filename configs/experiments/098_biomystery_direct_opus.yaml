@@ -1,0 +1,26 @@
+# Baseline for 097: the same eight BioMysteryBench problems, the same model,
+# shell, sandbox, egress proxy, judge and budget, with `direct` -- one agent
+# given the question and run_shell, working until it answers -- in place of
+# sheldon's hypothesis loop.
+#
+#   docker/biomystery/run.sh run -c configs/experiments/098_biomystery_direct_opus.yaml
+#
+# The sandbox is the benchmark's (095: isolate), attached to the shell by the
+# runner for every method, so the answer key is out of reach here as in 097.
+extends: 097_biomystery_sheldon_8.yaml
+
+method: direct
+
+tag: exp098
+notes: >-
+  Baseline for exp097: direct (single agent, run_shell) on claude-opus-5.5,
+  effort high, same 8 tasks, sandbox, judge and $5 per task, one run each.
+
+params:
+  engine_params:
+    # toolloop's default is 4 tool calls; analyses here run to dozens. Let the
+    # $5 and four hours bind instead.
+    max_steps: 200
+    # When the budget ends the run mid-analysis, one more call asks for the
+    # answer, as sheldon's finalize stage does after a budget stop.
+    finish_on_budget: true

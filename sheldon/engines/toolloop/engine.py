@@ -66,6 +66,7 @@ class ToolLoopEngine(Engine):
             should_continue=lambda _i: ctx.budget.ok(),
             on_usage=ctx.budget.charge,
             tag=tag,
+            finish_on_budget=bool(self.param("finish_on_budget", False)),
         )
         ctx.trace.log(
             "engine.done", engine=self.name, tag=tag,

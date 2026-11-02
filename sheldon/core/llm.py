@@ -393,6 +393,8 @@ class OpenAIBackend(Backend):
         tools = self._tools(req.get("tools"))
         if tools:
             params["tools"] = tools
+            if (req.get("tool_choice") or {}).get("type") == "none":
+                params["tool_choice"] = "none"
         # Only Claude models carry output_config (see _ADAPTIVE_THINKING);
         # LiteLLM maps reasoning_effort onto their effort. Without it Opus 5.5
         # runs at its default, medium. gpt-5.x never gets here: the proxy
@@ -689,6 +691,7 @@ class LLM:
         on_usage: Callable[[Usage], None] | None = None,
         history: list[dict[str, Any]] | None = None,
         tag: str = "",
+        finish_on_budget: bool = False,
     ) -> ConverseResult:
         """Run a tool-calling loop and return everything that happened.
 
@@ -716,6 +719,11 @@ class LLM:
         before spending another call. Pair it with `on_usage`, which fires after
         every turn — without that the caller only learns the cost once the loop
         is over, and `should_continue` has nothing to gate on.
+
+        `finish_on_budget` makes the same closing call when `should_continue`
+        ended the loop mid-tool-call, at the cost of one call past the budget.
+        A single-agent baseline otherwise ends a budget-bound run with no answer,
+        where sheldon's finalize stage still writes one.
         """
         model = model or self.model
         messages = _continue(history or [], prompt)
@@ -806,12 +814,18 @@ class LLM:
         else:
             stopped_by = "max_iterations"
 
-        if (
-            finish
-            and stopped_by == "max_iterations"
+        cut_by_ceiling = (
+            stopped_by == "max_iterations"
             and not (last.text if last else "").strip()
             and (should_continue is None or should_continue(iteration))
-        ):
+        )
+        # Stopped on budget after a tool turn: any text is preamble ("let me
+        # check..."), not an answer.
+        cut_by_budget = (
+            finish_on_budget and stopped_by == "budget"
+            and last is not None and last.stop_reason == "tool_use"
+        )
+        if finish and (cut_by_ceiling or cut_by_budget):
             # Append to the trailing tool_result message rather than adding a
             # second user turn — consecutive same-role messages are not
             # portable across providers.
@@ -834,13 +848,17 @@ class LLM:
                 cache_prompt=True,
             )
             req["messages"] = messages
+            # The transcript holds tool_use blocks, which Anthropic accepts only
+            # with the tools defined; `none` keeps this turn tool-free.
+            req["tools"] = tools
+            req["tool_choice"] = {"type": "none"}
             last = await self._cached(req, None, tag)
             usage += last.usage
             if on_usage is not None:
                 on_usage(last.usage)
             messages = [*messages, {"role": "assistant", "content": last.content}]
             iteration += 1
-            stopped_by = "max_iterations+finish"
+            stopped_by = f"{stopped_by}+finish"
 
         return ConverseResult(
             text=last.text if last else "",
