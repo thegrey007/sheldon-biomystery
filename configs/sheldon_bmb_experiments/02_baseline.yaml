@@ -1,19 +1,20 @@
-# Baseline for 097: the same eight BioMysteryBench problems, the same model,
+# Baseline for 01_sheldon.yaml: the same eight BioMysteryBench problems, the same model,
 # shell, sandbox, egress proxy, judge and budget, with `direct` -- one agent
 # given the question and run_shell, working until it answers -- in place of
 # sheldon's hypothesis loop.
 #
-#   docker/biomystery/run.sh run -c configs/experiments/098_biomystery_direct_opus.yaml
+#   docker/biomystery/run.sh run -c configs/sheldon_bmb_experiments/02_baseline.yaml
 #
-# The sandbox is the benchmark's (095: isolate), attached to the shell by the
-# runner for every method, so the answer key is out of reach here as in 097.
-extends: 097_biomystery_sheldon_8.yaml
+# The sandbox is the benchmark's (base.yaml: isolate), attached to the shell by the
+# runner for every method, so the answer key is out of reach here as in 01_sheldon.yaml.
+extends: 01_sheldon.yaml
 
 method: direct
 
+# The tag names the run folder; kept from when this file was experiments/098.
 tag: exp098
 notes: >-
-  Baseline for exp097: direct (single agent, run_shell) on claude-opus-5.5,
+  Baseline for 01_sheldon: direct (single agent, run_shell) on claude-opus-5.5,
   effort high, same 8 tasks, sandbox, judge and $5 per task, one run each.
 
 params:

@@ -2,7 +2,7 @@
 # Run sheldon inside the BioMysteryBench container. Arguments go to `sheldon`.
 #
 #   docker/biomystery/run.sh check -b biomysterybench
-#   docker/biomystery/run.sh run -c configs/experiments/095_biomystery_sheldon_mixed10.yaml
+#   docker/biomystery/run.sh run -c configs/sheldon_bmb_experiments/base.yaml
 #   docker/biomystery/run.sh report
 #   REBUILD=1 docker/biomystery/run.sh ...      # after editing the Dockerfile
 #

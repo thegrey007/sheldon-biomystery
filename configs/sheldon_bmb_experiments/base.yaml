@@ -3,7 +3,7 @@
 # in sheldon/benchmarks/biomystery.py says how they were picked).
 #
 #   ./scripts/prepare_biomysterybench.py --split mixed10
-#   docker/biomystery/run.sh run -c configs/experiments/095_biomystery_sheldon_mixed10.yaml
+#   docker/biomystery/run.sh run -c configs/sheldon_bmb_experiments/base.yaml
 #
 # Inside docker/biomystery/ only: `isolate` needs bubblewrap, and without it
 # the agent's shell can read meta/problems.csv, which holds every rubric.

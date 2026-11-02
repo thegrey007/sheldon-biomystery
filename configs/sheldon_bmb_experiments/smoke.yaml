@@ -2,11 +2,11 @@
 # Opus 5.5 gets through the proxy (structured output, tools, effort high), that
 # the isolated shell sees the data, and that the judge returns a verdict.
 #
-#   docker/biomystery/run.sh run -c configs/experiments/096_biomystery_smoke.yaml
+#   docker/biomystery/run.sh run -c configs/sheldon_bmb_experiments/smoke.yaml
 #
 # hb041 is a 0.3 MB methylation matrix ("what fruit?") that plain Claude Code
 # solved in 15 of 15 runs, so a wrong answer here points at the harness.
-extends: 095_biomystery_sheldon_mixed10.yaml
+extends: base.yaml
 
 split: full
 tasks: hb041

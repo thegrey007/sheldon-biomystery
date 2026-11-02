@@ -1,7 +1,7 @@
 # BioMysteryBench, sheldon session mode on claude-opus-5.5 (effort high), eight
 # problems, one run each, $5 per task.
 #
-#   docker/biomystery/run.sh run -c configs/experiments/097_biomystery_sheldon_8.yaml
+#   docker/biomystery/run.sh run -c configs/sheldon_bmb_experiments/01_sheldon.yaml
 #
 # The eight: hb041 and hb048, which plain Claude Code solved in 27 of 30 runs
 # (agent_traces_readable/), then three human-solvable and three human-difficult
@@ -9,8 +9,8 @@
 # The same eight are used for the direct (no-loop) baselines.
 #
 # Everything else -- the isolated shell, the egress proxy, the Opus judge, the
-# /v1/messages route -- comes from 095. Smoke-tested by 096 on hb041.
-extends: 095_biomystery_sheldon_mixed10.yaml
+# /v1/messages route -- comes from base.yaml. Smoke-tested by smoke.yaml on hb041.
+extends: base.yaml
 
 split: full
 tasks: hb041,hb048,hb003,recn4p43tkgazjeqy,recoyp6qrymldcjle,hb030,recx4bsaa5zoxy3nv,hb021
@@ -18,12 +18,14 @@ effort: high
 
 # Spend binds first: at $5 a round costs roughly $1 per hypothesis tested, so
 # max_rounds is a ceiling more than a target. A task can run over by the calls
-# already in flight when the limit is reached (096: $1.09 against $1).
+# already in flight when the limit is reached (smoke.yaml: $1.09 against $1).
 max_rounds: 4
 max_usd: 5
 max_seconds: 14400
 concurrency: 4
 
+# The tag names the run folder; kept from when this file was experiments/097 so
+# the first run (runs/*__exp097__*) still resumes.
 tag: exp097
 notes: >-
   BioMysteryBench 8 tasks (hb041, hb048, 3 human-solvable, 3 human-difficult),
@@ -32,7 +34,7 @@ notes: >-
 
 params:
   rounds: 4
-  # Three hypotheses, not 095's five: a hypothesis's local loop cost ~$0.46 on
+  # Three hypotheses, not base.yaml's five: a hypothesis's local loop cost ~$0.46 on
   # hb041, so five a round leaves room for ~1.5 rounds in $5 and three for ~3,
   # and the revise-and-return-to-the-data loop is what this run is meant to see.
   n_initial: 3
