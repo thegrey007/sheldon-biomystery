@@ -180,6 +180,35 @@ After a claim is taken, the pieces it will probably remove count for less. So a 
 
 ---
 
+### 7.3 Half-cut score (`pick_score: survive`, config 57)
+
+Config 57 also writes 9 tests and runs 5 per round (55/56: 12 and 8).
+
+Problem seen in the 6-task runs: a which-test is worth n−1 under 7.2 (recsvh t1: 30.0; hb003's lean which-tests: 17.5–18.0), while a number test is worth about 1.5. So which-tests were always picked, and one answer settled the task (recsvh: 31 → 1 in round 1, SBS3 gone; hb003 round 4: 36 → 1, ITGAV gone).
+
+Each rule's term is now discounted by the chance the answer is among what it touches:
+
+  score = Σ_r P(r) · Σ_{p touched by r} w(p, r) · (1 − f_r)
+
+with w = 1 rule-out, ½ weaken, and f_r the share of the group's live odds rule r touches (weakened pieces counted in full). Under equal odds f_r = touched / live.
+
+| Test | 7.2 | survive |
+|---|---|---|
+| recsvh t1, strong which, 31 live | 30.0 | 0.97 |
+| hb003 t47, lean which, 36 live | 17.5 | 0.49 |
+| recsvh t2, number test | 1.58 | 0.54 |
+| a two-answer test ruling out half either way, 31 live | 15.5 | 7.75 |
+
+Offline re-score of the recorded tests (`old` reproduces the logged scores exactly): the which-tests fall from first place to about the level of the number tests, but the picker still fills 8 slots, so recsvh t1 would still be picked (3rd), and in hb003 round 4 (9 of 12 written were which-tests) 6 still would. The score only reorders; keeping such tests out depends on the writer writing better ones (`test_guidance`, and the survive line in the writer's prompt).
+
+`test_guidance: true` adds three writer bullets: not seeing something (zero, absent, missing, not significant) is not evidence against unless the test would clearly have seen it; ask for a number or a cut that keeps about half rather than the top of a ranking, no narrow tests early; no near-copies that differ only in a filter, cut-off, normalisation or pseudocount. It also makes the which-test rule "not one of the listed pieces" touch nothing (it used to strike every listed piece: recx4 t25 "none" struck MBNL1).
+
+### 7.4 Answer kinds (`test_kinds`, configs 58a / 58b)
+
+In the 12 runs of 55/56 (378 tests run), per kind: yes/no 35 run, 21 robust, 14 touched only wrong candidates, 2 hit the right answer; category 33 / 19 / 15 / 4 (all hb028 "not significant"); number 265 / 107 / 57 / 8 (42 robust answers marked no one); name 6 / 5 / 5 / 0; which 39 / 6 / 0 / 6. Which-tests hurt every time they were robust, and name tests were either a category or a hand-written which-test (recx4 t13).
+
+`test_kinds` limits the answer kinds; set, it also turns which-tests off. 58a allows yes/no and category: a measurement is asked as "which of a few named outcomes (with bounds) does it fall in?". 58b also allows a single number with range rules. Left out, every kind is allowed and the prompts render exactly as before.
+
 ## 8. Hyperparameters
 
 Defaults are the code defaults. A switch that is off adds nothing to the run. "53 / 54" is the resolved value in the latest configs.
@@ -199,6 +228,9 @@ Defaults are the code defaults. A switch that is off adds nothing to the run. "5
 | `expects_check` | false | **false** | A no-tools call that downgrades strong → lean. Off because it can only downgrade, which helped push config 52 to all-lean. Needs `expect_grades`. |
 | `contender_set` | false | true | 12 claims, omitted = "–", coverage check, greedy expected-removal picker. |
 | `contender_odds` | **equal** | equal / evidence | How the odds of each result are worked out (§6). `equal` is the default; `evidence` is opt-in. The only difference between the two configs. |
+| `pick_score` | removal | survive (57) | `survive` discounts each rule by the share of the group it touches, so half-cut tests score best (§7.3). |
+| `test_guidance` | false | true (57) | Writer bullets on "not seen", rankings and near-copies; an off-list which answer strikes nobody (§7.3). |
+| `test_kinds` | all (+ which-tests) | [yes/no, category] (58a), + number (58b) | Allowed answer kinds; set, which-tests are off (§7.4). |
 | `evidence_floor` | 0.2 | – / 0.2 | Share spread evenly in evidence mode. |
 | `contenders_probe_calls` | 15 | 15 | Tool calls the listing step may make. |
 | `claims_probe_calls` | 4 | 4 | Tool calls the claim writer may make. |

@@ -99,7 +99,23 @@ The fixes target patterns 1 and 2.
 - **Superseded:** 53/54 were never run; see the atomic tests section below.
 - **After that, the next plan:** trim the claim-writing prompt, which grows 16k → 71k tokens and is 38% of spend. Ideas: past claims without their expects tables, drop test side-notes, a compact pool view.
 
-## DONE 2026-11-29 (latest): atomic tests + widen on evidence (built, not yet run)
+## DONE 2026-11-30 (latest): answer kinds (`test_kinds`), configs 58a / 58b (running)
+- Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
+- Per-kind record in 55/56 (378 tests run): which 6 robust, all hit the right answer; yes/no 14 clean vs 2; category 15 vs 4; number 57 vs 8 with 42 robust answers marking no one; name 5 vs 0 but some are hand-written which-tests.
+- `test_kinds` (`atomic_tests.kinds`, `which_on`, `kind_of`): limits answer kinds and turns which-tests off; disallowed kinds sent back (hard) and dropped at apply (`atomic_tests.kind_dropped`); a form with no `answer` is read from its conditions. Both prompts get per-kind text; left out, the prompt renders byte-identical to the committed one (checked).
+- `58a_atomic_two_kinds.yaml` = 57 + [yes/no, category] (the arm to start from); `58b_atomic_with_number.yaml` = 57 + number. Tests 458 passed, 1 skipped; ruff clean; smoke passes.
+- Runs launched 2026-11-30 at the user's request: 58a then 58b, all 6 tasks (about $2 model each). Results go on the artifact's new "Results 2" tab.
+
+## DONE 2026-11-30 (latest): half-cut pick score + writer guidance (built, not run)
+- Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
+- Why: across the 12 runs there were 20 robust hits on the right answer. 8 were "not seen = against" (hb028 "not significant" ×4, recx4 "MBNL1 has 0 rows" while ACTB/ALB were also scrubbed, hb048 "fragment 0%", hb041 "0 MADS genes"); 6 were one-name which-tests on stand-in rankings (recsvh t1 SBS5, hb003 t37/t47/t48 INSL4); 2 were a rival's own clue used against everyone (recx4 t2 SRSF1-201 collapse); 2 a single textbook lipid direction (hb028); 2 naming counts (hb041 LOC share, Le prefix). The scan script: `rescore.py`/`gold_hits` in the session scratchpad (not kept).
+- `pick_score: survive` (`atomic_tests.removal`, `_touched`): each rule's term × (1 − share of the group it touches). recsvh t1 30.0 → 0.97, hb003 lean which 17.5 → 0.49.
+- `test_guidance: true` (`tests.prompt`, `which_rules`): three writer bullets (not seen ≠ against; numbers / half-keeping cuts over top-of-ranking, no narrow tests early; no near-copies) and the "not one of the listed pieces" rule touches nothing.
+- Offline re-score from the traces (old formula reproduces the logged scores exactly): the which-tests drop to the number tests' level but the picker still fills 8 slots, so recsvh t1 would still run (3rd) and hb003 round 4 would still run 6 which-tests (9 of 12 written were which-tests). The score reorders only; the effect has to come from the writer prompt. A worst-case filter (skip a test any of whose answers touches > ~60% of a group) would be the fix if the run shows the writer still writes them.
+- Tests 453 passed, 1 skipped (7 new in `tests/test_atomic_tests.py`); ruff clean; smoke passes.
+- Config `57_atomic_tests_guided.yaml`: 55 + both switches, `n_tests: 9`, `contender_k: 5` (55 used 12 / 8), the 6 test tasks, 5 rounds, `concurrency: 4`. Not run (about $2.3 model / $3 billed; ask first).
+
+## DONE 2026-11-29 (latest): atomic tests + widen on evidence (built; run on 6 tasks)
 - Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
 - `atomic_tests: true` (`atomic_tests.py`): 12 different tests a round, each a question whose answer can be a name, number, share or count, with decision rules ("when the answer is …, rule out / weaken …"). Which-tests (`names_candidate`) get code-written rules. 8 are picked by the same greedy expected-removal picker. The runner sees the conditions but never the pieces. Past tests are shown one line each.
 - `contender_widen: evidence`: reopen only when a robust result goes against the last named piece, or "none of these" survives while every named piece goes down. A reopened group is not settled.
@@ -111,8 +127,16 @@ The fixes target patterns 1 and 2.
   - 56 (evidence odds): 1/2, $0.61. **hb048 = diphenhydramine ✓**, settled in round 3 for $0.33 (the first correct hb048). hb028 answered dilated cardiomyopathy.
   - Caveat: round 1 is identical in both odds modes, so the hb048 difference comes from the listing step (56 listed diphenhydramine, 55 did not), not from the odds.
   - Results are on the explainer page's Results tab (https://claude.ai/artifact/8PP3UrqWKzzjM1HWov56yL, version 3).
+- **RAN 2026-11-30, the other 4 tasks** (recx4, hb041, recsvh, hb003; one command per arm, `--task ... -j 4`; separate run folders `..._bmb-e-atests-{equal,evidence}__ca05fb0620 / __eff944ff45`):
+  - 55 (equal): 1/4, $1.34 (hb041 tomato ✓; recx4 SRSF1, recsvh SBS5, hb003 PCSK9). **All 6 tasks: 1/6, $2.24.**
+  - 56 (evidence): 1/4, $1.67 (hb041 tomato ✓; recx4 SRSF1, recsvh SBS5, hb003 INSL4). **All 6 tasks: 2/6, $2.28.**
+  - Where the gold went:
+    - Never listed: hb048 in 55.
+    - Still live at the end but not answered: hb003 in 55 (ITGAV, 16 live); recsvh in 56 (SBS3, 22 live); recx4 in 56 (a second MBNL1 piece, 29 live).
+    - Removed: recsvh in 55, round 1, by which-test t1 ("largest share" answered SBS5), which ruled out all 30 others and settled at once. Every other removal was by 2 lean strikes: hb028 in both arms, recx4 in 55 (r2), hb003 in 56 (r4).
+  - `build.py` now merges every run folder per tag, so the Results tab shows 6 tasks per arm, a score card per arm and the chart per task (artifact version 6).
 - **Problems seen:**
-  1. Type 2 diabetes was removed both times on hb028: two lean strikes in round 1 of 55 (t2, t9), and a rule-out on a ceramide test (t20) in 56.
+  1. Type 2 diabetes was removed both times on hb028 by two lean strikes: t3 + t9 in 55 round 1; t13 + t20 (and t10 + t13 for the diabetic cardiomyopathy piece) in 56 round 2.
   2. The within-round repeat check (word overlap ≥ 0.8) treats templated tests that differ only in the class name ("direction of Class_X in the Heart sheet") as repeats, so hb028 in 56 ran only 4 tests in rounds 1–2.
   3. Which-tests were barely used: 2 in 4 task runs.
   4. Most rules were lean.

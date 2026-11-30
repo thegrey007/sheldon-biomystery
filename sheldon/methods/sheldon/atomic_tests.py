@@ -56,10 +56,50 @@ def _ran(run: Any) -> list[Any]:
 
 # -- which-tests: rules written by code ------------------------------------------------------------
 
+ALL_KINDS = ("name", "number", "category", "yes/no")
+YESNO = {"yes", "no", "y", "n", "true", "false"}
+
+
+def kinds(run: Any) -> tuple[str, ...]:
+    """`test_kinds`: the answer kinds a test may have. Left out, every kind and which-tests are
+    allowed (configs 55-57); a list restricts both kinds and turns which-tests off."""
+    k = run.param("test_kinds", None)
+    return tuple(x for x in ALL_KINDS if x in k) if k else ALL_KINDS
+
+
+def which_on(run: Any) -> bool:
+    return not run.param("test_kinds", None)
+
+
+def kind_of(run: Any, d: Any) -> str:
+    """The answer kind of a drafted test. When `test_kinds` is set and the form leaves `answer`
+    out (the schema default is number), it is read from the conditions: all yes/no -> yes/no,
+    else category, or number where that is allowed and no category is."""
+    if which_on(run) or "answer" in getattr(d, "model_fields_set", {"answer"}):
+        return d.answer
+    whens = [ct._norm(r.when) for r in d.rules if r.when.strip()]
+    if whens and all(w in YESNO for w in whens):
+        return "yes/no"
+    ks = kinds(run)
+    return "category" if "category" in ks or "number" not in ks else "number"
+
+
+def _kinds_text(ks: tuple[str, ...]) -> str:
+    say = {"yes/no": "yes or no", "category": "one of a few named outcomes (a category; give each outcome's "
+           "bounds in the question)", "number": "a single number (one quantity; write ranges on it)",
+           "name": "a name"}
+    return "; ".join(say[k] for k in ks)
+
+
+def guidance(run: Any) -> bool:
+    return bool(run.param("test_guidance", False))
+
+
 def which_rules(run: Any, group: str, grade: str) -> list[dict[str, Any]]:
     """One rule per live named piece of `group` (the answer is that piece: every other piece goes)
-    and one for an answer not on the list (every named piece goes). With grade lean the pieces are
-    weakened instead of removed."""
+    and one for an answer not on the list (every named piece goes; with `test_guidance` it touches
+    nothing, since a top item off the list says nothing against the listed ones). With grade lean
+    the pieces are weakened instead of removed."""
     live = ct._live(run, group)
     named = [h.id for h in live if h.form != ct.NONE_FORM]
     every = [h.id for h in live]
@@ -70,8 +110,9 @@ def which_rules(run: Any, group: str, grade: str) -> list[dict[str, Any]]:
         rules.append({"id": f"r{i}", "when": f"the answer is {run.state.hypotheses[p].subject}",
                       "rule_out": hit if key == "rule_out" else [], "weaken": hit if key == "weaken" else [],
                       "then": "", "match": p})
-    rules.append({"id": f"r{len(named) + 1}", "when": NOT_LISTED, "rule_out": named if key == "rule_out" else [],
-                  "weaken": named if key == "weaken" else [], "then": "", "match": ""})
+    off = [] if guidance(run) else named
+    rules.append({"id": f"r{len(named) + 1}", "when": NOT_LISTED, "rule_out": off if key == "rule_out" else [],
+                  "weaken": off if key == "weaken" else [], "then": "", "match": ""})
     return rules
 
 
@@ -123,7 +164,14 @@ def _need_tests(run: Any) -> Any:
         levels: set[str] = set()
         subjects = {ct._norm(h.subject): h for h in ct._live(run) if h.form != ct.NONE_FORM and ct._norm(h.subject)}
         naming = []
+        ks = kinds(run)
         for i, t in enumerate(out.tests, 1):
+            if not which_on(run) and t.names_candidate.strip():
+                return (f"test {i} uses names_candidate, which this run does not allow. Write the rules on its "
+                        f"answer yourself. Allowed answers: {_kinds_text(ks)}.")
+            if kind_of(run, t) not in ks:
+                return (f"test {i} has answer kind {kind_of(run, t)}, which this run does not allow. Allowed "
+                        f"answers: {_kinds_text(ks)}. Write one rule per outcome.")
             for name in ("question", "method"):
                 if not str(getattr(t, name, "") or "").strip():
                     return f"test {i} has no {name}. Each test needs one question and the method that answers it."
@@ -211,7 +259,8 @@ def tests_step(run: Any) -> Any:
 
     s = run.state
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
-               pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations())
+               pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
+               survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run))
     return Step("tests", ctx, AtomicTestsOut, SUBMIT_TESTS, "tests",
                 steps=int(run.param("claims_probe_calls", 4)), require=_need_tests(run))
 
@@ -223,6 +272,10 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
             t.status = "dropped"
     for d in (out.tests if out else []):
         if not d.question.strip() or not d.method.strip():
+            continue
+        kind = kind_of(run, d)
+        if (not which_on(run) and d.names_candidate.strip()) or kind not in kinds(run):
+            run.ctx.trace.log("atomic_tests.kind_dropped", round=run.round, question=d.question[:120], answer_kind=kind)
             continue
         g = d.names_candidate.strip()
         if g:
@@ -236,7 +289,7 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
                     continue
                 rules.append({"id": f"r{j}", "when": r.when.strip(), "rule_out": _ids(run, r.rule_out)[0],
                               "weaken": _ids(run, r.weaken)[0], "then": r.then.strip(), "match": ""})
-        t = s.add_atest(d.question, d.method, d.answer, rules, run.round, blank=g, grade=d.grade if g else "")
+        t = s.add_atest(d.question, d.method, kind, rules, run.round, blank=g, grade=d.grade if g else "")
         t.score = builtins.round(sum(removal(run, t, ct.shares(run)).values()), 3)
         made.append(t.id)
     entries = [(p, "strong") for tid in made for r in s.atests[tid].rules for p in r["rule_out"]] + \
@@ -278,18 +331,36 @@ def p_rules(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
     return {k: v / len(groups) for k, v in out.items()} if groups else out
 
 
+def survive(run: Any) -> bool:
+    return str(run.param("pick_score", "removal")) == "survive"
+
+
+def _touched(run: Any, r: dict[str, Any], sh: dict[str, float]) -> dict[str, float]:
+    """`pick_score: survive`: per group, the share of its live odds that rule `r` touches (ruled out
+    or weakened, both counted in full): the chance the answer is among them."""
+    s, out = run.state, {}
+    hit = set(r["rule_out"]) | set(r["weaken"])
+    for g in dict.fromkeys(s.hypotheses[p].group for p in hit if p in s.hypotheses):
+        live = [h.id for h in ct._live(run, g)]
+        tot = sum(sh.get(p, 0.0) for p in live) or 1.0
+        out[g] = sum(sh.get(p, 0.0) for p in live if p in hit) / tot
+    return out
+
+
 def removal(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
     """Each live piece's chance of being removed by this test: summed over rules, the chance the
-    rule fires times 1 (it rules the piece out) or 1/2 (it weakens it, one of two strikes)."""
-    pr, live = p_rules(run, t, sh), {h.id for h in ct._live(run)}
+    rule fires times 1 (it rules the piece out) or 1/2 (it weakens it, one of two strikes). With
+    `pick_score: survive` each rule's term is also times (1 - the share of its group the rule
+    touches), so a test that cuts a group about in half scores best and one that removes nearly
+    every piece, or almost none, scores low."""
+    pr, live, s = p_rules(run, t, sh), {h.id for h in ct._live(run)}, run.state
     out: dict[str, float] = {}
     for r in t.rules:
-        for p in r["rule_out"]:
+        keep = {g: 1 - f for g, f in _touched(run, r, sh).items()} if survive(run) else None
+        for p, w in [(p, 1.0) for p in r["rule_out"]] + [(p, 0.5) for p in r["weaken"]]:
             if p in live:
-                out[p] = out.get(p, 0.0) + pr[r["id"]]
-        for p in r["weaken"]:
-            if p in live:
-                out[p] = out.get(p, 0.0) + 0.5 * pr[r["id"]]
+                d = keep.get(s.hypotheses[p].group, 1.0) if keep is not None else 1.0
+                out[p] = out.get(p, 0.0) + w * pr[r["id"]] * d
     return out
 
 
@@ -309,7 +380,7 @@ def pick(run: Any, k: int) -> list[Any]:
         run.ctx.trace.log("contenders.pick_short", round=run.round, picked=len(chosen), k=k, pool=len(pool))
     run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen], gains=gains,
                       expected={t.id: builtins.round(sum(rem[t.id].values()), 3) for t in pool},
-                      repeats=skipped, odds=ct.odds(run))
+                      repeats=skipped, odds=ct.odds(run), score=str(run.param("pick_score", "removal")))
     return chosen
 
 
@@ -326,7 +397,8 @@ def run_step(run: Any, t: Any) -> Any:
 
     rules = "\n".join(f"- {r['id']}: if {r['when']}" for r in t.rules)
     ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
-               answer_type=t.answer_type, which=bool(t.blank), rules=f"**Rules**\n\n{rules}" if rules else "")
+               answer_type=t.answer_type, which=bool(t.blank), kinds=kinds(run), all_kinds=which_on(run),
+               rules=f"**Rules**\n\n{rules}" if rules else "")
     return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
                 steps=int(run.param("claim_probe_calls", 6)), require=_need_answer)
 

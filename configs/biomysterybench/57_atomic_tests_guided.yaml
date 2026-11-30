@@ -1,0 +1,18 @@
+# Config 55 (atomic tests, equal odds) with two fixes from the 6-task runs:
+#   pick_score: survive  the picker favours tests that cut a group about in half (each rule's
+#                        removals times 1 - the share of the group it touches), so a "which is
+#                        top?" test no longer outscores everything
+#   test_guidance: true  the test writer is told that not seeing something is not evidence against,
+#                        to ask for numbers or cuts over the top of a ranking, and not to write near-
+#                        copies; an answer off the list strikes nobody
+# and fewer tests per round: 9 written, 5 run (55 wrote 12 and ran 8).
+extends: 55_atomic_tests_equal.yaml
+tag: bmb-e-atests-guided
+tasks: hb048,hb028,recx4bsaa5zoxy3nv,hb041,recsvhviava5okg19,hb003
+concurrency: 4
+notes: Config 55 + pick_score survive + test_guidance; 9 tests written, 5 run per round; 5 rounds; the 6 test tasks.
+params:
+  n_tests: 9
+  contender_k: 5
+  pick_score: survive
+  test_guidance: true

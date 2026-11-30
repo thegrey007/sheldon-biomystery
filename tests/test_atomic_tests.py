@@ -381,3 +381,167 @@ def test_removed_pieces_stay_removed():
     _answer(run, t, "a", "r1")
     ct.whittle(run)
     assert run.state.hypotheses[p[0]].status == SHELVED
+
+
+# ---- pick_score: survive (favour tests that cut a group about in half) ----
+
+def test_survive_scores_a_strong_which_test_over_31_at_about_1():
+    run = _at(pick_score="survive")
+    p, none = _pool(run, 30)  # 30 named + none of these = 31 live
+    [t] = _write(run, _draft("which signature tops the fit?", names_candidate="sig"))
+    assert t.score == pytest.approx(30 / 31, abs=0.01)  # every answer removes 30 of 31: f = 30/31
+    old = _at()
+    _pool(old, 30)
+    [o] = _write(old, _draft("which signature tops the fit?", names_candidate="sig"))
+    assert o.score == pytest.approx(30.0, abs=0.01)  # the default score is unchanged
+
+
+def test_survive_scores_a_lean_which_test_over_36_at_about_half():
+    run = _at(pick_score="survive")
+    _pool(run, 35)
+    [t] = _write(run, _draft("which is lowest?", names_candidate="sig", grade="lean"))
+    assert t.score == pytest.approx(35 * 0.5 / 36, abs=0.01)
+
+
+def test_survive_scores_a_half_cut_highest():
+    run = _at(pick_score="survive")
+    p, none = _pool(run, 9)  # 10 live
+    half, rest = p[:5], p[5:] + [none]
+    [cut, which] = _write(run, _draft("what share?", [{"when": "above 10%", "rule_out": rest},
+                                                      {"when": "10% or below", "rule_out": half}]),
+                          _draft("which tops?", names_candidate="sig"))
+    assert cut.score == pytest.approx(10 * 0.5 * 0.5)  # each rule fires 1/2, removes 5, keeps 1/2
+    assert cut.score > which.score
+    assert at.pick(run, 1) == [cut]
+
+
+def test_survive_discounts_a_rule_touching_a_well_supported_piece_more():
+    run = _at(pick_score="survive")
+    p, none = _pool(run, 3)  # 4 live
+    [t] = _write(run, _draft("what share?", [{"when": "high", "rule_out": [p[0]]}, {"when": "low", "rule_out": [p[1]]}]))
+    even = {x: 0.25 for x in p + [none]}
+    lop = {p[0]: 0.7, p[1]: 0.1, p[2]: 0.1, none: 0.1}
+    pr = at.p_rules(run, t, lop)
+    rem = at.removal(run, t, lop)
+    assert rem[p[0]] == pytest.approx(pr["r1"] * (1 - 0.7))  # r1 removes S0, 70% of the odds
+    assert rem[p[1]] == pytest.approx(pr["r2"] * (1 - 0.1))  # r2 removes S1, 10% of the odds
+    assert at.removal(run, t, even)[p[0]] == pytest.approx(at.p_rules(run, t, even)["r1"] * 0.75)
+
+
+# ---- test_guidance ----
+
+def test_guidance_makes_an_answer_off_the_list_strike_nobody():
+    run = _at(test_guidance=True)
+    p, none = _pool(run, 3)
+    [t] = _write(run, _draft("which signature tops the fit?", names_candidate="sig", grade="lean"))
+    assert t.rules[-1]["when"] == at.NOT_LISTED and t.rules[-1]["weaken"] == t.rules[-1]["rule_out"] == []
+    _answer(run, t, "S9", "found")
+    assert t.fired == t.rules[-1]["id"]
+    ct.whittle(run)
+    assert all(not run.state.hypotheses[x].strikes for x in p)
+    off = _at()
+    _pool(off, 3)
+    [o] = _write(off, _draft("which signature tops the fit?", names_candidate="sig", grade="lean"))
+    assert len(o.rules[-1]["weaken"]) == 3  # off: today's rule
+
+
+def test_guidance_and_survive_lines_render_only_when_on():
+    run = _at()
+    _pool(run, 3)
+    base = render("tests", **at.tests_step(run).context).system
+    on = _at(test_guidance=True, pick_score="survive")
+    _pool(on, 3)
+    sysp = render("tests", **at.tests_step(on).context).system
+    for line in ("Not seeing something is not evidence against a piece", "The top of a ranking",
+                 "differ only in a filter", "cut the live pieces roughly in half"):
+        assert line in sysp and line not in base
+    assert "expected to remove the most live pieces" in base and "expected to remove the most" not in sysp
+
+
+def test_config_57():
+    from sheldon.core.config import Config  # noqa: PLC0415
+
+    root = Path(__file__).resolve().parents[1] / "configs/biomysterybench"
+    cfg = Config.load(root / "57_atomic_tests_guided.yaml")
+    assert cfg.params["pick_score"] == "survive" and cfg.params["test_guidance"] is True
+    assert cfg.params["contender_odds"] == "equal" and cfg.params["atomic_tests"] and cfg.max_rounds == 5
+    assert len(cfg.tasks.split(",")) == 6
+    assert cfg.params["n_tests"] == 9 and cfg.params["contender_k"] == 5
+
+
+# ---- test_kinds ----
+
+TWO = ["yes/no", "category"]
+
+
+def test_two_kinds_send_back_which_name_and_number():
+    for draft in (_draft("which tops?", names_candidate="sig"),
+                  _draft("what share?", [{"when": "above 5%", "rule_out": ["h1"]}, {"when": "5% or below", "weaken": ["h2"]}],
+                         answer="number"),
+                  _draft("what is it called?", [{"when": "a", "rule_out": ["h1"]}, {"when": "b", "weaken": ["h2"]}],
+                         answer="name")):
+        run = _at(test_kinds=TWO)
+        _pool(run, 3)
+        msg = at._need_tests(run)(_form(draft))
+        assert msg and "does not allow" in msg
+
+
+def test_two_kinds_pass_yes_no_and_category_and_read_a_missing_kind():
+    run = _at(test_kinds=TWO)
+    p, none = _pool(run, 3)
+    yn = AtomicTestsOut.model_validate({"tests": [
+        {"question": "is it up?", "method": "m1", "rules": [{"when": "yes", "rule_out": [p[0]]}, {"when": "no", "weaken": [p[1]]}]},
+        {"question": "low, mid or high?", "method": "m2", "answer": "category",
+         "rules": [{"when": "low", "rule_out": [p[2]]}, {"when": "mid", "weaken": [p[0]]}, {"when": "high", "weaken": [p[1]]}]}]})
+    assert at.kind_of(run, yn.tests[0]) == "yes/no"
+    made = [run.state.atests[t] for t in at.apply_tests(run, yn)]
+    assert [t.answer_type for t in made] == ["yes/no", "category"]
+    run2 = _at(test_kinds=TWO)
+    _pool(run2, 3)
+    assert at._need_tests(run2)(yn) is None or "does not allow" not in at._need_tests(run2)(yn)
+
+
+def test_with_number_allows_a_single_number_but_not_which_or_name():
+    run = _at(test_kinds=TWO + ["number"])
+    p, none = _pool(run, 3)
+    num = _draft("how many?", [{"when": "below 10", "rule_out": [p[0]]}, {"when": "10 or more", "weaken": [p[1]]}],
+                 answer="number")
+    msg = at._need_tests(run)(_form(num))
+    assert not msg or "does not allow" not in msg
+    assert "does not allow" in at._need_tests(run)(_form(_draft("which?", names_candidate="sig")))
+    t = _write(run, num, _draft("which?", names_candidate="sig"))
+    assert len(t) == 1 and t[0].answer_type == "number"
+    assert any(k == "atomic_tests.kind_dropped" for k, _ in run.events)
+
+
+def test_kind_prompts():
+    texts = {}
+    for name, ks in (("all", None), ("two", TWO), ("num", TWO + ["number"])):
+        run = _at(test_guidance=True, **({"test_kinds": ks} if ks else {}))
+        p, _ = _pool(run, 3)
+        [t] = _write(run, _draft("is it up?", [{"when": "yes", "rule_out": [p[0]]}, {"when": "no", "weaken": [p[1]]}],
+                                 answer="yes/no"))
+        texts[name] = (render("tests", **at.tests_step(run).context).system,
+                       render("test_run", **at.run_step(run, t).context).system)
+    allp, two, num = texts["all"][0], texts["two"][0], texts["num"][0]
+    assert "names_candidate" in allp and "a name, a number, a share or a count" in allp
+    assert "names_candidate" not in two and "Do not ask for a bare number or a name" in two
+    assert "Write one rule per outcome." in two and "single number" not in two
+    assert "names_candidate" not in num and "or a single number" in num and "Do not ask for a name." in num
+    assert "range of the number" in num and "Ask for a single number" in num
+    assert "the value, number, share or name" in texts["all"][1]
+    assert "give yes, no, or the named outcome" in texts["two"][1]
+    assert "or the single number" in texts["num"][1]
+
+
+def test_configs_58():
+    from sheldon.core.config import Config  # noqa: PLC0415
+
+    root = Path(__file__).resolve().parents[1] / "configs/biomysterybench"
+    a = Config.load(root / "58a_atomic_two_kinds.yaml")
+    b = Config.load(root / "58b_atomic_with_number.yaml")
+    assert a.params["test_kinds"] == TWO and b.params["test_kinds"] == TWO + ["number"]
+    for c in (a, b):
+        assert c.params["pick_score"] == "survive" and c.params["test_guidance"] and c.params["n_tests"] == 9
+        assert c.params["contender_k"] == 5 and len(c.tasks.split(",")) == 6 and c.max_rounds == 5
+    assert a.tag != b.tag
