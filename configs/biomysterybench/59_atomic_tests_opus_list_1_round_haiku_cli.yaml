@@ -1,0 +1,11 @@
+# Config 57 with the list call (and widen) on Opus 5.5 and the rest on Haiku, stopped after round 1: the round-1
+# lists are compared with the Haiku lists of config 57 (does the list hold the rubric answer).
+extends: 57_atomic_tests_equal_haiku_cli.yaml
+tag: exp244
+max_rounds: 1
+notes: contender loop with atomic tests, list and widen on claude-opus-5-5, rest on claude-haiku-5-5; 1 round; 22 problems.
+params:
+  contenders_engine: claude-cli
+  contenders_engine_params:
+    model: claude-opus-5-5
+    max_steps: 200
