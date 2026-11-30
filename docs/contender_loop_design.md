@@ -1,0 +1,272 @@
+# The contender loop (arm 3): design choices and hyperparameters
+
+Status as of 2026-11-29. The code is in `sheldon/methods/sheldon/contenders.py`. The prompts are `contenders.prompt`, `claims.prompt`, `claim_test.prompt` and `expects_check.prompt` (under `sheldon/methods/sheldon/prompts/`). The latest configs are `configs/biomysterybench/53_contenders_set_equal.yaml` and `54_contenders_set_evidence.yaml`, which are built but **not yet run**.
+
+---
+
+## 1. The core idea in one question
+
+Plain SHELDON asks: "which hypothesis is best supported?". In practice it kept the right answer alive without ever testing it (config 47: MBNL1 was live for the whole run, and its test was never selected).
+
+The contender loop asks a different question: **"which candidate answers can we rule out for sure?"**
+
+It works like a game of Guess Who:
+1. Write down every face that could be the answer.
+2. Ask yes/no questions that split the faces.
+3. Flip down the faces a reliable answer rules out.
+4. Stop when one face is left in each slot.
+
+Words used below:
+- **Group:** one blank in the answer. A question like "which drug, at what dose?" has two groups.
+- **Piece:** one candidate value for a group, such as one drug name. Pieces are stored as ordinary hypotheses with `group`, `subject` (the value), `form` and `kind` filled in.
+- **"None of these":** a piece added to every group automatically. It stands for "the answer is not on our list".
+- **Claim:** one atomic yes/no statement with one test, plus `true_if` and `false_if`.
+- **Expects table:** for one claim, what each live piece predicts the test will show.
+- **Robust:** the denoise tier for a result that a fresh, independent re-check confirmed. Only robust results remove pieces.
+
+---
+
+## 2. One round, step by step
+
+| Step | Who does it | What happens |
+|---|---|---|
+| 1. List or reopen | model (`contenders` step, tools on) | Round 1 lists the groups and a wide net of pieces. Later rounds run this step only when a group needs reopening (see §3). |
+| 2. Write claims | model (`claims` step) | Writes `n_claims` claims, each with an expects table. |
+| 3. (optional) Check expects | model, no tools (`expects_check`) | Can only downgrade strong → lean. Off in 53/54. |
+| 4. Pick | **code** (`pick`) | Chooses up to `contender_k` claims to test. |
+| 5. Test | model, one call per claim, **in parallel**, blind to the pieces | Runs the test and reports true / false / unclear with the numbers. |
+| 6. Denoise | model, fresh call, blind to the hypotheses | Tiers each result: robust / fragile / artifact / unconfirmed. |
+| 7. Whittle | **code** | Robust results remove the pieces that expected the other outcome (§5). |
+| 8. Stop? | **code** (`settled`) | The run stops as `settled` when every group has exactly one live piece and it is not "none of these". Otherwise it stops at `max_rounds` or when the budget runs out, and finalize picks one piece per group. |
+
+**Why the test is blind to the pieces:** if the tester knows which answer a result would favour, it can lean the reading toward it. The tester sees only the claim, the test and the true/false criteria.
+
+**Why code picks and whittles, not the model:** these steps are pure bookkeeping. Code does them the same way every time, and that makes the runs easy to audit.
+
+---
+
+## 3. Listing the pieces
+
+| Choice | Why |
+|---|---|
+| **Wide net: at least `contender_min` (8) pieces per group, unlikely ones included** | A piece that is never listed can never win. In config 50 hb048 never listed the gold answer (diphenhydramine). |
+| **Questions that list candidates must have all of them copied** (`offered()`) | When the question gives the options, missing one is a pure loss. |
+| **"None of these" in every group** | Lets the loop say "our list is wrong" instead of forcing a wrong pick. |
+| **Kinds (`contender_kinds: 4`):** every piece names its family, class or mechanism. A group must span at least 4 kinds, and no kind may hold more than half the group. | Fixes anchoring on the first strong signal. In config 50 all 20 hb048 pieces were sulfonamides. In config 52 hb048 listed 15 pieces across 13 kinds (the gold answer was still missing). |
+| **Widen (`contender_widen: true`):** a group is reopened for new pieces when it is down to one named piece plus "none of these" (at most once every 3 rounds), or right after a conflict (§5). | When a group collapses to a single named piece too early, the list was probably too narrow. |
+
+---
+
+## 4. Claims and the grade scale
+
+### 4.1 What a claim looks like
+- One short, self-contained sentence that conveys one piece of information. The wording follows FActScore and SAFE.
+- One test with a yes/no result, plus `true_if` and `false_if`.
+- An expects table: for each piece the claim bears on, what that piece predicts.
+
+### 4.2 The grade scale (`expect_grades: true`)
+
+There are five values: **strong true, lean true, –, lean false, strong false**.
+
+| Value | Meaning, as the prompt words it | What a robust miss does |
+|---|---|---|
+| strong | "If this piece were the answer, the other result would surprise you." | Removes the piece at once. |
+| lean | "More likely than not, but the other result would not surprise you." | One **strike**. `likely_strikes: 2` strikes from **different** claims remove the piece. |
+| – | The piece says nothing about this test. | Nothing. |
+
+**Why grades exist.** In config 49 hb028's right answer (type 2 diabetes) was removed by a single robust result on a wrong expectation. One overconfident table entry was enough to lose the answer for good. With grades, a "usually true" expectation needs two independent misses before it removes the piece.
+
+**Why the scale is defined by surprise, not by certainty.** The first version was "must / likely", and it told the model not to write "must" unless it was sure. Haiku then wrote **no** "must" at all: on hb028 in config 52 there were 0 must, 182 likely and 340 "–". "Surprise" is something the model can judge piece by piece, so the prompt now asks for it and says "use the whole scale".
+
+**The flat-grade check.** If every non-"–" entry in a claims form uses the same level (all lean or all strong), the form is sent back once, asking for both levels. If it comes back flat a second time, it is kept and logged as `contenders.flat_grades`.
+
+**Old spellings.** `must` / `likely` are still read as strong / lean, so old states and traces load.
+
+### 4.3 Set mode: more claims, narrow is fine (`contender_set: true`)
+- The writer writes `n_claims: 12` claims, and the prompt tells it that `contender_k` (8) of them will be tested: "the set that together is expected to remove the most live pieces".
+- **A piece left out of a claim's table counts as "–".** Without this, a claim would need an entry for every live piece in its group: 12 claims × 79 pieces (recsvh) is about 950 entries per form.
+- **Coverage check:** if some live named piece is on neither side of any claim, the form is sent back once, naming the pieces. The second time the form is kept and logged as `contenders.uncovered`.
+- **Every claim must split.** A claim whose pieces all expect the same result removes nothing, so it is always sent back. This is a hard check, up to 2 send-backs.
+
+**Why narrow claims are fine.** A claim that speaks to only 2 pieces is weak on its own. But if the 8 tested claims each reach *different* pieces, together they cover the pool. The picker below is built to reward that.
+
+---
+
+## 5. Removing pieces (whittle)
+
+For every result denoise has tiered and that has not been applied yet:
+1. If it is not robust, nothing happens (logged as `contenders.not_robust`).
+2. If it is robust, each piece that expected the other outcome is either removed (strong or ungraded) or given a strike (lean). It is removed once it has `likely_strikes` strikes.
+3. **A group is never emptied.** If a result would remove every live piece of a group, nothing in that group is removed and `contenders.conflict` is logged. With `contender_widen`, the group is also reopened next round.
+
+**Why only robust results count.** About 40% of tests come back robust. Fragile or artifact results are exactly the ones that would remove the right answer by accident.
+
+**Why a conflict removes nothing.** If every piece is ruled out, either the result is wrong or the list is. Removing them all would leave the group with no answer at all. Reopening the list is the safer move.
+
+---
+
+## 6. The odds of each result (`contender_odds`)
+
+To guess how likely a test is to come out true, the picker needs to know how likely each piece is to be the answer. There are two modes, and **configs 53 and 54 differ only in this setting**.
+
+### 6.1 `equal` (config 53)
+Every live piece in a group has the same share: 1 / (# live).
+
+### 6.2 `evidence` (config 54)
+Every piece starts with weight 1, so round 1 is identical to equal mode. Code (never the model) then updates the weights from **robust** results only:
+
+| The piece expected… | Result matched | Result went against it |
+|---|---|---|
+| strong (or ungraded) | weight × 2 | removed |
+| lean | weight × 1.5 | weight × 0.5 (and a strike) |
+| – | no change | no change |
+
+share = (1 − `evidence_floor`) × weight / (group's total weight) + `evidence_floor` / (# live)
+
+With `evidence_floor: 0.2`, 20% of each share is spread evenly. That keeps pieces with little support from dropping to almost zero, so they still get tested.
+
+The writer and finalize both see each piece's share in evidence mode. Finalize can use it to break ties: recx4's correct MBNL1 answer won a 4-way tie at finalize.
+
+**Why the odds come from code and not from the model's own guess.** This was the user's call. A model guess would bring back the anchoring problem from §3.
+
+**Why there is no separate "test the leader" rule.** When one piece leads, a "leader vs the rest" claim comes out close to 50/50, and the picker already ranks such claims highest. Toy example (made up): 21 live pieces, one with share 0.5. A leader-vs-rest claim has P(true) = 0.5, so its expected removal is 0.5 × 20 + 0.5 × 1 = 10.5, which beats most narrow claims.
+
+---
+
+## 7. The picker
+
+### 7.1 The old picker, and the bug
+The old picker ranked claims by min(pieces firmly expecting true, pieces firmly expecting false), the number of pieces "sure to be removed whichever way it comes out". It **stopped at the first claim scoring 0**.
+
+- With grades, only "must" counted as firm. The model wrote no "must", so every claim scored 0, and config 52 tested **0 claims in 10 rounds**.
+- The same stop cut tests in plain arm 3: hb028 round 1 tested 0 claims, and recsvh rounds 5, 7 and 8 tested 2, 1 and 1. Over 50 rounds, 15 tested fewer than 3 claims.
+
+**Fix (kept for the old picker too):** it now skips only claims that have no split at all, even counting lean entries, and keeps going down the list.
+
+### 7.2 The set picker (`contender_set: true`)
+
+**Step 1: the chance a claim's test comes out true.**
+P(true) = (share of the pieces expecting true) + ½ × (share of the pieces with "–"), averaged over the groups the claim touches. A "–" piece counts as a coin flip.
+
+**Step 2: each piece's removal chance.**
+r(claim, piece) = grade weight × P(the result the piece does *not* expect)
+
+The grade weight is 1 for strong (and for ungraded true/false) and ½ for lean, because a lean miss is half a removal (one of two strikes).
+
+**Step 3: the claim's expected removal** is the sum of r over the pieces it speaks to.
+
+Real numbers (hb003 round 1, 40 live, all shares equal):
+- Claim c2: 4 true, 35 false, 1 "–". P(true) = (4 + 0.5) / 40 = 0.11. Expected removal = 35 × 0.11 + 4 × 0.89 ≈ **7.5**.
+- A 1-vs-1 claim with 37 "–": about **1.0**.
+- A 20-vs-20 claim: **20**.
+
+So the picker likes claims whose outcome is truly uncertain *and* that touch many pieces.
+
+**Step 4: greedy set of k.** Every piece starts with survival 1. Then repeat k times:
+1. gain(claim) = Σ over pieces of survival × r.
+2. Take the claim with the largest gain.
+3. For each piece it touches: survival ×= (1 − r).
+
+After a claim is taken, the pieces it will probably remove count for less. So a second claim aimed at the same pieces gains little, and a claim reaching new pieces wins. This is how "the set of 8 that rules out the most" is chosen without trying every combination.
+
+**Rules on top:**
+- A claim whose test, after normalising the text, matches an already-run test or one already chosen this round is skipped.
+- Claims written in earlier rounds that were not picked are dropped, because their tables may be stale.
+- The picker stops early only when no claim adds anything, and logs `contenders.pick_short`.
+
+**Offline replay** on recorded claims, no spend:
+- Config 52's rounds pick 4–6 claims (was 0).
+- Config 50's rounds pick 6 of 6 (was 3). Expected distinct removal rises too, e.g. hb003 round 8 goes from 11.4 to 15.4.
+
+---
+
+## 8. Hyperparameters
+
+Defaults are the code defaults. A switch that is off adds nothing to the run. "53 / 54" is the resolved value in the latest configs.
+
+### 8.1 Contender loop
+
+| Param | Default | 53 / 54 | What it does |
+|---|---|---|---|
+| `contenders` | false | true | Turns arm 3 on. Needs `mode: staged` and `denoise: true`; refuses to run with `exploit_split`, `assumptions`, `predictions`, `prove_disprove`, `atomic`, `select_mode` or attached observations. |
+| `contender_min` | 8 | 8 | Fewest pieces a group may list in round 1. |
+| `contender_kinds` | 0 (off) | 4 | Kinds each group must span. No kind may hold more than half the group. |
+| `contender_widen` | false | true | Reopens a group down to one named piece (at most every 3 rounds) or hit by a conflict. |
+| `n_claims` | 6 | 12 | Claims written per round. |
+| `contender_k` | 3 | 8 | Claims tested per round, in parallel. |
+| `expect_grades` | false | true | strong / lean grades with strikes. |
+| `likely_strikes` | 2 | 2 | Lean strikes, from different claims, that remove a piece. |
+| `expects_check` | false | **false** | A no-tools call that downgrades strong → lean. Off because it can only downgrade, which helped push config 52 to all-lean. Needs `expect_grades`. |
+| `contender_set` | false | true | 12 claims, omitted = "–", coverage check, greedy expected-removal picker. |
+| `contender_odds` | equal | equal / **evidence** | How the odds of each result are worked out (§6). The only difference between 53 and 54. |
+| `evidence_floor` | 0.2 | – / 0.2 | Share spread evenly in evidence mode. |
+| `contenders_probe_calls` | 15 | 15 | Tool calls the listing step may make. |
+| `claims_probe_calls` | 4 | 4 | Tool calls the claim writer may make. |
+| `claim_probe_calls` | 6 | 6 | Tool calls each claim test may make. |
+| `candidate_analysis_concurrent` | true | true | Run the k tests at the same time. |
+
+### 8.2 Shared with the rest of SHELDON
+
+| Param | 53 / 54 | Note |
+|---|---|---|
+| `mode` | staged | Each stage is a fresh call. |
+| `denoise` | true | Required: tiers every result. |
+| `denoise_max_findings` | 12 (default 8) | Raised so 8 results plus leftovers fit in one denoise pass. |
+| `reject` | true | Removed pieces are marked rejected and cannot come back. |
+| `finalize` | ranked | Finalize reads live, untested, shelved and rejected groups. |
+| `max_rounds` | 5 | |
+| `max_usd` / `finalize_allowance_usd` | $1.00 / $0.25 | Per-task cap, plus room to always finish. |
+| `concurrency` | 2 | Tasks at once, so at most 16 parallel test calls hit the proxy. |
+
+### 8.3 Model and benchmark (from `base.yaml`)
+- Model: Haiku 5.5 (`system.ai.claude-haiku-5-5`, `provider: anthropic`), adaptive thinking, effort high, `max_tokens: 32000`, no prompt caching.
+- Judge: `claude-opus-5.5` at `judge_effort: high`.
+- The shell runs isolated via proxy `127.0.0.1:8888`, inside Docker.
+
+---
+
+## 9. Config lineage
+
+| Config | Adds | Tasks | Result |
+|---|---|---|---|
+| 49 `contenders` | arm 3, k = 3, 6 claims, 4 rounds | recx4, hb028 | 0/2. Resumed to 8 rounds, recx4 got **MBNL1 ✓**. |
+| 50 `contenders_rest` | 8 rounds | other 5 tasks | 1/5 (hb041 ✓) |
+| 51 `contenders_fixed` | kinds 4, widen, grades, expects check | hb048, hb028, recx4 | written, never run |
+| 52 `contenders_fixed_lost` | 51 for 5 rounds | hb048, hb028 | 0/2, **tested nothing** (picker bug) |
+| **53** `set_equal` | set picker, 8 of 12 claims, strong/lean, check off, equal odds | hb048, hb028 | not run yet |
+| **54** `set_evidence` | 53 + evidence odds, floor 0.2 | hb048, hb028 | not run yet |
+
+**Expected cost of 53 and 54:** about $0.09 per round × 5 rounds × 2 tasks ≈ $0.9 model / $1.2 billed per run.
+
+Run each with its own command, inside Docker:
+```bash
+docker/biomystery/run.sh run -c configs/biomysterybench/53_contenders_set_equal.yaml
+```
+```bash
+docker/biomystery/run.sh run -c configs/biomysterybench/54_contenders_set_evidence.yaml
+```
+
+---
+
+## 10. Known open problems (for the next plan)
+
+1. **The same test is split into many one-vs-rest claims.** In recsvh rounds 7–8, the writer produced 6–7 claims of the form "SBSx has the largest exposure in the pooled NNLS fit", all with the same test word for word. The duplicate-test rule lets only one of them be tested, even with k = 8, and a "no" removes only one piece. One run of that test would answer all of them, since it prints which signature comes out on top. Fix ideas:
+   - Run a shared test once and apply its result to every claim that shares it.
+   - Allow "which one" claims, where every piece that predicted a different top loses.
+   - Catch the same measurement across rounds, not just identical wording.
+2. **The claim-writing prompt grows** from 16k to 71k tokens over a run and is about 38% of spend. Ideas:
+   - Show past claims as one line each, without their expects tables.
+   - Drop test side-notes (153 of 264 observations were never used for removal).
+   - Use a compact pool view.
+3. **Finalize breaks ties** when the rounds run out before groups settle. Evidence odds give it something to break them on, but more tests per round is the real fix.
+4. **Prompts must stay free of domain worked examples.** Examples leak into answers.
+
+---
+
+## The whole story in 6 sentences
+1. The contender loop lists every plausible answer per blank, then rules answers out instead of hunting for the best-supported one.
+2. Each round the model writes 12 yes/no claims with a table of what each candidate predicts, graded strong or lean by how surprised it would be by the other result.
+3. Code picks the 8 claims that together are expected to remove the most candidates, tests them in parallel with testers blind to the candidates, and keeps only results an independent re-check calls robust.
+4. A robust miss on a strong expectation removes a candidate, two misses on lean ones do the same, and a group is never emptied.
+5. The odds behind the picker are either equal for every candidate (config 53) or nudged by robust evidence with a 20% floor (config 54), and those two runs differ in nothing else.
+6. The biggest known gaps are repeated tests split into one-vs-rest claims and a claim prompt that grows too large.
