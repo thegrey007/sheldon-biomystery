@@ -1,0 +1,309 @@
+<title>Contender Loop Design</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow reading column; tables and the calculator break out slightly wider. */
+:root{
+  --bg:#f6f7fa; --surface:#ffffff; --fg:#1b2030; --muted:#5b6377; --line:#dde1ea;
+  --accent:#2f4bd6; --accent-soft:#e6eaff;
+  --model:#7a4fd1; --model-soft:#efe8fc; --code:#0f8a6d; --code-soft:#e2f4ee;
+  --strong:#2f4bd6; --lean:#8fa0f0; --dash:#b8bdc9; --warn:#b5521b; --warn-soft:#fbeadf;
+  --display:"Instrument Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12151d; --surface:#1a1e29; --fg:#e6e9f2; --muted:#9aa2b6; --line:#2c3242;
+  --accent:#8ea0ff; --accent-soft:#232b4d; --model:#b79bf2; --model-soft:#2c2342; --code:#5fd0b0; --code-soft:#16332c;
+  --strong:#8ea0ff; --lean:#4b5a9e; --dash:#4a5062; --warn:#f0a070; --warn-soft:#3a2518; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12151d; --surface:#1a1e29; --fg:#e6e9f2; --muted:#9aa2b6; --line:#2c3242;
+  --accent:#8ea0ff; --accent-soft:#232b4d; --model:#b79bf2; --model-soft:#2c2342; --code:#5fd0b0; --code-soft:#16332c;
+  --strong:#8ea0ff; --lean:#4b5a9e; --dash:#4a5062; --warn:#f0a070; --warn-soft:#3a2518; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px}
+main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:2.1rem;line-height:1.15}
+h2{font-size:1.35rem;margin-bottom:6px}
+h3{font-size:1rem}
+p{margin:0}
+.cap{color:var(--muted);font-size:.92rem;margin-bottom:14px}
+.eyebrow{font:500 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+header{display:flex;flex-direction:column;gap:10px}
+header .lede{font-size:1.05rem;color:var(--muted);max-width:62ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.pill{font:500 .75rem var(--mono);padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+code,.mono{font-family:var(--mono);font-size:.86em}
+/* round */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.step .n{font:500 .72rem var(--mono);color:var(--muted)}
+.step b{font-family:var(--display);font-size:.98rem}
+.step span.d{font-size:.86rem;color:var(--muted)}
+.who{align-self:flex-start;font:500 .68rem var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:5px}
+.who.m{background:var(--model-soft);color:var(--model)}.who.c{background:var(--code-soft);color:var(--code)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.84rem;color:var(--muted);align-items:center}
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font:500 .72rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);cursor:default;white-space:nowrap}
+th.sort{cursor:pointer}th.sort:hover{color:var(--accent)}
+td.num{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:.84rem;white-space:nowrap}
+tr.changed td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.hl{color:var(--accent);font-weight:600}
+/* grade scale */
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
+.g{border-radius:8px;padding:10px 8px;text-align:center;font:500 .8rem var(--mono)}
+.g.s{background:var(--strong);color:var(--surface)}.g.l{background:var(--lean);color:var(--surface)}.g.z{background:var(--dash);color:var(--surface)}
+@media (max-width:520px){.scale{grid-template-columns:1fr 1fr}.g.z{grid-column:span 2}}
+/* cards */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.formula{font-family:var(--mono);font-size:.84rem;background:var(--bg);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+ul.plain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+/* calculator */
+.calc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:640px){.calc{grid-template-columns:1fr}}
+.ctl{display:flex;flex-direction:column;gap:12px}
+.ctl label{display:flex;justify-content:space-between;font-size:.86rem;gap:10px}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+button{font:500 .78rem var(--mono);border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
+.out{display:flex;flex-direction:column;gap:12px}
+.big{font:600 2.4rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
+.bar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--bg)}
+.bar i{display:block;height:100%}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.86rem}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.filter{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
+.story{background:var(--accent-soft);border-radius:12px;padding:18px 20px}
+.story ol{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.prob{border-left:3px solid var(--warn);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:3px}
+footer{color:var(--muted);font-size:.8rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<main>
+<header>
+  <span class="eyebrow">SHELDON · arm 3</span>
+  <h1>Contender Loop: design choices and settings</h1>
+  <p class="lede">List every plausible answer per blank, then rule answers out with yes/no tests. Only results an independent re-check calls robust are allowed to remove one.</p>
+  <div class="meta"><span class="pill">configs 53 · 54</span><span class="pill">Haiku 5.5</span><span class="pill warn">built, not yet run</span><span class="pill">2026-11-29</span></div>
+</header>
+
+<section>
+  <h2>One round</h2>
+  <p class="cap">Guess Who with candidate answers: ask questions that split the faces, and flip down only what a reliable answer rules out.</p>
+  <ol class="steps">
+    <li class="step"><span class="n">1</span><span class="who m">model</span><b>List / reopen</b><span class="d">Round 1: groups (blanks) and ≥8 candidate pieces each, plus "none of these".</span></li>
+    <li class="step"><span class="n">2</span><span class="who m">model</span><b>Write claims</b><span class="d">12 yes/no claims, each with an expects table: what each piece predicts.</span></li>
+    <li class="step"><span class="n">3</span><span class="who c">code</span><b>Pick</b><span class="d">The set of 8 claims expected to remove the most pieces.</span></li>
+    <li class="step"><span class="n">4</span><span class="who m">model</span><b>Test, in parallel</b><span class="d">One call per claim, blind to which pieces the result favours.</span></li>
+    <li class="step"><span class="n">5</span><span class="who m">model</span><b>Denoise</b><span class="d">Fresh re-check tiers each result: robust, fragile, artifact, unconfirmed.</span></li>
+    <li class="step"><span class="n">6</span><span class="who c">code</span><b>Whittle</b><span class="d">Robust results remove or strike pieces that expected the other outcome.</span></li>
+    <li class="step"><span class="n">7</span><span class="who c">code</span><b>Stop?</b><span class="d">Settled when every group has one named survivor; else 5 rounds, then finalize.</span></li>
+  </ol>
+  <div class="legend"><span class="who m">model</span> an LLM call <span class="who c">code</span> deterministic bookkeeping, auditable</div>
+</section>
+
+<section>
+  <h2>Listing the pieces</h2>
+  <p class="cap">A piece that is never listed can never win.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Choice</th><th>Rule</th><th>Why (from the runs)</th></tr></thead>
+    <tbody>
+      <tr><td>Wide net</td><td>≥ <code>contender_min</code> = 8 pieces per group, unlikely ones included</td><td>hb048 (config 50) never listed the gold answer</td></tr>
+      <tr><td>Copy offered options</td><td>A question that lists candidates must have every one listed</td><td>Missing a given option is a pure loss</td></tr>
+      <tr><td>None of these</td><td>Added to every group automatically</td><td>Lets the loop say "our list is wrong"</td></tr>
+      <tr><td>Kinds</td><td>Each group spans ≥ 4 kinds; no kind over half</td><td>Config 50 hb048: all 20 pieces sulfonamides → config 52: 15 pieces, 13 kinds</td></tr>
+      <tr><td>Widen</td><td>Reopen a group down to one named piece (≤ every 3 rounds) or hit by a conflict</td><td>An early collapse means the list was too narrow</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>The grade scale</h2>
+  <p class="cap">Each table entry says which way a piece expects the test to go, and how firmly, judged by surprise.</p>
+  <div class="scale" role="list">
+    <div class="g s" role="listitem">strong true</div><div class="g l" role="listitem">lean true</div><div class="g z" role="listitem">–</div><div class="g l" role="listitem">lean false</div><div class="g s" role="listitem">strong false</div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Level</th><th>Meaning</th><th>A robust miss</th><th>Picker weight</th></tr></thead>
+    <tbody>
+      <tr><td><b>strong</b></td><td>If this piece were the answer, the other result would surprise you</td><td>removes the piece</td><td class="num">1</td></tr>
+      <tr><td><b>lean</b></td><td>More likely than not; the other result would not surprise you</td><td>1 strike; 2 strikes from different claims remove</td><td class="num">½</td></tr>
+      <tr><td><b>–</b></td><td>The piece says nothing about this test (also: left out of the table)</td><td>nothing</td><td class="num">0</td></tr>
+    </tbody>
+  </table></div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3>Why grades</h3><p>Config 49: one robust result on one wrong expectation removed hb028's right answer for good. A lean entry needs two independent misses.</p></div>
+    <div class="card"><h3>Why "surprise", not "certain"</h3><p>The old "must / likely" prompt said not to write "must" unless sure. Config 52 hb028: <span class="mono">0</span> must, <span class="mono">182</span> likely, <span class="mono">340</span> "–". A form using one level only is now sent back once.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Removing pieces</h2>
+  <p class="cap">Whittle runs in code after denoise.</p>
+  <ul class="plain">
+    <li><b>Only robust results count.</b> About 40% of tests come back robust. The rest are the ones that would remove the right answer by accident.</li>
+    <li><b>Strong miss</b> removes at once. <b>Lean miss</b> adds a strike; <code>likely_strikes</code> = 2 from different claims remove.</li>
+    <li><b>A group is never emptied.</b> If a result would remove every live piece, nothing goes, <code>contenders.conflict</code> is logged and the group is reopened.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Odds of each result</h2>
+  <p class="cap">The only setting that differs between configs 53 and 54.</p>
+  <div class="two">
+    <div class="card"><span class="eyebrow">config 53 · equal</span><h3>Every live piece equally likely</h3><div class="formula">share = 1 / #live</div></div>
+    <div class="card"><span class="eyebrow">config 54 · evidence</span><h3>Code nudges weights from robust results</h3>
+      <div class="formula">share = 0.8 · w / Σw + 0.2 / #live</div>
+      <p class="cap" style="margin:0">Start w = 1. Strong match ×2, lean match ×1.5, lean miss ×0.5. Non-robust results change nothing.</p></div>
+  </div>
+  <p class="cap" style="margin-top:10px">No separate "test the leader" rule: once one piece leads, leader-vs-rest claims sit near 50/50 and the picker ranks them highest anyway.</p>
+</section>
+
+<section>
+  <h2>The picker</h2>
+  <p class="cap">Old picker stopped at the first claim scoring 0 "sure removals". With no strong entries that was every claim, so config 52 tested 0 claims in 10 rounds.</p>
+  <div class="calc" aria-label="Expected removal calculator">
+    <div class="ctl">
+      <h3>Try one claim (one group, equal shares)</h3>
+      <div class="presets"><button data-p="4,35,1">hb003 c2</button><button data-p="1,1,37">1 vs 1</button><button data-p="20,20,0">20 vs 20</button><button data-p="1,62,0">recsvh "SBSx top?"</button></div>
+      <label for="t">pieces expecting true <span class="mono" id="tv"></span></label><input id="t" type="range" min="0" max="80" value="4">
+      <label for="f">pieces expecting false <span class="mono" id="fv"></span></label><input id="f" type="range" min="0" max="80" value="35">
+      <label for="d">pieces with "–" <span class="mono" id="dv"></span></label><input id="d" type="range" min="0" max="80" value="1">
+      <div><span class="cap" style="margin-right:8px">grades</span><span class="seg" role="group" aria-label="grade"><button id="gs" aria-pressed="true">strong</button><button id="gl" aria-pressed="false">lean</button></span></div>
+    </div>
+    <div class="out" aria-live="polite">
+      <span class="cap" style="margin:0">expected pieces removed</span>
+      <span class="big" id="exp">7.5</span>
+      <div class="bar" title="share of the test coming out true / false"><i id="bt" style="background:var(--code)"></i><i id="bf" style="background:var(--model)"></i></div>
+      <dl class="kv">
+        <dt>P(true)</dt><dd id="pt"></dd>
+        <dt>removed if true</dt><dd id="rt"></dd>
+        <dt>removed if false</dt><dd id="rf"></dd>
+      </dl>
+      <p class="formula">P(true) = (t + ½·dash) / live<br>E = w · (f · P(true) + t · (1 − P(true)))</p>
+    </div>
+  </div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3>Greedy set of 8</h3>
+      <ul class="plain"><li>Every piece starts with survival 1.</li><li>Gain = Σ survival × removal chance; take the best claim.</li><li>Its pieces' survival ×= (1 − removal chance). Repeat.</li></ul>
+      <p class="cap" style="margin:0">A second claim aimed at the same pieces gains little, so claims reaching new pieces win.</p></div>
+    <div class="card"><h3>Set mode rules</h3>
+      <ul class="plain"><li>12 claims written, 8 tested.</li><li>Left out of a table = "–" (12 × 79 pieces ≈ 950 entries otherwise).</li><li>Uncovered live piece → sent back once.</li><li>Same test as one run or chosen → skipped.</li></ul></div>
+  </div>
+  <p class="cap" style="margin-top:10px">Offline replay: config 52 rounds now pick 4–6 claims (was 0); config 50 picks 6 of 6 (was 3).</p>
+</section>
+
+<section>
+  <h2>Settings</h2>
+  <div class="filter"><span class="seg" role="group" aria-label="filter"><button id="fa" aria-pressed="true">all</button><button id="fc" aria-pressed="false">changed in 53 / 54</button></span><span>click a column to sort</span></div>
+  <div class="tbl"><table id="hp">
+    <thead><tr><th class="sort" tabindex="0" data-k="0">Setting</th><th class="sort" tabindex="0" data-k="1">Default</th><th class="sort" tabindex="0" data-k="2">53 / 54</th><th>What it does</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Config lineage</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Config</th><th>Adds</th><th>Tasks</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">49</td><td>arm 3, test 3 of 6 claims, 4 rounds</td><td>recx4, hb028</td><td>0/2; recx4 resumed to 8 rounds → <b>MBNL1 ✓</b></td></tr>
+      <tr><td class="num">50</td><td>8 rounds</td><td>other 5</td><td>1/5 (hb041 ✓)</td></tr>
+      <tr><td class="num">51</td><td>kinds 4, widen, grades, expects check</td><td>hb048, hb028, recx4</td><td>never run</td></tr>
+      <tr><td class="num">52</td><td>51 for 5 rounds</td><td>hb048, hb028</td><td>0/2, tested nothing (picker bug)</td></tr>
+      <tr class="changed"><td class="num">53</td><td>set picker 8 of 12, strong/lean, check off, equal odds</td><td>hb048, hb028</td><td>not run · ≈ $1.2 billed</td></tr>
+      <tr class="changed"><td class="num">54</td><td>53 + evidence odds, floor 0.2</td><td>hb048, hb028</td><td>not run · ≈ $1.2 billed</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Open problems</h2>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="prob"><h3>One test split into many one-vs-rest claims</h3><p>recsvh rounds 7–8: 6–7 claims "SBSx is top in the pooled NNLS fit", same test word for word. Only one can be picked, and a "no" removes one piece. One run would answer them all.</p></div>
+    <div class="prob"><h3>The claim prompt grows</h3><p>16k → 71k tokens over a run, about 38% of spend.</p></div>
+    <div class="prob"><h3>Finalize breaks ties</h3><p>When rounds run out before groups settle. Evidence odds help; more tests per round is the real fix.</p></div>
+  </div>
+</section>
+
+<section class="story">
+  <h2>The whole story in 6 sentences</h2>
+  <ol>
+    <li>List every plausible answer per blank, then rule answers out instead of hunting for the best-supported one.</li>
+    <li>Each round the model writes 12 yes/no claims with what each candidate predicts, graded strong or lean by surprise.</li>
+    <li>Code picks the 8 claims expected to remove the most candidates; testers run them in parallel, blind to the candidates.</li>
+    <li>Only robust results count: a strong miss removes, two lean misses remove, and a group is never emptied.</li>
+    <li>Config 53 treats every candidate as equally likely; config 54 nudges the odds by robust evidence with a 20% floor.</li>
+    <li>The biggest gaps left are repeated tests split into one-vs-rest claims and a claim prompt that grows too large.</li>
+  </ol>
+</section>
+
+<footer>Source: <span class="mono">sheldon/methods/sheldon/contenders.py</span> · <span class="mono">docs/contender_loop_design.md</span></footer>
+</main>
+
+<script>
+const HP=[
+["contenders","false","true","Turns arm 3 on. Needs staged mode and denoise."],
+["contender_min","8","8","Fewest pieces a group may list in round 1."],
+["contender_kinds","0 (off)","4","Kinds each group must span; no kind over half."],
+["contender_widen","false","true","Reopen a collapsed group, or one hit by a conflict."],
+["n_claims","6","12","Claims written per round."],
+["contender_k","3","8","Claims tested per round, in parallel."],
+["expect_grades","false","true","strong / lean grades with strikes."],
+["likely_strikes","2","2","Lean strikes from different claims that remove a piece."],
+["expects_check","false","false","No-tools downgrade strong → lean. Off: it can only downgrade."],
+["contender_set","false","true","12 claims, omitted = –, coverage check, greedy set picker."],
+["contender_odds","equal","equal / evidence","How the odds of each result are worked out."],
+["evidence_floor","0.2","– / 0.2","Share spread evenly in evidence mode."],
+["denoise_max_findings","8","12","Room for 8 results plus leftovers in one denoise pass."],
+["contenders_probe_calls","15","15","Tool calls for the listing step."],
+["claims_probe_calls","4","4","Tool calls for the claim writer."],
+["claim_probe_calls","6","6","Tool calls per claim test."],
+["max_rounds","–","5","Rounds before finalize."],
+["max_usd","–","$1.00 + $0.25","Per-task cap plus finalize allowance."],
+["concurrency","–","2","Tasks at once: ≤ 16 parallel test calls."],
+["mode","staged","staged","Each stage a fresh call (required)."],
+["denoise","false","true","Tiers every result (required)."],
+["reject","false","true","Removed pieces are marked rejected for good."]
+];
+const changed=r=>r[1]!==r[2];
+let onlyChanged=false,sortK=null,asc=true;
+const tb=document.querySelector("#hp tbody");
+function draw(){
+  let rows=HP.filter(r=>!onlyChanged||changed(r));
+  if(sortK!==null)rows=[...rows].sort((a,b)=>(asc?1:-1)*a[sortK].localeCompare(b[sortK],undefined,{numeric:true}));
+  tb.innerHTML=rows.map(r=>`<tr class="${changed(r)?"changed":""}"><td><code>${r[0]}</code></td><td class="num">${r[1]}</td><td class="num ${changed(r)?"hl":""}">${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+}
+document.querySelectorAll("th.sort").forEach(th=>{const go=()=>{const k=+th.dataset.k;asc=sortK===k?!asc:true;sortK=k;draw()};th.onclick=go;th.onkeydown=e=>{if(e.key==="Enter")go()}});
+const fa=document.getElementById("fa"),fc=document.getElementById("fc");
+fa.onclick=()=>{onlyChanged=false;fa.setAttribute("aria-pressed","true");fc.setAttribute("aria-pressed","false");draw()};
+fc.onclick=()=>{onlyChanged=true;fc.setAttribute("aria-pressed","true");fa.setAttribute("aria-pressed","false");draw()};
+draw();
+
+const $=id=>document.getElementById(id);let w=1;
+function calc(){
+  const t=+$("t").value,f=+$("f").value,d=+$("d").value,n=t+f+d;
+  $("tv").textContent=t;$("fv").textContent=f;$("dv").textContent=d;
+  const pt=n?(t+0.5*d)/n:0.5,e=w*(f*pt+t*(1-pt));
+  $("exp").textContent=e.toFixed(1);$("pt").textContent=pt.toFixed(2);
+  $("rt").textContent=(w*f).toFixed(1)+(w<1?" (strikes)":"");$("rf").textContent=(w*t).toFixed(1)+(w<1?" (strikes)":"");
+  $("bt").style.width=(pt*100)+"%";$("bf").style.width=((1-pt)*100)+"%";
+}
+["t","f","d"].forEach(id=>$(id).oninput=calc);
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const[t,f,d]=b.dataset.p.split(",");$("t").value=t;$("f").value=f;$("d").value=d;calc()});
+$("gs").onclick=()=>{w=1;$("gs").setAttribute("aria-pressed","true");$("gl").setAttribute("aria-pressed","false");calc()};
+$("gl").onclick=()=>{w=0.5;$("gl").setAttribute("aria-pressed","true");$("gs").setAttribute("aria-pressed","false");calc()};
+calc();
+</script>
