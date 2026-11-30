@@ -1,309 +1,481 @@
 <title>Contender Loop Design</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
-/* Layout: one narrow reading column; tables and the calculator break out slightly wider. */
+/* Layout: clickable step bar on top; one panel below shows the clicked step with its real example */
 :root{
-  --bg:#f6f7fa; --surface:#ffffff; --fg:#1b2030; --muted:#5b6377; --line:#dde1ea;
-  --accent:#2f4bd6; --accent-soft:#e6eaff;
-  --model:#7a4fd1; --model-soft:#efe8fc; --code:#0f8a6d; --code-soft:#e2f4ee;
-  --strong:#2f4bd6; --lean:#8fa0f0; --dash:#b8bdc9; --warn:#b5521b; --warn-soft:#fbeadf;
-  --display:"Instrument Sans",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --bg:#f5f6f4; --panel:#ffffff; --fg:#1c2120; --mut:#5c6664; --line:#dce1de; --acc:#2d6a8f; --accbg:#e4eef5;
+  --new:#1f7a63; --newbg:#e3f2ec; --model:#7a4fb8; --modelbg:#efe9f8;
+  --ok:#1f8a4c; --okbg:#e2f3e8; --warn:#b97800; --warnbg:#fbf0d9; --bad:#c2372f; --badbg:#fbe5e3; --grey:#8b9592; --chip:#eef1ef;
+  --f-head:"Space Grotesk",system-ui,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#12151d; --surface:#1a1e29; --fg:#e6e9f2; --muted:#9aa2b6; --line:#2c3242;
-  --accent:#8ea0ff; --accent-soft:#232b4d; --model:#b79bf2; --model-soft:#2c2342; --code:#5fd0b0; --code-soft:#16332c;
-  --strong:#8ea0ff; --lean:#4b5a9e; --dash:#4a5062; --warn:#f0a070; --warn-soft:#3a2518; color-scheme:dark}}
+  --bg:#121615; --panel:#1a1f1e; --fg:#e6eae8; --mut:#9aa5a2; --line:#2c3331; --acc:#7cb5d8; --accbg:#1b2b36;
+  --new:#5fcfae; --newbg:#17302a; --model:#b99be6; --modelbg:#2a2238;
+  --ok:#4cc27e; --okbg:#16301f; --warn:#e6a93a; --warnbg:#33280f; --bad:#ef6a62; --badbg:#3a1c1a; --grey:#7f8a87; --chip:#242a29; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#12151d; --surface:#1a1e29; --fg:#e6e9f2; --muted:#9aa2b6; --line:#2c3242;
-  --accent:#8ea0ff; --accent-soft:#232b4d; --model:#b79bf2; --model-soft:#2c2342; --code:#5fd0b0; --code-soft:#16332c;
-  --strong:#8ea0ff; --lean:#4b5a9e; --dash:#4a5062; --warn:#f0a070; --warn-soft:#3a2518; color-scheme:dark}
+  --bg:#121615; --panel:#1a1f1e; --fg:#e6eae8; --mut:#9aa5a2; --line:#2c3331; --acc:#7cb5d8; --accbg:#1b2b36;
+  --new:#5fcfae; --newbg:#17302a; --model:#b99be6; --modelbg:#2a2238;
+  --ok:#4cc27e; --okbg:#16301f; --warn:#e6a93a; --warnbg:#33280f; --bad:#ef6a62; --badbg:#3a1c1a; --grey:#7f8a87; --chip:#242a29; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px}
-main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
-h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em}
-h1{font-size:2.1rem;line-height:1.15}
-h2{font-size:1.35rem;margin-bottom:6px}
-h3{font-size:1rem}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding-block:26px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+h1{font-family:var(--f-head);font-size:28px;margin:0;text-wrap:balance}
+h2{font-family:var(--f-head);font-size:20px;margin:0;text-wrap:balance}
+h3{font-family:var(--f-head);font-size:15px;margin:0}
 p{margin:0}
-.cap{color:var(--muted);font-size:.92rem;margin-bottom:14px}
-.eyebrow{font:500 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-header{display:flex;flex-direction:column;gap:10px}
-header .lede{font-size:1.05rem;color:var(--muted);max-width:62ch}
-.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.pill{font:500 .75rem var(--mono);padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
-.pill.warn{background:var(--warn-soft);color:var(--warn)}
-code,.mono{font-family:var(--mono);font-size:.86em}
-/* round */
-.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-.step{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
-.step .n{font:500 .72rem var(--mono);color:var(--muted)}
-.step b{font-family:var(--display);font-size:.98rem}
-.step span.d{font-size:.86rem;color:var(--muted)}
-.who{align-self:flex-start;font:500 .68rem var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:5px}
-.who.m{background:var(--model-soft);color:var(--model)}.who.c{background:var(--code-soft);color:var(--code)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.84rem;color:var(--muted);align-items:center}
-/* tables */
-.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-table{border-collapse:collapse;width:100%;font-size:.88rem}
-th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.sub{color:var(--mut);margin-top:4px}
+.mono,code{font-family:var(--f-mono);font-size:12.5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px;min-width:0}
+.cap{color:var(--mut);font-size:12.5px}
+/* step bar */
+.bar{overflow-x:auto;padding-bottom:4px}
+.steps{display:flex;align-items:stretch;gap:0;min-width:900px}
+.node{flex:1;display:grid;gap:3px;align-content:start;text-align:left;background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,background .15s}
+.node:hover{border-color:var(--acc)}
+.node.on{border-color:var(--new);background:var(--newbg)}
+.node.used{box-shadow:0 0 0 3px var(--warn) inset}
+.node b{font-family:var(--f-head);font-size:14px;font-weight:600}
+.node span.d{font-size:11.5px;color:var(--mut);line-height:1.3}
+.arrow{align-self:center;color:var(--mut);padding:0 3px;font-size:14px}
+.who{justify-self:start;font:500 10px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:4px}
+.who.m{background:var(--modelbg);color:var(--model)} .who.c{background:var(--accbg);color:var(--acc)} .who.i{background:var(--chip);color:var(--mut)}
+.threads{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.thread{font:500 12.5px var(--f-body);border:1.5px dashed var(--warn);color:var(--fg);background:var(--panel);border-radius:999px;padding:4px 12px;cursor:pointer}
+.thread.on{background:var(--warnbg);border-style:solid}
+.nav{display:flex;justify-content:space-between;gap:8px}
+button{font:inherit}
+.btn{font:500 12.5px var(--f-body);border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:6px;padding:5px 11px;cursor:pointer}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+/* panel parts */
+.lead{font-size:15.5px;max-width:75ch}
+.where{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mut)}
+.where i{font-style:normal;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--fg)}
+.where i.hit{background:var(--warnbg);color:var(--warn);font-weight:500}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:8px;align-content:start;min-width:0}
+.box.real{border-left:3px solid var(--new)} .box.toy{border-left:3px solid var(--grey);border-style:dashed solid dashed solid}
+.tag{justify-self:start;font:500 10.5px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:4px}
+.tag.real{background:var(--newbg);color:var(--new)} .tag.toy{background:var(--chip);color:var(--mut)}
+.q{font-size:14.5px;font-weight:500}
+.blanks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.blank{border:2px dashed var(--acc);border-radius:8px;padding:6px 10px;display:grid;gap:4px;min-width:120px}
+.blank b{font:500 11px var(--f-mono);color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
+.join{color:var(--mut);font-size:13px}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--f-mono);font-size:12px;padding:3px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line);transition:opacity .4s,background .4s}
+.chip.gold{border-color:var(--new);border-width:1.5px;font-weight:500}
+.chip.gone{opacity:.3;text-decoration:line-through}
+.chip.cut{background:var(--bad);color:#fff;border-color:var(--bad)}
+.chip.t{background:var(--okbg);border-color:var(--ok)} .chip.f{background:var(--badbg);border-color:var(--bad)} .chip.n{background:var(--chip);color:var(--mut)}
+.chip.lean{border-style:dashed}
+.chip.miss{background:var(--warnbg);border-color:var(--warn)}
+.claim{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:5px;font-size:13px;background:var(--panel)}
+.claim .k{font:500 10.5px var(--f-mono);text-transform:uppercase;color:var(--mut);letter-spacing:.05em}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:640px){.cols{grid-template-columns:1fr}}
+.col{border-radius:8px;padding:8px;display:grid;gap:6px;align-content:start;min-width:0}
+.col.t{background:var(--okbg)} .col.f{background:var(--badbg)} .col.n{background:var(--chip)}
+.col h4{margin:0;font:500 11.5px var(--f-mono);text-transform:uppercase;letter-spacing:.05em}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.verdict div{border-radius:8px;padding:8px 10px;font-size:13px}
+.msg{font-family:var(--f-mono);font-size:12px;background:var(--warnbg);color:var(--fg);border-radius:6px;padding:8px 10px;border-left:3px solid var(--warn)}
+.ok{color:var(--ok);font-weight:600} .no{color:var(--bad);font-weight:600}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:0}
-th{font:500 .72rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);cursor:default;white-space:nowrap}
-th.sort{cursor:pointer}th.sort:hover{color:var(--accent)}
-td.num{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:.84rem;white-space:nowrap}
-tr.changed td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
-.hl{color:var(--accent);font-weight:600}
-/* grade scale */
-.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
-.g{border-radius:8px;padding:10px 8px;text-align:center;font:500 .8rem var(--mono)}
-.g.s{background:var(--strong);color:var(--surface)}.g.l{background:var(--lean);color:var(--surface)}.g.z{background:var(--dash);color:var(--surface)}
-@media (max-width:520px){.scale{grid-template-columns:1fr 1fr}.g.z{grid-column:span 2}}
-/* cards */
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.formula{font-family:var(--mono);font-size:.84rem;background:var(--bg);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:nowrap}
-ul.plain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
-/* calculator */
-.calc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
-@media (max-width:640px){.calc{grid-template-columns:1fr}}
-.ctl{display:flex;flex-direction:column;gap:12px}
-.ctl label{display:flex;justify-content:space-between;font-size:.86rem;gap:10px}
-.ctl input[type=range]{width:100%;accent-color:var(--accent)}
-.presets{display:flex;flex-wrap:wrap;gap:6px}
-button{font:500 .78rem var(--mono);border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;padding:5px 9px;cursor:pointer}
-button:hover{border-color:var(--accent);color:var(--accent)}
-button:focus-visible,input:focus-visible,th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
-.out{display:flex;flex-direction:column;gap:12px}
-.big{font:600 2.4rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
-.bar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--bg)}
-.bar i{display:block;height:100%}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.86rem}
-.kv dt{color:var(--muted)}.kv dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums}
-.filter{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
-.story{background:var(--accent-soft);border-radius:12px;padding:18px 20px}
-.story ol{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
-.prob{border-left:3px solid var(--warn);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:3px}
-footer{color:var(--muted);font-size:.8rem}
+th{font:500 11px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--mut);background:var(--bg);white-space:nowrap}
+td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:var(--newbg)}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--chip)}
+.kbar{display:flex;height:26px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.kbar span{display:flex;align-items:center;justify-content:center;font:500 11px var(--f-mono);color:#fff;min-width:0;overflow:hidden;white-space:nowrap;border-right:1px solid var(--panel)}
+.math{font-family:var(--f-mono);font-size:12.5px;background:var(--chip);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre}
+.sbar{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;font-size:12.5px}
+.sbar .tr{height:12px;background:var(--chip);border-radius:3px;overflow:hidden}
+.sbar .tr i{display:block;height:100%;background:var(--acc);transition:width .35s}
+.sbar .v{font-family:var(--f-mono);text-align:right}
+.hide{display:none}
+.mini{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+.mini i{font-style:normal;padding:2px 7px;border-radius:4px;background:var(--chip);color:var(--mut)}
+.mini i.hit{background:var(--warnbg);color:var(--warn);font-weight:600}
+ol.walk{margin:0;padding-left:20px;display:grid;gap:6px}
+input[type=range]{accent-color:var(--acc);width:180px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
-<main>
-<header>
-  <span class="eyebrow">SHELDON · arm 3</span>
-  <h1>Contender Loop: design choices and settings</h1>
-  <p class="lede">List every plausible answer per blank, then rule answers out with yes/no tests. Only results an independent re-check calls robust are allowed to remove one.</p>
-  <div class="meta"><span class="pill">configs 53 · 54</span><span class="pill">Haiku 5.5</span><span class="pill warn">built, not yet run</span><span class="pill">2026-11-29</span></div>
-</header>
+<div class="wrap">
+  <header>
+    <h1>Contender Loop Design</h1>
+    <p class="sub">How the loop finds an answer: list every candidate, test yes/no claims, cross candidates off. Click a step to see what it does on a real run.</p>
+  </header>
 
-<section>
-  <h2>One round</h2>
-  <p class="cap">Guess Who with candidate answers: ask questions that split the faces, and flip down only what a reliable answer rules out.</p>
-  <ol class="steps">
-    <li class="step"><span class="n">1</span><span class="who m">model</span><b>List / reopen</b><span class="d">Round 1: groups (blanks) and ≥8 candidate pieces each, plus "none of these".</span></li>
-    <li class="step"><span class="n">2</span><span class="who m">model</span><b>Write claims</b><span class="d">12 yes/no claims, each with an expects table: what each piece predicts.</span></li>
-    <li class="step"><span class="n">3</span><span class="who c">code</span><b>Pick</b><span class="d">The set of 8 claims expected to remove the most pieces.</span></li>
-    <li class="step"><span class="n">4</span><span class="who m">model</span><b>Test, in parallel</b><span class="d">One call per claim, blind to which pieces the result favours.</span></li>
-    <li class="step"><span class="n">5</span><span class="who m">model</span><b>Denoise</b><span class="d">Fresh re-check tiers each result: robust, fragile, artifact, unconfirmed.</span></li>
-    <li class="step"><span class="n">6</span><span class="who c">code</span><b>Whittle</b><span class="d">Robust results remove or strike pieces that expected the other outcome.</span></li>
-    <li class="step"><span class="n">7</span><span class="who c">code</span><b>Stop?</b><span class="d">Settled when every group has one named survivor; else 5 rounds, then finalize.</span></li>
-  </ol>
-  <div class="legend"><span class="who m">model</span> an LLM call <span class="who c">code</span> deterministic bookkeeping, auditable</div>
-</section>
+  <section class="panel" style="gap:6px">
+    <div class="bar"><div class="steps" id="steps"></div></div>
+    <div class="threads"><span class="cap">Ideas used across steps:</span><span id="threads" style="display:contents"></span></div>
+  </section>
 
-<section>
-  <h2>Listing the pieces</h2>
-  <p class="cap">A piece that is never listed can never win.</p>
-  <div class="tbl"><table>
-    <thead><tr><th>Choice</th><th>Rule</th><th>Why (from the runs)</th></tr></thead>
-    <tbody>
-      <tr><td>Wide net</td><td>≥ <code>contender_min</code> = 8 pieces per group, unlikely ones included</td><td>hb048 (config 50) never listed the gold answer</td></tr>
-      <tr><td>Copy offered options</td><td>A question that lists candidates must have every one listed</td><td>Missing a given option is a pure loss</td></tr>
-      <tr><td>None of these</td><td>Added to every group automatically</td><td>Lets the loop say "our list is wrong"</td></tr>
-      <tr><td>Kinds</td><td>Each group spans ≥ 4 kinds; no kind over half</td><td>Config 50 hb048: all 20 pieces sulfonamides → config 52: 15 pieces, 13 kinds</td></tr>
-      <tr><td>Widen</td><td>Reopen a group down to one named piece (≤ every 3 rounds) or hit by a conflict</td><td>An early collapse means the list was too narrow</td></tr>
-    </tbody>
-  </table></div>
-</section>
+  <section class="panel" id="panel" aria-live="polite"></section>
 
-<section>
-  <h2>The grade scale</h2>
-  <p class="cap">Each table entry says which way a piece expects the test to go, and how firmly, judged by surprise.</p>
-  <div class="scale" role="list">
-    <div class="g s" role="listitem">strong true</div><div class="g l" role="listitem">lean true</div><div class="g z" role="listitem">–</div><div class="g l" role="listitem">lean false</div><div class="g s" role="listitem">strong false</div>
-  </div>
-  <div class="tbl"><table>
-    <thead><tr><th>Level</th><th>Meaning</th><th>A robust miss</th><th>Picker weight</th></tr></thead>
-    <tbody>
-      <tr><td><b>strong</b></td><td>If this piece were the answer, the other result would surprise you</td><td>removes the piece</td><td class="num">1</td></tr>
-      <tr><td><b>lean</b></td><td>More likely than not; the other result would not surprise you</td><td>1 strike; 2 strikes from different claims remove</td><td class="num">½</td></tr>
-      <tr><td><b>–</b></td><td>The piece says nothing about this test (also: left out of the table)</td><td>nothing</td><td class="num">0</td></tr>
-    </tbody>
-  </table></div>
-  <div class="two" style="margin-top:12px">
-    <div class="card"><h3>Why grades</h3><p>Config 49: one robust result on one wrong expectation removed hb028's right answer for good. A lean entry needs two independent misses.</p></div>
-    <div class="card"><h3>Why "surprise", not "certain"</h3><p>The old "must / likely" prompt said not to write "must" unless sure. Config 52 hb028: <span class="mono">0</span> must, <span class="mono">182</span> likely, <span class="mono">340</span> "–". A form using one level only is now sent back once.</p></div>
-  </div>
-</section>
+  <div class="nav"><button class="btn" id="prev">← Previous</button><button class="btn" id="next">Next →</button></div>
+</div>
 
-<section>
-  <h2>Removing pieces</h2>
-  <p class="cap">Whittle runs in code after denoise.</p>
-  <ul class="plain">
-    <li><b>Only robust results count.</b> About 40% of tests come back robust. The rest are the ones that would remove the right answer by accident.</li>
-    <li><b>Strong miss</b> removes at once. <b>Lean miss</b> adds a strike; <code>likely_strikes</code> = 2 from different claims remove.</li>
-    <li><b>A group is never emptied.</b> If a result would remove every live piece, nothing goes, <code>contenders.conflict</code> is logged and the group is reopened.</li>
-  </ul>
-</section>
-
-<section>
-  <h2>Odds of each result</h2>
-  <p class="cap">The only setting that differs between configs 53 and 54.</p>
-  <div class="two">
-    <div class="card"><span class="eyebrow">config 53 · equal</span><h3>Every live piece equally likely</h3><div class="formula">share = 1 / #live</div></div>
-    <div class="card"><span class="eyebrow">config 54 · evidence</span><h3>Code nudges weights from robust results</h3>
-      <div class="formula">share = 0.8 · w / Σw + 0.2 / #live</div>
-      <p class="cap" style="margin:0">Start w = 1. Strong match ×2, lean match ×1.5, lean miss ×0.5. Non-robust results change nothing.</p></div>
-  </div>
-  <p class="cap" style="margin-top:10px">No separate "test the leader" rule: once one piece leads, leader-vs-rest claims sit near 50/50 and the picker ranks them highest anyway.</p>
-</section>
-
-<section>
-  <h2>The picker</h2>
-  <p class="cap">Old picker stopped at the first claim scoring 0 "sure removals". With no strong entries that was every claim, so config 52 tested 0 claims in 10 rounds.</p>
-  <div class="calc" aria-label="Expected removal calculator">
-    <div class="ctl">
-      <h3>Try one claim (one group, equal shares)</h3>
-      <div class="presets"><button data-p="4,35,1">hb003 c2</button><button data-p="1,1,37">1 vs 1</button><button data-p="20,20,0">20 vs 20</button><button data-p="1,62,0">recsvh "SBSx top?"</button></div>
-      <label for="t">pieces expecting true <span class="mono" id="tv"></span></label><input id="t" type="range" min="0" max="80" value="4">
-      <label for="f">pieces expecting false <span class="mono" id="fv"></span></label><input id="f" type="range" min="0" max="80" value="35">
-      <label for="d">pieces with "–" <span class="mono" id="dv"></span></label><input id="d" type="range" min="0" max="80" value="1">
-      <div><span class="cap" style="margin-right:8px">grades</span><span class="seg" role="group" aria-label="grade"><button id="gs" aria-pressed="true">strong</button><button id="gl" aria-pressed="false">lean</button></span></div>
-    </div>
-    <div class="out" aria-live="polite">
-      <span class="cap" style="margin:0">expected pieces removed</span>
-      <span class="big" id="exp">7.5</span>
-      <div class="bar" title="share of the test coming out true / false"><i id="bt" style="background:var(--code)"></i><i id="bf" style="background:var(--model)"></i></div>
-      <dl class="kv">
-        <dt>P(true)</dt><dd id="pt"></dd>
-        <dt>removed if true</dt><dd id="rt"></dd>
-        <dt>removed if false</dt><dd id="rf"></dd>
-      </dl>
-      <p class="formula">P(true) = (t + ½·dash) / live<br>E = w · (f · P(true) + t · (1 − P(true)))</p>
-    </div>
-  </div>
-  <div class="two" style="margin-top:12px">
-    <div class="card"><h3>Greedy set of 8</h3>
-      <ul class="plain"><li>Every piece starts with survival 1.</li><li>Gain = Σ survival × removal chance; take the best claim.</li><li>Its pieces' survival ×= (1 − removal chance). Repeat.</li></ul>
-      <p class="cap" style="margin:0">A second claim aimed at the same pieces gains little, so claims reaching new pieces win.</p></div>
-    <div class="card"><h3>Set mode rules</h3>
-      <ul class="plain"><li>12 claims written, 8 tested.</li><li>Left out of a table = "–" (12 × 79 pieces ≈ 950 entries otherwise).</li><li>Uncovered live piece → sent back once.</li><li>Same test as one run or chosen → skipped.</li></ul></div>
-  </div>
-  <p class="cap" style="margin-top:10px">Offline replay: config 52 rounds now pick 4–6 claims (was 0); config 50 picks 6 of 6 (was 3).</p>
-</section>
-
-<section>
-  <h2>Settings</h2>
-  <div class="filter"><span class="seg" role="group" aria-label="filter"><button id="fa" aria-pressed="true">all</button><button id="fc" aria-pressed="false">changed in 53 / 54</button></span><span>click a column to sort</span></div>
-  <div class="tbl"><table id="hp">
-    <thead><tr><th class="sort" tabindex="0" data-k="0">Setting</th><th class="sort" tabindex="0" data-k="1">Default</th><th class="sort" tabindex="0" data-k="2">53 / 54</th><th>What it does</th></tr></thead>
-    <tbody></tbody>
-  </table></div>
-</section>
-
-<section>
-  <h2>Config lineage</h2>
-  <div class="tbl"><table>
-    <thead><tr><th>Config</th><th>Adds</th><th>Tasks</th><th>Result</th></tr></thead>
-    <tbody>
-      <tr><td class="num">49</td><td>arm 3, test 3 of 6 claims, 4 rounds</td><td>recx4, hb028</td><td>0/2; recx4 resumed to 8 rounds → <b>MBNL1 ✓</b></td></tr>
-      <tr><td class="num">50</td><td>8 rounds</td><td>other 5</td><td>1/5 (hb041 ✓)</td></tr>
-      <tr><td class="num">51</td><td>kinds 4, widen, grades, expects check</td><td>hb048, hb028, recx4</td><td>never run</td></tr>
-      <tr><td class="num">52</td><td>51 for 5 rounds</td><td>hb048, hb028</td><td>0/2, tested nothing (picker bug)</td></tr>
-      <tr class="changed"><td class="num">53</td><td>set picker 8 of 12, strong/lean, check off, equal odds</td><td>hb048, hb028</td><td>not run · ≈ $1.2 billed</td></tr>
-      <tr class="changed"><td class="num">54</td><td>53 + evidence odds, floor 0.2</td><td>hb048, hb028</td><td>not run · ≈ $1.2 billed</td></tr>
-    </tbody>
-  </table></div>
-</section>
-
-<section>
-  <h2>Open problems</h2>
-  <div style="display:flex;flex-direction:column;gap:12px">
-    <div class="prob"><h3>One test split into many one-vs-rest claims</h3><p>recsvh rounds 7–8: 6–7 claims "SBSx is top in the pooled NNLS fit", same test word for word. Only one can be picked, and a "no" removes one piece. One run would answer them all.</p></div>
-    <div class="prob"><h3>The claim prompt grows</h3><p>16k → 71k tokens over a run, about 38% of spend.</p></div>
-    <div class="prob"><h3>Finalize breaks ties</h3><p>When rounds run out before groups settle. Evidence odds help; more tests per round is the real fix.</p></div>
-  </div>
-</section>
-
-<section class="story">
-  <h2>The whole story in 6 sentences</h2>
-  <ol>
-    <li>List every plausible answer per blank, then rule answers out instead of hunting for the best-supported one.</li>
-    <li>Each round the model writes 12 yes/no claims with what each candidate predicts, graded strong or lean by surprise.</li>
-    <li>Code picks the 8 claims expected to remove the most candidates; testers run them in parallel, blind to the candidates.</li>
-    <li>Only robust results count: a strong miss removes, two lean misses remove, and a group is never emptied.</li>
-    <li>Config 53 treats every candidate as equally likely; config 54 nudges the odds by robust evidence with a 20% floor.</li>
-    <li>The biggest gaps left are repeated tests split into one-vs-rest claims and a claim prompt that grows too large.</li>
-  </ol>
-</section>
-
-<footer>Source: <span class="mono">sheldon/methods/sheldon/contenders.py</span> · <span class="mono">docs/contender_loop_design.md</span></footer>
-</main>
-
+<script id="data" type="application/json">{"blanks": [{"task": "hb041", "question": "What fruit was this methylation dataset generated from?", "groups": [{"name": "source fruit", "means": "The fruit the methylation dataset came from", "n": 9}]}, {"task": "hb028", "question": "What disease do these samples have in common?", "groups": [{"name": "shared disease", "means": "The single disease all three tissues (heart, gastrocnemius, soleus) share", "n": 34}]}, {"task": "hb048", "question": "What parent drug was administered to this patient given the untargeted mass spectrometry data?", "groups": [{"name": "Parent drug", "means": "The parent drug administered to the patient", "n": 21}]}, {"task": "hb003", "question": "Name one gene that was knocked out in the experimental sample compared to the control samples.", "groups": [{"name": "knocked-out gene", "means": "One gene that is strongly reduced in the KO samples (KO_1, KO_2) relative to the three controls", "n": 40}]}, {"task": "recsvh", "question": "Which COSMIC single-base substitution (SBS) mutational signature has the highest relative contribution (%) in the breast tumor samples? Provide the answer as the COSMIC SBS signature ID (e.g., SBS1).", "groups": [{"name": "top breast SBS signature", "means": "The COSMIC SBS signature with the highest mean relative contribution (%) across the 300 breast tumor samples", "n": 79}]}, {"task": "recx4", "question": "Identify the gene that was knocked down in the K562 cell line based on the provided transcript level quantification. The candidate list is: MBNL1, ADD3, VEGFA, RBFOX1, RBFOX2, PTBP1, QKI, SRSF1, SRSF2, HNRNPA1, NOVA1, SF3B1, HSP90AB1, EGR1, HBB, ALB, ACTB, RBM39, GADD45A.", "groups": [{"name": "knocked-down gene", "means": "The gene whose knockdown is seen in K562 kd vs ctrl transcript quantification", "n": 20}]}], "hb041": {"question": "What fruit was this methylation dataset generated from?", "group": ["source fruit", "The fruit the methylation dataset came from"], "pieces": ["tomato", "apple", "grape", "strawberry", "pepper", "melon", "banana", "orange", "none of these"], "claims": [{"id": "c1", "round": 1, "status": "true", "text": "All 5332 GeneIDs in the methylation matrix are Solanum lycopersicum genes in NCBI Gene.", "test": "Resolve every GeneID in ids.txt via NCBI Gene esummary and count records whose ScientificName is not Solanum lycopersicum.", "true_if": "Zero records are non-tomato (all 5332 are Solanum lycopersicum).", "false_if": "Any substantial fraction of GeneIDs resolves to another species.", "expects": {"tomato": "true", "apple": "false", "grape": "false", "strawberry": "false", "pepper": "false", "melon": "false", "banana": "false", "orange": "false", "none of these": "\u2013"}, "tier": "robust", "finding": "Claim c1: All 5332 GeneIDs in the methylation matrix are Solanum lycopersicum genes in NCBI Gene. Test: Resolve every GeneID in ids.txt via NCBI Gene esummary and count records whose ScientificName is not Solanum lycopersicum. Result: true. Resolved every GeneID in ids.txt through NCBI Gene esummary (db=gene, 90 batches of 200 IDs via curl, retrieval 'run_shell' call 5; saved to all_esum.xml in the workspace). Results: 0 ERROR records; 5333 DocumentSummary records returned, covering all ids in the file (0 IDs missing). ScientificName tally: 5333 x \"Solanum lycopersicum\", 0 non-tomato. Earlier retrievals (r5/r8/r14 and sum.xml) had already shown 300/300 tomato for the first 300 IDs, consistent with this. Count note: ids.txt has 5332 newline-terminated lines (5333 IDs including a final unterminated line), but only 5157 are unique; the matrix has 5333 data rows, so 150 GeneIDs appear more than once. The claim's count of 5332 unique GeneIDs is therefore not exact, but the tested condition (no non-tomato GeneIDs) holds."}, {"id": "c2", "round": 1, "status": "true", "text": "The GeneIDs are located on 12 chromosomes, matching the tomato karyotype.", "test": "Extract the Chromosome field from the esummary records for all GeneIDs and count distinct chromosome values.", "true_if": "Exactly 12 distinct numeric chromosomes (1\u201312) are present.", "false_if": "The count is not 12 (e.g. 17, 19, 7, 11 or 9 chromosomes).", "expects": {"tomato": "true", "apple": "false", "grape": "false", "strawberry": "false", "pepper": "true", "melon": "true", "banana": "false", "orange": "false", "none of these": "\u2013"}, "tier": "robust", "finding": "Claim c2: The GeneIDs are located on 12 chromosomes, matching the tomato karyotype. Test: Extract the Chromosome field from the esummary records for all GeneIDs and count distinct chromosome values. Result: true. Two sources. (1) The pre-existing esummary file sum.xml (workspace) has 300 DocumentSummary records, all Solanum lycopersicum, with Chromosome counts: 1=35, 2=25, 3=27, 4=27, 5=12, 6=40, 7=31, 8=21, 9=26, 10=18, 11=18, 12=20 (12 distinct, 1\u201312, no blanks). (2) I re-queried NCBI esummary (db=gene) for the GeneIDs in the workspace (ids.txt plus matrix GeneIDs). 3557 unique GeneIDs returned records, all Solanum lycopersicum. Chromosome tally (unique GeneIDs): 1=502, 2=379, 3=356, 4=313, 5=224, 6=323, 7=250, 8=250, 9=243, 10=246, 11=228, 12=240, plus 3 records with an empty Chromosome field. So 12 distinct numeric chromosomes (1\u201312) appear, and no value outside 1\u201312 among the numeric ones. Caveats: the full ID set is about 5157 unique GeneIDs, so roughly 1600 were not fetched. My attempt to fetch them failed because the scratch files were lost between shell calls (the tool call budget ran out before a retry). Those unfetched IDs could in principle add unplaced-scaffold or other chromosome values, which would break the exact count of 12, but the 3557 fetched IDs already show exactly the 12 tomato chromosomes."}, {"id": "c3", "round": 1, "status": "unclear", "text": "The GeneID genomic coordinates use the tomato SL4.0 RefSeq chromosome accessions (NC_0908xx) with GCF_036512215.1.", "test": "Grep the ChrAccVer and AssemblyAccVer fields in the esummary records for all GeneIDs.", "true_if": "All genomic records carry NC_0908xx accessions and GCF_036512215.1.", "false_if": "Records carry accessions from another species' assembly.", "expects": {"tomato": "true", "apple": "false", "grape": "false", "strawberry": "false", "pepper": "false", "melon": "false", "banana": "false", "orange": "false", "none of these": "\u2013"}, "tier": "", "finding": "Claim c3: The GeneID genomic coordinates use the tomato SL4.0 RefSeq chromosome accessions (NC_0908xx) with GCF_036512215.1. Test: Grep the ChrAccVer and AssemblyAccVer fields in the esummary records for all GeneIDs. Result: unclear. Test: esummary (db=gene) records for every GeneID in the matrix. The workspace ids.txt has 5332 lines (5157 unique). I re-fetched all 5157 unique IDs in 18 batches of 300 from eutils (files esum/chunk_*.xml). All 5157 came back, all Organism = Solanum lycopersicum (TaxID 4081), and none is missing from the fetched set.\n\nGenomicInfo ChrAccVer (the current genomic location), by prefix:\n- NC_0908xx (SL4.0 RefSeq chromosomes): 5123\n- NC_0154xx (older SL2.50 chromosomes, NC_015438-NC_015449): 29\n- NC_0078xx (organelle): 3\n- No GenomicInfo at all: 2 (GeneIDs 112940921 and 100147719)\n\nLocationHist AssemblyAccVer / ChrAccVer:\n- GCF_036512215.1 (SL4.0): 5123 with NC_0908xx, plus 3 with NC_0078xx\n- GCF_000188115.4 (SL2.50): 5154 with NC_0154xx, 3 with NC_0078xx, 1 with NW_0204xx\n\nEarlier, the 300-ID subset (sum.xml) showed the same pattern: 299 NC_0908 GenomicInfo records and 299 GCF_036512215.1 entries, with 100147719 lacking SL4.0 history.\n\nSo the SL4.0 RefSeq (NC_0908xx with GCF_036512215.1) is the dominant coordinate system, but not all records carry it. 29 current locations are on SL2.50 NC_0154 chromosomes, 3 are organelle NC_0078, and 2 have no genomic info. The claim's true condition (\"all\") fails. The false condition (accessions from another species' assembly) does not occur, since the other accessions are from an earlier assembly of the same species."}, {"id": "c4", "round": 1, "status": "dropped", "text": "The tomato ethylene-regulated ripening gene E8 is among the matrix GeneIDs.", "test": "Search the Name field of the esummary records for GeneIDs in the matrix for the symbol E8.", "true_if": "A record named E8 is present.", "false_if": "No record named E8 is present.", "expects": {"tomato": "true", "apple": "false", "grape": "false", "strawberry": "false", "pepper": "false", "melon": "false", "banana": "false", "orange": "false", "none of these": "\u2013"}, "tier": "", "finding": ""}, {"id": "c5", "round": 1, "status": "dropped", "text": "The ACO1 ethylene biosynthesis gene (tomato fruit ripening marker) is among the matrix GeneIDs.", "test": "Search the Name field of the esummary records for GeneIDs in the matrix for the symbol ACO1.", "true_if": "A record named ACO1 is present.", "false_if": "No record named ACO1 is present.", "expects": {"tomato": "true", "apple": "false", "grape": "false", "strawberry": "false", "pepper": "false", "melon": "false", "banana": "false", "orange": "false", "none of these": "\u2013"}, "tier": "", "finding": ""}, {"id": "c6", "round": 2, "status": "true", "text": "The fruit-ripening regulator genes NOR, E8, ACO1, TAGL1 and ACS2 all have GeneIDs present in the methylation matrix.", "test": "Map the five gene symbols NOR, E8, ACO1, TAGL1 and ACS2 to GeneIDs using all_esum.xml (Name and Gene ID fields) and check whether each GeneID appears as a row in methylation_fold_matrix.csv.", "true_if": "All five symbols map to GeneIDs that appear in the matrix.", "false_if": "At least one of the five ripening genes has no GeneID in the matrix.", "expects": {"tomato": "true", "none of these": "false"}, "tier": "robust", "finding": "Claim c6: The fruit-ripening regulator genes NOR, E8, ACO1, TAGL1 and ACS2 all have GeneIDs present in the methylation matrix. Test: Map the five gene symbols NOR, E8, ACO1, TAGL1 and ACS2 to GeneIDs using all_esum.xml (Name and Gene ID fields) and check whether each GeneID appears as a row in methylation_fold_matrix.csv. Result: true. Mapped the five symbols via all_esum.xml (Name field, Solanum lycopersicum records): NOR -> GeneID 778200; E8 -> 543524; ACO1 -> 544052; TAGL1 -> 543841; ACS2 -> 606304. Each unique exact-match Name hit (case-insensitive check gave the same single hit). Checked each GeneID against the first column of methylation_fold_matrix.csv (5,333 data rows, 5,157 unique GeneIDs): all five are present, with values, e.g. 778200 row 5069 (12.33, 10.41, ...), 543841 row 5195, 544052 row 25, 543524 row 168, 606304 row 30. Since all five GeneIDs appear, the claim's false condition (at least one missing) does not hold."}, {"id": "c7", "round": 2, "status": "false", "text": "The mean fold value at the ripening-gene GeneIDs (NOR, E8, ACO1, TAGL1, ACS2) is below the matrix-wide median fold value.", "test": "Average the non-missing fold values per GeneID across Sample_01 to Sample_09 for the five ripening GeneIDs, and compare their mean with the median of all per-GeneID means in the matrix.", "true_if": "The ripening-gene mean is lower than the matrix-wide median.", "false_if": "The ripening-gene mean is equal to or higher than the matrix-wide median.", "expects": {"tomato": "true", "none of these": "false"}, "tier": "robust", "finding": "Claim c7: The mean fold value at the ripening-gene GeneIDs (NOR, E8, ACO1, TAGL1, ACS2) is below the matrix-wide median fold value. Test: Average the non-missing fold values per GeneID across Sample_01 to Sample_09 for the five ripening GeneIDs, and compare their mean with the median of all per-GeneID means in the matrix. Result: false. The claim's GeneIDs were not listed, so I mapped the five symbols to NCBI Gene IDs for Solanum lycopersicum with a single-hit esearch per symbol: NOR=778200, E8=543524, ACO1=544052, TAGL1=543841, ACS2=606304 (all five present in the matrix). The matrix has 5333 rows but only 5157 unique GeneIDs (176 duplicated), so I averaged rows per GeneID first, then averaged non-missing values across Sample_01 to Sample_09. Per-GeneID means: 778200=8.64, 543524=12.40, 544052=17.17, 543841=2.78, 606304=9.05. Their mean is 10.01 (same as the pooled mean of the 45 non-missing values). The matrix-wide median of per-GeneID means is 2.51 (n=5157). The ripening-gene mean (10.01) is far above the median (2.51), and about 97% of genes have a lower mean. The claim's \"true\" condition (ripening mean below median) is not met, so the outcome is false. The gene-symbol mapping is my inference from NCBI lookup, but the gap is large enough that no plausible alternative mapping would reverse it."}, {"id": "c8", "round": 2, "status": "unclear", "text": "The E8 GeneID has non-missing fold values in at least 5 of the 9 samples.", "test": "For the E8 GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value.", "true_if": "The count is 5 or more.", "false_if": "The count is 4 or fewer.", "expects": {"tomato": "true", "none of these": "false"}, "tier": "", "finding": "Claim c8: The E8 GeneID has non-missing fold values in at least 5 of the 9 samples. Test: For the E8 GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value. Result: unclear. The claim's test cannot be applied as written. The file has 5,334 lines (1 header + 5,333 data rows), and every GeneID is numeric (5,333 of 5,333 data rows match ^[0-9]+$). A case-insensitive grep for \"E8\" returned nothing, so no row is labelled E8 as a GeneID. The header is GeneID,Sample_01..Sample_09 (10 fields). I therefore could not count non-empty values for an E8 row, so the claim is neither confirmed nor refuted. Side observation only, not a verdict: file line 8 is GeneID 101248385 with values in 7 of Sample_01..09 (blanks in Sample_05 and Sample_08), which would meet the threshold, but that row is not E8."}, {"id": "c9", "round": 2, "status": "proposed", "text": "The NOR GeneID has non-missing fold values in at least 5 of the 9 samples.", "test": "For the NOR GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value.", "true_if": "The count is 5 or more.", "false_if": "The count is 4 or fewer.", "expects": {"tomato": "true", "none of these": "false"}, "tier": "", "finding": ""}, {"id": "c10", "round": 2, "status": "proposed", "text": "The nine sample columns separate into at least two distinct groups by correlation, consistent with multiple fruit stages.", "test": "Compute pairwise Pearson correlations between Sample_01 to Sample_09 over shared non-missing GeneIDs and run hierarchical clustering on the correlation distances; check whether the tree splits into two or more groups at a correlation distance of 0.5.", "true_if": "Clustering yields at least two groups at the 0.5 cut.", "false_if": "All nine samples fall into one group at the 0.5 cut.", "expects": {"tomato": "true", "none of these": "false"}, "tier": "", "finding": ""}, {"id": "c11", "round": 2, "status": "proposed", "text": "The ACS2 GeneID has non-missing fold values in at least 5 of the 9 samples.", "test": "For the ACS2 GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value.", "true_if": "The count is 5 or more.", "false_if": "The count is 4 or fewer.", "expects": {"tomato": "true", "none of these": "false"}, "tier": "", "finding": ""}], "obs_of": {"c1": "o5", "c2": "o2", "c3": "o9", "c4": "", "c5": "", "c6": "o11", "c7": "o14", "c8": "o17", "c9": "", "c10": "", "c11": ""}, "rounds": [{"round": 1, "picked": ["c2", "c1", "c3"], "old_scores": {"c2": [3, 8, -1], "c1": [1, 8, -1], "c3": [1, 8, -1], "c4": [1, 8, -1], "c5": [1, 8, -1]}, "removed": ["apple", "grape", "strawberry", "pepper", "melon", "banana", "orange"], "conflicts": [], "tiers": {"o2": "robust", "o5": "robust"}, "checks": {"o2": [{"check": "re-derive", "result": "Parsed all_esum.xml (fetched this run for every matrix ID): 5333 DocumentSummary records, 5157 unique uids, 0 matrix IDs missing. Chromosome tally over unique uids: 1=726, 2=523, 3=547, 4=435, 5=312, 6=468, 7=382, 8=368, 9=355, 10=360, 11=342, 12=336, blank=3. The reported 3557 unique IDs were a partial fetch; the full set is 5157 unique IDs, so the reported per-chromosome counts differ and are superseded."}, {"check": "independent confirmation", "result": "The sum.xml subset (300 records) gives the same tally as originally reported: 1=35, 2=25, 3=27, 4=27, 5=12, 6=40, 7=31, 8=21, 9=26, 10=18, 11=18, 12=20; no record carries more than one Chromosome tag."}, {"check": "base rate", "result": "Not discriminating. Every tomato GeneID would show the same 12-chromosome pattern, so it cannot single out any one fruit or sample; the count is a property of the species annotation."}], "o5": [{"check": "re-derive", "result": "Parsed all_esum.xml: 5333 DocumentSummary records; ScientificName tally = 5333 x 'Solanum lycopersicum', 0 other. Every matrix GeneID (5157 unique) is present as a returned uid, with 0 missing. The reported 5332 unique GeneIDs is wrong: the matrix has 5333 rows, 5157 unique IDs, and 150 duplicate IDs."}, {"check": "analysis choices", "result": "Reference and threshold choice do not change this: the test is the species field of each returned record, with no threshold involved. The matrix stores 5333 rows with 9 sample columns, and the GeneID column is the only key used."}, {"check": "technical explanation", "result": "Control query (live NCBI esummary, run this step): ids 7157, 22059 and 4081 returned Homo sapiens, Mus musculus and Homo sapiens respectively, so the pipeline is not returning tomato for every ID. Duplicate IDs are the cause of the count difference, not a species mix-up."}]}, "live": ["tomato", "none of these"]}, {"round": 2, "picked": ["c6", "c7", "c8"], "old_scores": {"c6": [1, 2, 0], "c7": [1, 2, 0], "c8": [1, 2, 0], "c9": [1, 2, 0], "c10": [1, 2, 0], "c11": [1, 2, 0]}, "removed": ["none of these"], "conflicts": [{"claim": "c7", "pieces": ["tomato"]}], "tiers": {"o11": "robust", "o14": "robust"}, "checks": {"o11": [{"check": "re-derive", "result": "Read the CSV with Python csv module: header GeneID,Sample_01..Sample_09; 5333 data rows; 5157 unique GeneIDs; 150 duplicated IDs (176 surplus rows). Each of the five GeneIDs appears in exactly one row with 9/9 non-missing values, e.g. NOR 778200 values 12.33, 10.41, 13.28, 9.58, 5.16, 10.43, 8.58, 4.29, 3.69."}, {"check": "base rate", "result": "Presence is a property of the matrix, not a selected pattern. Without a complete gene list I could not compare against a background of tomato GeneIDs, so the base rate of presence is not established."}], "o14": [{"check": "re-derive", "result": "Per-GeneID means recomputed: 778200=8.64, 543524=12.40, 544052=17.17, 543841=2.78, 606304=9.05; their mean 10.01. Matrix-wide median of per-GeneID means 2.515 (reported 2.51). Pooled median of all 25788 non-missing values is 2.988."}, {"check": "base rate", "result": "Random 5-GeneID sets drawn from the per-GeneID means: only 1.15% (10000 draws) have a mean at or above 10.01, so the ripening set is unusual but this is a single set chosen by a claim, not a scan over many sets. Of the 5157 GeneIDs, 96.9% have a mean below 10.01."}, {"check": "independent confirmation", "result": "Holds in each sample separately. Sample-level ripening means: S01 11.35, S02 11.53, S03 11.60, S04 9.84, S05 8.36, S06 10.50, S07 10.31, S08 8.16, S09 8.42; each is above that sample's matrix median (2.43 to 3.37). Every sample is above its matrix median."}, {"check": "analysis choices", "result": "Using the pooled median of all 25788 non-missing values (2.988) instead of the per-GeneID median does not change the conclusion; the ripening mean of 10.01 remains well above it. Restricting to full-coverage GeneIDs (>=9 non-missing, n=1386, median mean 4.255), the ripening mean is still above 89.3% of genes."}, {"check": "technical explanation", "result": "All five ripening GeneIDs have 9/9 non-missing values, so coverage does not explain a high mean; full-coverage genes median 4.255 is still well below 10.01. Missingness was not otherwise tested."}]}, "live": ["tomato"]}], "stop": "settled", "cost": 0.074, "answer": "tomato"}, "hb028": {"question": "What disease do these samples have in common?", "claims": [{"id": "c2", "round": 1, "status": "dropped", "text": "In gastrocnemius, the triacylglycerol class (Class_TG) is enriched, with a positive enrichment score.", "test": "In the Gastrocnemius sheet, read the enrichment score for Class_TG (triacylglycerol).", "true_if": "Class_TG enrichment score is positive.", "false_if": "Class_TG enrichment score is zero or negative.", "expects": {"Barth syndrome": "likely false", "Tafazzin knockdown cardiomyopathy model": "likely false", "Duchenne muscular dystrophy": "likely false", "Becker muscular dystrophy": "likely false", "Limb-girdle muscular dystrophy": "likely false", "Mitochondrial myopathy": "likely false", "Friedreich ataxia": "likely false", "Dilated cardiomyopathy": "likely false", "Danon disease": "likely false", "Type 2 diabetes": "likely true", "Obesity": "likely true", "Diabetic cardiomyopathy": "likely true", "Cancer cachexia": "likely false", "Sarcopenia": "likely false", "Pompe disease": "likely false", "Fabry disease": "likely false", "Myocardial infarction": "likely false", "none of these": "likely false"}, "tier": "", "finding": ""}, {"id": "c7", "round": 2, "status": "dropped", "text": "In the heart sample set, the phosphatidylglycerol (PG) class is enriched rather than depleted (PG is the precursor that accumulates when cardiolipin remodeling fails).", "test": "Read the Class_PG row of the Heart sheet and check the sign of its enrichment score.", "true_if": "Class_PG enrichment score is positive", "false_if": "Class_PG enrichment score is negative (observed: -0.65, p=9e-7)", "expects": {"Barth syndrome": "likely true", "Tafazzin knockdown cardiomyopathy model": "likely true", "Mitochondrial myopathy": "likely false", "Duchenne muscular dystrophy": "\u2013", "Becker muscular dystrophy": "\u2013", "Limb-girdle muscular dystrophy": "\u2013", "Friedreich ataxia": "\u2013", "Dilated cardiomyopathy": "\u2013", "Danon disease": "\u2013", "Type 2 diabetes": "\u2013", "Obesity": "\u2013", "Diabetic cardiomyopathy": "\u2013", "Cancer cachexia": "\u2013", "Sarcopenia": "\u2013", "Pompe disease": "\u2013", "Fabry disease": "\u2013", "Myocardial infarction": "\u2013", "none of these": "\u2013"}, "tier": "", "finding": ""}], "counts": {"must": 0, "likely": 182, "dash": 340}, "tested": 0, "rounds": 5, "kinds": [{"piece": "Barth syndrome", "kind": "mitochondrial cardiolipin remodeling disorder"}, {"piece": "Tafazzin knockdown cardiomyopathy model", "kind": "mitochondrial cardiolipin remodeling disorder"}, {"piece": "Duchenne muscular dystrophy", "kind": "muscular dystrophy"}, {"piece": "Becker muscular dystrophy", "kind": "muscular dystrophy"}, {"piece": "Limb-girdle muscular dystrophy", "kind": "muscular dystrophy"}, {"piece": "Mitochondrial myopathy", "kind": "mitochondrial myopathy"}, {"piece": "Friedreich ataxia", "kind": "mitochondrial myopathy"}, {"piece": "Dilated cardiomyopathy", "kind": "cardiomyopathy"}, {"piece": "Danon disease", "kind": "cardiomyopathy"}, {"piece": "Type 2 diabetes", "kind": "metabolic disease"}, {"piece": "Obesity", "kind": "metabolic disease"}, {"piece": "Diabetic cardiomyopathy", "kind": "metabolic disease"}, {"piece": "Cancer cachexia", "kind": "wasting syndrome"}, {"piece": "Sarcopenia", "kind": "wasting syndrome"}, {"piece": "Pompe disease", "kind": "lysosomal storage disorder"}, {"piece": "Fabry disease", "kind": "lysosomal storage disorder"}, {"piece": "Myocardial infarction", "kind": "inflammatory or ischemic"}]}, "hb048_off": [{"piece": "Sulfamethizole", "kind": ""}, {"piece": "Sulfamethoxazole", "kind": ""}, {"piece": "Sulfadiazine", "kind": ""}, {"piece": "Sulfapyridine", "kind": ""}, {"piece": "Sulfamethazine", "kind": ""}, {"piece": "Sulfathiazole", "kind": ""}, {"piece": "Sulfamerazine", "kind": ""}, {"piece": "Sulfisoxazole", "kind": ""}, {"piece": "Sulfachloropyridazine", "kind": ""}, {"piece": "Sulfaethidole", "kind": ""}, {"piece": "Sulfamoxole", "kind": ""}, {"piece": "Sulfamethoxypyridazine", "kind": ""}, {"piece": "Sulfadimethoxine", "kind": ""}, {"piece": "Sulfadoxine", "kind": ""}, {"piece": "Sulfacetamide", "kind": ""}, {"piece": "Sulfanilamide", "kind": ""}, {"piece": "Sulfaguanidine", "kind": ""}, {"piece": "Sulfisomidine", "kind": ""}, {"piece": "Sulfamonomethoxine", "kind": ""}, {"piece": "Sulfasalazine", "kind": ""}], "hb048_on": [{"piece": "morphine", "kind": "morphinan opioid (C17H19NO3, MH+ 286.1438)"}, {"piece": "hydromorphone", "kind": "morphinan opioid (C17H19NO3, MH+ 286.1438)"}, {"piece": "norcodeine", "kind": "morphinan opioid (C17H19NO3, MH+ 286.1438)"}, {"piece": "codeine", "kind": "codeine-type opioid parent"}, {"piece": "diacetylmorphine (heroin)", "kind": "heroin-type prodrug"}, {"piece": "tryptophan", "kind": "amino acid-like endogenous (C11H12N2O2)"}, {"piece": "ethotoin", "kind": "hydantoin anticonvulsant (C11H12N2O2)"}, {"piece": "unidentified compound M+H 293.0978 (C10H16N2O8 candidate)", "kind": "unidentified sodium-adduct series (M+H 293.0978)"}, {"piece": "unidentified compound M+H 271.0319 (Na adduct 293.0138)", "kind": "unidentified early-eluting compound (M+H 271.0319)"}, {"piece": "tolbutamide", "kind": "sulfonylurea/sulfonamide-type (MH+ ~271)"}, {"piece": "unidentified compound M+H 239.0915 at 2.82 min", "kind": "unidentified C15-C20 compound (M+H 239.0915)"}, {"piece": "unidentified compound M+H 265.1185 at 1.9 min", "kind": "unidentified compound (M+H 265.1185)"}, {"piece": "unidentified compound M+H 617.4756 at 7.28 min", "kind": "unidentified large compound (M+H 617.4756)"}, {"piece": "phenylalanine", "kind": "phenylalanine-like endogenous (C9H12NO2)"}]}</script>
 <script>
-const HP=[
-["contenders","false","true","Turns arm 3 on. Needs staged mode and denoise."],
-["contender_min","8","8","Fewest pieces a group may list in round 1."],
-["contender_kinds","0 (off)","4","Kinds each group must span; no kind over half."],
-["contender_widen","false","true","Reopen a collapsed group, or one hit by a conflict."],
-["n_claims","6","12","Claims written per round."],
-["contender_k","3","8","Claims tested per round, in parallel."],
-["expect_grades","false","true","strong / lean grades with strikes."],
-["likely_strikes","2","2","Lean strikes from different claims that remove a piece."],
-["expects_check","false","false","No-tools downgrade strong → lean. Off: it can only downgrade."],
-["contender_set","false","true","12 claims, omitted = –, coverage check, greedy set picker."],
-["contender_odds","equal","equal / evidence","How the odds of each result are worked out."],
-["evidence_floor","0.2","– / 0.2","Share spread evenly in evidence mode."],
-["denoise_max_findings","8","12","Room for 8 results plus leftovers in one denoise pass."],
-["contenders_probe_calls","15","15","Tool calls for the listing step."],
-["claims_probe_calls","4","4","Tool calls for the claim writer."],
-["claim_probe_calls","6","6","Tool calls per claim test."],
-["max_rounds","–","5","Rounds before finalize."],
-["max_usd","–","$1.00 + $0.25","Per-task cap plus finalize allowance."],
-["concurrency","–","2","Tasks at once: ≤ 16 parallel test calls."],
-["mode","staged","staged","Each stage a fresh call (required)."],
-["denoise","false","true","Tiers every result (required)."],
-["reject","false","true","Removed pieces are marked rejected for good."]
-];
-const changed=r=>r[1]!==r[2];
-let onlyChanged=false,sortK=null,asc=true;
-const tb=document.querySelector("#hp tbody");
-function draw(){
-  let rows=HP.filter(r=>!onlyChanged||changed(r));
-  if(sortK!==null)rows=[...rows].sort((a,b)=>(asc?1:-1)*a[sortK].localeCompare(b[sortK],undefined,{numeric:true}));
-  tb.innerHTML=rows.map(r=>`<tr class="${changed(r)?"changed":""}"><td><code>${r[0]}</code></td><td class="num">${r[1]}</td><td class="num ${changed(r)?"hl":""}">${r[2]}</td><td>${r[3]}</td></tr>`).join("");
-}
-document.querySelectorAll("th.sort").forEach(th=>{const go=()=>{const k=+th.dataset.k;asc=sortK===k?!asc:true;sortK=k;draw()};th.onclick=go;th.onkeydown=e=>{if(e.key==="Enter")go()}});
-const fa=document.getElementById("fa"),fc=document.getElementById("fc");
-fa.onclick=()=>{onlyChanged=false;fa.setAttribute("aria-pressed","true");fc.setAttribute("aria-pressed","false");draw()};
-fc.onclick=()=>{onlyChanged=true;fc.setAttribute("aria-pressed","true");fa.setAttribute("aria-pressed","false");draw()};
-draw();
+const D=JSON.parse(document.getElementById("data").textContent);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cut=(s,n)=>{s=String(s||"");return s.length>n?s.slice(0,n)+"…":s};
+const H=D.hb041, C=Object.fromEntries(H.claims.map(c=>[c.id,c]));
+const PIECES=H.pieces, GOLD="tomato";
 
-const $=id=>document.getElementById(id);let w=1;
-function calc(){
-  const t=+$("t").value,f=+$("f").value,d=+$("d").value,n=t+f+d;
-  $("tv").textContent=t;$("fv").textContent=f;$("dv").textContent=d;
-  const pt=n?(t+0.5*d)/n:0.5,e=w*(f*pt+t*(1-pt));
-  $("exp").textContent=e.toFixed(1);$("pt").textContent=pt.toFixed(2);
-  $("rt").textContent=(w*f).toFixed(1)+(w<1?" (strikes)":"");$("rf").textContent=(w*t).toFixed(1)+(w<1?" (strikes)":"");
-  $("bt").style.width=(pt*100)+"%";$("bf").style.width=((1-pt)*100)+"%";
+const STEPS=[
+  {id:"blanks",label:"Blanks",d:"what the answer must name",who:"i",w:"idea"},
+  {id:"list",label:"List candidates",d:"every possible answer per blank",who:"m",w:"model"},
+  {id:"claims",label:"Write claims",d:"yes/no facts + what each candidate expects",who:"m",w:"model"},
+  {id:"pick",label:"Pick",d:"choose the 8 claims that cross off the most",who:"c",w:"code"},
+  {id:"test",label:"Test",d:"run each claim, blind to the candidates",who:"m",w:"model"},
+  {id:"denoise",label:"Denoise",d:"re-check: is the result robust?",who:"m",w:"model"},
+  {id:"whittle",label:"Cross off",d:"robust results remove candidates",who:"c",w:"code"},
+  {id:"stop",label:"Stop",d:"one candidate left per blank",who:"c",w:"code"},
+];
+const THREADS=[
+  {id:"grades",label:"Grade scale (strong / lean)",uses:["claims","pick","whittle"]},
+  {id:"odds",label:"Odds of each result",uses:["pick"]},
+  {id:"settings",label:"Settings of the current config",uses:[]},
+];
+const IDS=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)];
+let cur="blanks";
+
+function drawBar(){
+  const th=THREADS.find(t=>t.id===cur);
+  $("#steps").innerHTML=STEPS.map((s,i)=>`${i?'<span class="arrow" aria-hidden="true">→</span>':""}<button class="node${s.id===cur?" on":""}${th&&th.uses.includes(s.id)?" used":""}" data-go="${s.id}"><span class="who ${s.who}">${s.w}</span><b>${s.label}</b><span class="d">${s.d}</span></button>`).join("");
+  $("#threads").innerHTML=THREADS.map(t=>`<button class="thread${t.id===cur?" on":""}" data-go="${t.id}">${t.label}</button>`).join("");
+  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  const i=IDS.indexOf(cur);$("#prev").disabled=i===0;$("#next").disabled=i===IDS.length-1;
 }
-["t","f","d"].forEach(id=>$(id).oninput=calc);
-document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const[t,f,d]=b.dataset.p.split(",");$("t").value=t;$("f").value=f;$("d").value=d;calc()});
-$("gs").onclick=()=>{w=1;$("gs").setAttribute("aria-pressed","true");$("gl").setAttribute("aria-pressed","false");calc()};
-$("gl").onclick=()=>{w=0.5;$("gl").setAttribute("aria-pressed","true");$("gs").setAttribute("aria-pressed","false");calc()};
-calc();
+function where(hits){return `<div class="where">Where it happens:${STEPS.map(s=>`<i class="${hits.includes(s.id)?"hit":""}">${s.label}</i>`).join("")}</div>`}
+function pool(state){ // state: {gone:[], cut:[], tag:{piece:cls}}
+  return `<div class="grid">${PIECES.map(p=>{let c="chip";if(p===GOLD)c+=" gold";if(state.gone&&state.gone.includes(p))c+=" gone";if(state.cut&&state.cut.includes(p))c+=" cut";if(state.tag&&state.tag[p])c+=" "+state.tag[p];return `<span class="chip ${c.slice(5)}">${esc(p)}</span>`}).join("")}</div>`}
+function tabs(name,opts,sel){return `<div class="tabs" role="group">${opts.map(([k,l])=>`<button class="btn" data-${name}="${k}" aria-pressed="${k===sel}">${l}</button>`).join("")}</div>`}
+const realTag=`<span class="tag real">real run</span>`, toyTag=`<span class="tag toy">made-up example</span>`;
+const side=e=>String(e).endsWith("true")?"true":String(e).endsWith("false")?"false":"";
+const lvl=e=>!side(e)?"":String(e).startsWith("lean")||String(e).startsWith("likely")?"lean":"strong";
+
+/* ---------- BLANKS ---------- */
+const TOY_BLANKS={
+  one:{q:null},
+  two:{q:"Which drug was the patient given, and at what dose?",blanks:[["drug",["ibuprofen","naproxen","aspirin","…"]],["dose",["low","standard","high","…"]]],join:"drug at dose",note:"Two blanks. Drugs only compete with drugs, doses only with doses. The answer joins one survivor from each."},
+  three:{q:"Which gene was knocked down, in which cell line, and which pathway went up as a result?",blanks:[["gene",["MBNL1","SRSF1","QKI","…"]],["cell line",["K562","HepG2","HeLa","…"]],["pathway",["splicing","hypoxia","apoptosis","…"]]],join:"gene in cell line; pathway up",note:"Three blanks, three separate candidate lists. A claim can speak about one blank or several."},
+  tmpl:{q:"Which tissue did each of samples S1, S2 and S3 come from?",blanks:[["tissue of S1",["liver","heart","brain","muscle"]],["tissue of S2",["liver","heart","brain","muscle"]],["tissue of S3",["liver","heart","brain","muscle"]]],join:"S1 = …, S2 = …, S3 = …",note:"A template: one list of values (tissues) copied into one blank per item (sample). The model writes the list once; code makes the three blanks."},
+};
+let blankSel="one", blankTask="hb041";
+function pBlanks(){
+  const real=D.blanks;
+  const t=real.find(b=>b.task===blankTask);
+  let ex;
+  if(blankSel==="one"){
+    ex=`<div class="box real">${realTag}<p class="q">${esc(t.question.split(". The candidate list")[0])}</p>
+      <div class="blanks">${t.groups.map(g=>`<div class="blank"><b>${esc(g.name)}</b><span class="cap">${g.n} candidates listed</span></div>`).join("")}</div>
+      <p class="cap">The model names the blank and says what it holds: “${esc(cut(t.groups[0].means,120))}”.</p></div>
+      <div class="box"><h3>All six tasks have one blank</h3><div class="tbl"><table><thead><tr><th>Task</th><th>Question</th><th>Blank</th><th>Candidates</th></tr></thead><tbody>
+      ${real.map(b=>`<tr class="click${b.task===blankTask?" sel":""}" data-bt="${b.task}"><td class="mono">${b.task}</td><td>${esc(cut(b.question.split(". The candidate list")[0],90))}</td><td>${esc(b.groups.map(g=>g.name).join(", "))}</td><td class="n">${b.groups.map(g=>g.n).join(", ")}</td></tr>`).join("")}
+      </tbody></table></div><p class="cap">Click a row to see its blank. Candidate counts include ones added in later rounds.</p></div>`;
+  }else{
+    const x=TOY_BLANKS[blankSel];
+    ex=`<div class="box toy">${toyTag}<p class="q">${esc(x.q)}</p>
+      <div class="blanks">${x.blanks.map(([n,v],i)=>`${i?'<span class="join">+</span>':""}<div class="blank"><b>${esc(n)}</b><div class="grid">${v.map(c=>`<span class="chip">${esc(c)}</span>`).join("")}</div></div>`).join("")}</div>
+      <p class="cap">Answer = <span class="mono">${esc(x.join)}</span>. ${x.note}</p></div>`;
+  }
+  return `<h2>Blanks: what the answer has to name</h2>
+  <p class="lead">A <b>blank</b> (in the code: a <i>group</i>) is one thing the answer must name. Each blank gets its own list of candidates. The loop is done when every blank has exactly one candidate left.</p>
+  ${where(["list"])}
+  ${tabs("bl",[["one","1 blank (every real task)"],["two","2 blanks"],["three","3 blanks"],["tmpl","1 blank per item (template)"]],blankSel)}
+  ${ex}`;
+}
+
+/* ---------- LIST ---------- */
+let listSel="net", kindSel="hb048_off";
+function kindView(list,label){
+  const cnt={};list.forEach(x=>{const k=x.kind||"(no kind asked; all sulfonamides by name)";cnt[k]=(cnt[k]||0)+1});
+  const ks=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  const n=list.length, top=ks[0][1], span=ks.length;
+  const pal=["#2d6a8f","#1f7a63","#7a4fb8","#b97800","#c2372f","#4d8a3a","#8a5a2e","#3b7f9e","#9b4f86","#5c6664","#2f8f8a","#a0632b","#6a5acd","#7d8b2a"];
+  const passK=span>=4, passH=top*2<=n;
+  return `<div class="kbar">${ks.map(([k,v],i)=>`<span style="flex:${v};background:${pal[i%pal.length]}" title="${esc(k)}: ${v}">${v}</span>`).join("")}</div>
+  <div class="tbl"><table><thead><tr><th>Kind</th><th>Candidates</th></tr></thead><tbody>${ks.map(([k,v],i)=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${pal[i%pal.length]};margin-right:6px"></span>${esc(cut(k,60))}</td><td>${list.filter(x=>(x.kind||"(no kind asked; all sulfonamides by name)")===k).map(x=>`<span class="chip" style="margin:1px">${esc(cut(x.piece,34))}</span>`).join(" ")}</td></tr>`).join("")}</tbody></table></div>
+  <div class="verdict"><div style="background:${passK?"var(--okbg)":"var(--badbg)"}">Spans <b>${span}</b> kind${span>1?"s":""} (needs ≥ 4) <span class="${passK?"ok":"no"}">${passK?"✓":"✗"}</span></div>
+  <div style="background:${passH?"var(--okbg)":"var(--badbg)"}">Biggest kind holds <b>${top} of ${n}</b> (must be ≤ half) <span class="${passH?"ok":"no"}">${passH?"✓":"✗"}</span></div></div>
+  ${passK&&passH?"":`<div class="msg">Sent back: ${span<4?`blank spans ${span} kind(s). List candidates of at least 4 different kinds, so a lead outside the first family is not missed.`:`one kind holds ${top} of ${n} candidates. No kind may hold more than half; add candidates of other kinds.`}</div>`}
+  <p class="cap">${label}</p>`;
+}
+function pList(){
+  const recx=D.blanks.find(b=>b.task==="recx4");
+  const listed=(recx.question.split("candidate list is:")[1]||"").replace(/\.$/,"").split(",").map(s=>s.trim()).filter(Boolean);
+  const toyKinds=Array.from({length:10},(_,i)=>({piece:`candidate ${i+1}`,kind:i<7?"family A":"family B"}));
+  const body={
+    net:`<p class="lead">Cast a <b>wide net</b>: list at least <b>8 candidates per blank</b>, including unlikely ones that are not yet ruled out. A candidate that is never listed can never win.</p>
+      <div class="two"><div class="box real">${realTag}<p class="q">${esc(H.question)}</p>${pool({})}<p class="cap">${PIECES.length-1} fruits + “none of these” = ${PIECES.length}. That is ≥ 8 named, so the list is accepted.</p></div>
+      <div class="box toy">${toyTag}<p>The model lists only 5 drugs for a blank “drug”.</p><div class="msg">Sent back: blank "drug" has 5 candidates. Cast a wider net: list at least 8 candidates that could fill this blank, including the unlikely ones not yet ruled out.</div><p class="cap">The form goes back to the model until it lists 8. hb048 shows why: in one run its 20 candidates were all one drug family, and the right drug was never listed (see Kinds).</p></div></div>`,
+    offer:`<p class="lead">When the question itself gives the options, <b>every offered option must be copied</b> into the list, word for word. Missing one is a pure loss.</p>
+      <div class="two"><div class="box real">${realTag}<p class="q">${esc(recx.question.split("The candidate list")[0])}<br><span style="background:var(--warnbg)">The candidate list is: ${esc(listed.join(", "))}.</span></p>
+      <p class="cap">Code finds the list after the word “candidate” (a comma list of 4 or more) and checks each item is a candidate:</p>
+      <div class="grid">${listed.map(x=>`<span class="chip t${x==="MBNL1"?" gold":""}">✓ ${esc(x)}</span>`).join("")}<span class="chip n">+ none of these</span></div>
+      <p class="cap">All ${listed.length} copied, plus “none of these” = ${recx.groups[0].n}. MBNL1 is the right answer here.</p></div>
+      <div class="box toy">${toyTag}<p>Suppose the model had skipped MBNL1 because it looked unlikely.</p><div class="msg">Sent back: the question lists candidates that are not among your pieces: MBNL1. Copy every listed candidate into its group, word for word.</div><p class="cap">Without this check the right answer could be lost before a single test is run.</p></div></div>`,
+    none:`<p class="lead">Code adds <b>“none of these”</b> to every blank. It stands for “the answer is not on our list”, so the loop can admit the list is wrong instead of being forced to pick a wrong candidate.</p>
+      <div class="two"><div class="box real">${realTag}<p>hb041, round 2. Claim c6: <i>“${esc(C.c6.text)}”</i></p>
+      <div class="grid"><span class="chip t gold">tomato expects true</span><span class="chip f">none of these expects false</span></div>
+      <p>Came out <b>true</b>, robust → “none of these” is crossed off. Tomato is the only one left.</p>
+      ${pool({gone:PIECES.filter(p=>p!=="tomato"&&p!=="none of these"),cut:["none of these"]})}</div>
+      <div class="box"><h3>How a claim treats it</h3><p>“None of these” expects the result that would rule out the listed candidates. If every listed candidate falls, it is the one left standing, and finalize says the answer was not on the list.</p></div></div>`,
+    kinds:`<p class="lead">Each candidate names its <b>kind</b>: the family, class or mechanism it belongs to. A blank must span <b>at least 4 kinds</b>, and <b>no kind may hold more than half</b> the blank. This stops the list from anchoring on the first strong signal.</p>
+      ${tabs("kd",[["hb048_off","hb048, kinds off"],["hb048_on","hb048, kinds on"],["hb028","hb028, kinds on"],["toy","made up: 2 kinds"]],kindSel)}
+      <div class="box ${kindSel==="toy"?"toy":"real"}">${kindSel==="toy"?toyTag:realTag}${
+        kindSel==="hb048_off"?kindView(D.hb048_off,"Which drug was given? All 20 candidates were sulfonamide antibiotics. The right answer (diphenhydramine) is not one, and it was never listed."):
+        kindSel==="hb048_on"?kindView(D.hb048_on,"Same task with kinds on: candidates spread over many families. Diphenhydramine was still missing, but the net was far wider."):
+        kindSel==="hb028"?kindView(D.hb028.kinds,"Which disease? 17 diseases over 8 kinds; the biggest kind has 3. Both diabetes candidates (the right answer) are listed under “metabolic disease”."):
+        kindView(toyKinds,"10 candidates, 7 of one family and 3 of another: fails both rules.")}</div>`,
+    widen:`<p class="lead"><b>Widen</b> reopens a blank's list for new kinds of candidate when the list looks too narrow:</p>
+      <ul style="margin:0;padding-left:20px;display:grid;gap:4px"><li>the blank is down to <b>one named candidate plus “none of these”</b> (at most once every 3 rounds), or</li><li>a result tried to cross off <b>every</b> candidate in the blank (a <i>conflict</i>, see Cross off).</li></ul>
+      <div class="box toy">${toyTag}
+        <div class="mini"><i>round 3:</i> <span class="chip">X</span><span class="chip n">none of these</span> <span>→ only one named left</span></div>
+        <div class="mini"><i>round 4:</i> <span>the list step runs again and adds new kinds:</span> <span class="chip">X</span><span class="chip t">Y (new kind)</span><span class="chip t">Z (new kind)</span><span class="chip n">none of these</span></div>
+        <p class="cap">Why: when one candidate is left this early, the list was probably too narrow. Adding rivals of other kinds makes the next tests actually compare X against something.</p></div>`
+  };
+  return `<h2>List candidates</h2>
+  <p class="lead">A <b>candidate</b> (in the code: a <i>piece</i>) is one possible value for one blank, like “tomato” for the blank “source fruit”. In round 1 the model looks at the data and lists candidates for every blank. Five rules shape that list; click each one.</p>
+  ${where(["list"])}
+  ${tabs("ls",[["net","Wide net"],["offer","Copy offered options"],["none","None of these"],["kinds","Kinds"],["widen","Widen"]],listSel)}
+  ${body[listSel]}`;
+}
+
+/* ---------- CLAIMS ---------- */
+let claimSel="c2", claimTab="what";
+function expCols(c){
+  const t=[],f=[],n=[];
+  PIECES.forEach(p=>{const e=c.expects[p]??"–";(side(e)==="true"?t:side(e)==="false"?f:n).push([p,e])});
+  const ch=([p,e],cls)=>`<span class="chip ${cls}${lvl(e)==="lean"?" lean":""}${p===GOLD?" gold":""}">${esc(p)}${lvl(e)==="lean"?" (lean)":""}</span>`;
+  return `<div class="cols"><div class="col t"><h4>expects true · ${t.length}</h4><div class="grid">${t.map(x=>ch(x,"t")).join("")}</div></div>
+  <div class="col n"><h4>says nothing (–) · ${n.length}</h4><div class="grid">${n.map(x=>ch(x,"n")).join("")}</div></div>
+  <div class="col f"><h4>expects false · ${f.length}</h4><div class="grid">${f.map(x=>ch(x,"f")).join("")}</div></div></div>
+  <div class="verdict"><div style="background:var(--okbg)">If it comes out <b>true</b>: the ${f.length} that expected false lose.</div><div style="background:var(--badbg)">If it comes out <b>false</b>: the ${t.length} that expected true lose.</div></div>`;
+}
+function claimCard(c){return `<div class="claim"><span class="k">${c.id} · claim</span><div><b>${esc(c.text)}</b></div><span class="k">test</span><div>${esc(c.test)}</div><div class="two" style="gap:8px"><div><span class="k">true if</span><div>${esc(c.true_if)}</div></div><div><span class="k">false if</span><div>${esc(c.false_if)}</div></div></div></div>`}
+function pClaims(){
+  const r1=H.claims.filter(c=>c.round===1);
+  const c=C[claimSel];
+  const h28=D.hb028.claims.find(x=>x.id==="c7");
+  const nsp=Object.values(h28.expects).filter(e=>side(e)).length, ntot=Object.keys(h28.expects).length;
+  const body={
+    what:`<div class="two"><div class="box real">${realTag}<p class="cap">Round 1 of hb041 wrote ${r1.length} claims. Pick one:</p>${tabs("cl",r1.map(x=>[x.id,x.id]),claimSel)}${claimCard(c)}</div>
+      <div class="box"><h3>What makes it a claim</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li><b>One fact</b>, short and self-contained.</li><li><b>One test</b> that gives yes or no.</li><li><b>true if / false if</b>: which result means which, written before the test runs.</li><li>An <b>expects table</b>: what each candidate predicts (next tab).</li></ul></div></div>`,
+    exp:`<div class="box real">${realTag}${tabs("cl",r1.map(x=>[x.id,x.id]),claimSel)}<p><b>${c.id}:</b> ${esc(c.text)}</p>
+      <p class="cap">For every candidate the model asks: <i>if this were the answer, what would the test show?</i></p>${expCols(c)}
+      <p class="cap">${c.id==="c2"?"c2 splits the pool 3 vs 5, so it crosses off candidates whichever way it comes out. Tomato, pepper and melon all have 12 chromosomes.":"A 1 vs 7 claim crosses off 7 if true but only 1 if false."}</p></div>`,
+    rules:`<div class="two">
+      <div class="box"><h3>It must split the candidates</h3><p>A claim where every candidate expects the same result crosses off nothing. It is always sent back:</p><div class="msg">every piece in claim 3 expects the same result, so it removes nothing whichever way it comes out. Replace it with a claim the pieces disagree on.</div></div>
+      <div class="box real">${realTag}<h3>Narrow claims are fine</h3><p>hb028 c7: “${esc(cut(h28.text,110))}” speaks about only <b>${nsp} of ${ntot}</b> candidates. A candidate left out of the table counts as “–”.</p></div>
+      <div class="box"><h3>Write 12, cover everyone</h3><p>The model writes 12 claims a round and is told 8 will be tested. Every live candidate should be on one side of at least one claim. If one is missed, the form goes back once:</p><div class="msg">no claim says what h7 would show, so this round cannot remove it. Add or change claims so every live piece is on one side of at least one claim, then submit again.</div></div>
+      <div class="box"><h3>Don't repeat a test</h3><p>A claim whose test was already run (same wording) is never picked again.</p></div></div>`
+  };
+  return `<h2>Write claims</h2>
+  <p class="lead">A <b>claim</b> is a yes/no fact about the data. Its <b>expects table</b> says, for each candidate, which result it predicts. That table is what lets one test cross off several candidates at once.</p>
+  ${where(["claims"])}
+  ${tabs("ct",[["what","A claim"],["exp","Expects table"],["rules","Rules"]],claimTab)}
+  ${body[claimTab]}`;
+}
+
+/* ---------- GRADES ---------- */
+let gradeDemo="strong", gradeHits=0;
+function pGrades(){
+  const c2=D.hb028.claims.find(x=>x.id==="c2"), k=D.hb028.counts;
+  const t=Object.entries(c2.expects).filter(([,e])=>side(e)==="true").map(([p])=>p), f=Object.entries(c2.expects).filter(([,e])=>side(e)==="false").map(([p])=>p);
+  const demo=gradeDemo==="strong"
+    ?`<div class="mini"><span class="chip t">Obesity: strong true</span> → test comes out <b>false</b>, robust → <span class="chip cut">Obesity removed</span></div><p class="cap">One robust miss on a strong entry is enough.</p>`
+    :`<div class="mini"><span class="chip t lean">Obesity: lean true</span> → claim A comes out <b>false</b>, robust → <span class="chip miss">strike 1 of 2</span></div>
+      <div class="mini" style="opacity:${gradeHits?1:.35}"><span class="chip t lean">Obesity: lean true</span> → a different claim B also comes out <b>false</b>, robust → <span class="chip cut">strike 2: removed</span></div>
+      <button class="btn" data-gh="1">${gradeHits?"Reset":"Run claim B"}</button>`;
+  return `<h2>Grade scale: how firmly a candidate expects a result</h2>
+  <p class="lead">Each entry in an expects table has a <b>direction</b> (true / false) and a <b>firmness</b>. Firmness is judged by surprise: <i>if this candidate were the answer, would the other result surprise you?</i></p>
+  ${where(["claims","pick","whittle"])}
+  <div class="tbl"><table><thead><tr><th>Entry</th><th>Meaning</th><th>Written in</th><th>Pick counts it as</th><th>If a robust result goes against it</th></tr></thead><tbody>
+    <tr><td><span class="chip t">strong true</span> <span class="chip f">strong false</span></td><td>The other result would surprise you</td><td>Write claims</td><td class="n">1 removal</td><td>removed at once</td></tr>
+    <tr><td><span class="chip t lean">lean true</span> <span class="chip f lean">lean false</span></td><td>More likely than not; the other result would not surprise you</td><td>Write claims</td><td class="n">½ removal</td><td>one strike; 2 strikes from different claims remove it</td></tr>
+    <tr><td><span class="chip n">–</span></td><td>Says nothing about this test</td><td>Write claims (or left out)</td><td class="n">0</td><td>nothing</td></tr>
+  </tbody></table></div>
+  <div class="two">
+    <div class="box"><h3>Try it</h3>${tabs("gd",[["strong","strong entry misses"],["lean","lean entry misses"]],gradeDemo)}${demo}</div>
+    <div class="box real">${realTag}<h3>Why grades exist</h3><p>On hb028 one robust result against one wrong, firm expectation removed the right answer (type 2 diabetes) for good. With a lean entry it would have needed a second, independent miss.</p></div>
+  </div>
+  <div class="box real">${realTag}<h3>Why the scale is worded by surprise</h3><p>The first version said “must” only when sure, else “likely”. On hb028 the model wrote <b>${k.must}</b> must, <b>${k.likely}</b> likely and <b>${k.dash}</b> “–”, and the old picker only counted “must”, so <b>${D.hb028.tested} claims were tested in ${D.hb028.rounds} rounds</b>. Here is one of its claims, every entry “likely” (now: lean):</p>
+    <p><b>c2:</b> ${esc(c2.text)}</p>
+    <div class="cols"><div class="col t"><h4>lean true · ${t.length}</h4><div class="grid">${t.map(p=>`<span class="chip t lean">${esc(p)}</span>`).join("")}</div></div><div class="col n"><h4>–</h4></div><div class="col f"><h4>lean false · ${f.length}</h4><div class="grid">${f.map(p=>`<span class="chip f lean">${esc(cut(p,28))}</span>`).join("")}</div></div></div>
+    <p class="cap">Now: if every entry in a form uses one level, the form is sent back once and asked to use both. The picker also counts lean entries (½ each) instead of ignoring them.</p></div>`;
+}
+
+/* ---------- ODDS ---------- */
+let oddsMode="equal", floorV=0.2;
+function pOdds(){
+  const w={tomato:4,"none of these":1};
+  const sh=p=>oddsMode==="equal"?0.5:(1-floorV)*w[p]/5+floorV/2;
+  const r1=[["9 live candidates",PIECES.map(p=>[p,1/9])]];
+  const pt=sh("tomato");
+  return `<h2>Odds of each result</h2>
+  <p class="lead">Before testing, the picker guesses <b>how likely each claim is to come out true</b>. For that it needs each candidate's <b>share</b>: its chance of being the answer. A claim's chance of true = the shares of candidates expecting true, plus half the share of those that say nothing.</p>
+  ${where(["pick"])}
+  <p class="cap">The current config has two modes and runs each once: <b>equal</b> and <b>evidence</b>. Everything else is the same.</p>
+  <div class="two">
+    <div class="box real">${realTag}<h3>Equal: share = 1 ÷ number of live candidates</h3><p>hb041 round 1 has 9 live candidates, so each gets 1/9 = 0.11.</p>
+      ${PIECES.map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${100/9*4}%"></i></span><span class="v">0.11</span></div>`).join("")}
+      <p class="cap">Claim c2 (tomato, pepper, melon true; none of these –): P(true) = (3 + ½) / 9 = <b>0.39</b>.</p></div>
+    <div class="box real">${realTag}<h3>Evidence: weights from robust results</h3>
+      <div class="tbl"><table><thead><tr><th>The candidate expected…</th><th>result matched</th><th>result went against it</th></tr></thead><tbody>
+      <tr><td>strong</td><td class="n">weight × 2</td><td>removed</td></tr><tr><td>lean</td><td class="n">× 1.5</td><td>× 0.5 and a strike</td></tr><tr><td>–</td><td class="n">no change</td><td>no change</td></tr></tbody></table></div>
+      <p class="cap">Everyone starts at weight 1, so round 1 looks exactly like equal mode. Only robust results move weights; code does it, the model never guesses.</p></div>
+  </div>
+  <div class="box real">${realTag}<h3>Round 2 of hb041: 2 candidates left</h3>
+    <p>After round 1, tomato had matched two robust results (c1 true, c2 true, both firm): weight 1 × 2 × 2 = <b>4</b>. “None of these” said “–” to both: weight <b>1</b>.</p>
+    ${tabs("om",[["equal","equal odds"],["evidence","evidence odds"]],oddsMode)}
+    ${["tomato","none of these"].map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${sh(p)*100}%"></i></span><span class="v">${sh(p).toFixed(2)}</span></div>`).join("")}
+    <div class="math">${oddsMode==="equal"?"share = 1 / 2 = 0.50 each":`share = (1 − floor) × weight / total weight + floor / live
+tomato = ${(1-floorV).toFixed(2)} × 4/5 + ${floorV.toFixed(2)}/2 = ${sh("tomato").toFixed(2)}
+none   = ${(1-floorV).toFixed(2)} × 1/5 + ${floorV.toFixed(2)}/2 = ${sh("none of these").toFixed(2)}`}</div>
+    ${oddsMode==="evidence"?`<label class="cap">floor ${floorV.toFixed(2)} <input type="range" id="floor" min="0" max="1" step="0.05" value="${floorV}"></label><p class="cap">The floor spreads part of every share evenly (0.2 in the config), so a candidate with little support still gets tested.</p>`:""}
+    <p>Claim c6 (tomato true, none of these false): P(true) = <b>${pt.toFixed(2)}</b>. ${oddsMode==="equal"?"A coin flip.":"The evidence says it will probably come out true, so the picker expects it to cross off “none of these” more than tomato."}</p>
+    <p class="cap">hb041 ran with equal odds; the evidence numbers show what that mode would have computed from the same results.</p></div>`;
+}
+
+/* ---------- PICK ---------- */
+let pickK=8, pickStep=0;
+function pickData(){
+  const live=PIECES, sh=Object.fromEntries(live.map(p=>[p,1/live.length]));
+  const cl=H.claims.filter(c=>c.round===1).map(c=>{
+    const pt=live.reduce((a,p)=>a+sh[p]*({true:1,false:0}[side(c.expects[p]??"–")]??0.5),0);
+    const rem={};live.forEach(p=>{const e=c.expects[p]??"–";if(!side(e))return;const gw=lvl(e)==="lean"?.5:1;rem[p]=gw*(side(e)==="true"?1-pt:pt)});
+    return {c,pt,rem,exp:Object.values(rem).reduce((a,b)=>a+b,0)};
+  });
+  const order=[],surv=Object.fromEntries(live.map(p=>[p,1])),gains=[],survs=[{...surv}];let left=[...cl];
+  while(order.length<Math.min(pickK,cl.length)){let best=null,bg=1e-9;left.forEach(x=>{const g=Object.entries(x.rem).reduce((a,[p,r])=>a+surv[p]*r,0);if(g>bg){bg=g;best=x}});if(!best)break;order.push(best);gains.push(bg);left=left.filter(x=>x!==best);Object.entries(best.rem).forEach(([p,r])=>surv[p]*=1-r);survs.push({...surv})}
+  return {cl,order,gains,survs};
+}
+function pPick(){
+  const {cl,order,gains,survs}=pickData();
+  const s=Math.min(pickStep,order.length), sv=survs[s];
+  const old=H.rounds[0];
+  return `<h2>Pick: which claims get tested</h2>
+  <p class="lead">Testing costs money, so code picks up to <b>8 of the 12</b> claims: the set expected to <b>cross off the most candidates together</b>. Below: hb041 round 1's real claims, worked through with equal odds.</p>
+  ${where(["pick"])}
+  <div class="box real">${realTag}<h3>Step 1 · each claim alone</h3>
+    <div class="tbl"><table><thead><tr><th>Claim</th><th>true / – / false</th><th>P(true)</th><th>crossed off if true</th><th>if false</th><th>expected</th></tr></thead><tbody>
+    ${cl.map(x=>{const t=Object.values(x.c.expects).filter(e=>side(e)==="true").length,f=Object.values(x.c.expects).filter(e=>side(e)==="false").length,n=PIECES.length-t-f;return `<tr><td><b class="mono">${x.c.id}</b> ${esc(cut(x.c.text,70))}</td><td class="n">${t} / ${n} / ${f}</td><td class="n">${x.pt.toFixed(2)}</td><td class="n">${f}</td><td class="n">${t}</td><td class="n"><b>${x.exp.toFixed(2)}</b></td></tr>`}).join("")}
+    </tbody></table></div>
+    <div class="math">P(true) for c2 = (3 true + ½ × 1 “–”) / 9 = 0.39
+expected = 5 × 0.39  (false-expecters lose if true)
+         + 3 × 0.61  (true-expecters lose if false)  = ${cl.find(x=>x.c.id==="c2").exp.toFixed(2)}
+lean entries count half: a lean miss is one of two strikes.</div></div>
+  <div class="box real">${realTag}<h3>Step 2 · build the set, one claim at a time</h3>
+    <p class="cap">Each candidate starts with “survival” 1. Take the claim that adds the most expected cross-offs among candidates still likely to survive, then lower those candidates' survival. A second claim aimed at the same candidates adds little, so claims that reach new candidates win.</p>
+    <div class="tabs"><button class="btn" data-ps="-1" ${s===0?"disabled":""}>← back</button><button class="btn" data-ps="1" ${s>=order.length?"disabled":""}>add next claim →</button><span class="cap" style="align-self:center">picked ${s} of ${order.length}</span></div>
+    <div class="grid">${order.map((x,i)=>`<span class="chip ${i<s?"t":"n"}">${x.c.id} · gain ${gains[i].toFixed(2)}</span>`).join("")}</div>
+    ${PIECES.map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${sv[p]*100}%;background:${p===GOLD?"var(--new)":"var(--acc)"}"></i></span><span class="v">${sv[p].toFixed(2)}</span></div>`).join("")}
+    <p class="cap">Bars: each candidate's chance of surviving the claims picked so far. All 5 claims fit within 8, so all are tested. Gains shrink as the set grows.</p></div>
+  <div class="two">
+    <div class="box real">${realTag}<h3>What the old picker did</h3><p>It tested only 3 claims, ranked by “candidates sure to be crossed off either way”: picked <b>${old.picked.join(", ")}</b>. It also stopped at the first claim scoring 0, which is why one run tested nothing in 5 rounds (see Grade scale).</p></div>
+    <div class="box"><h3>Rules on top</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Never two claims with the same test.</li><li>Unpicked claims are dropped next round (their tables may be stale).</li><li>Stops early only if no claim adds anything.</li></ul></div></div>`;
+}
+
+/* ---------- TEST ---------- */
+function pTest(){
+  const c=C.c1, o=H.rounds[0];
+  return `<h2>Test: run each picked claim</h2>
+  <p class="lead">Each picked claim goes to its own model call, all at the same time. The tester runs commands on the data and reports <b>true</b>, <b>false</b> or <b>unclear</b>, with the numbers.</p>
+  ${where(["test"])}
+  <div class="two"><div class="box real">${realTag}<h3>What the tester is given</h3>${claimCard(c)}
+    <div class="grid"><span class="chip gone">candidate list</span><span class="chip gone">expects table</span></div>
+    <p class="cap">It never sees which candidates a result would favour, so it cannot lean the reading toward a favourite.</p></div>
+  <div class="box real">${realTag}<h3>What came back</h3><p>Result: <b>${c.status}</b></p><div class="math" style="white-space:pre-wrap">${esc(cut(c.finding.split("Result: "+c.status+".")[1]||c.finding,520))}</div>
+    <p class="cap">Round 1 tested ${o.picked.length} claims in parallel (${o.picked.join(", ")}): ${o.picked.map(id=>`${id} ${C[id].status}`).join(", ")}. An unclear result is filed but crosses off nothing. The current config tests up to 8 at once.</p></div></div>`;
+}
+
+/* ---------- DENOISE ---------- */
+let dnSel="c1";
+function pDenoise(){
+  const obs=H.obs_of[dnSel], ch=(H.rounds[0].checks[obs]||[]);
+  return `<h2>Denoise: is the result robust?</h2>
+  <p class="lead">A fresh model call, which does not see the candidates, re-checks each result's numbers. It files the result in one tier. <b>Only robust results can cross anything off.</b></p>
+  ${where(["denoise"])}
+  <div class="tbl"><table><thead><tr><th>Tier</th><th>Meaning</th><th>Can cross off?</th></tr></thead><tbody>
+    <tr><td><b>robust</b></td><td>re-derived and holds up under the checks</td><td class="ok">yes</td></tr>
+    <tr><td>fragile</td><td>one check pulls against it</td><td class="no">no</td></tr>
+    <tr><td>artifact</td><td>explained by a technical cause</td><td class="no">no</td></tr>
+    <tr><td>unconfirmed</td><td>the check could not reproduce the numbers</td><td class="no">no</td></tr></tbody></table></div>
+  <div class="box real">${realTag}<h3>hb041 round 1: the checks it ran</h3>${tabs("dn",[["c1","c1 · all genes are tomato genes"],["c2","c2 · 12 chromosomes"]],dnSel)}
+    <div class="tbl"><table><thead><tr><th>Check</th><th>What it found</th></tr></thead><tbody>${ch.map(x=>`<tr><td class="mono">${esc(x.check)}</td><td>${esc(cut(x.result,330))}</td></tr>`).join("")}</tbody></table></div>
+    <p>Tier: <b class="ok">${H.rounds[0].tiers[obs]}</b>. ${dnSel==="c2"?"The base-rate check notes 12 chromosomes fits any tomato data, so it cannot single out a fruit by itself. It still holds as a fact.":"It even fixed the tester's gene count (5157 unique, not 5332) without changing the result."}</p>
+    <p class="cap">About 40% of tests across all runs came back robust. The rest are the ones that would cross off the right answer by accident.</p></div>`;
+}
+
+/* ---------- WHITTLE ---------- */
+let wr=1;
+function pWhittle(){
+  const R=H.rounds[wr-1], before=wr===1?[]:H.rounds[0].removed;
+  const done=[...before];
+  const lines=[...R.picked].sort((a,b)=>+a.slice(1)-+b.slice(1)).map(id=>{const c=C[id],t=R.tiers[H.obs_of[id]]||"";
+    if(c.status==="unclear")return `<li><b>${id}</b> came out unclear → nothing crossed off.</li>`;
+    const against=PIECES.filter(p=>side(c.expects[p]??"–")&&side(c.expects[p])!==c.status&&!done.includes(p));
+    const conf=R.conflicts.find(x=>x.claim===id);
+    if(conf)return `<li><b>${id}</b> came out <b>${c.status}</b>, ${t}. It goes against ${against.map(p=>`<span class="chip f">${esc(p)}</span>`).join(" ")}, the <b>only</b> candidate left. Crossing it off would empty the blank, so nothing is removed (a <i>conflict</i>; widen would reopen the list).</li>`;
+    const hit=against.filter(p=>R.removed.includes(p));done.push(...hit);
+    return `<li><b>${id}</b> came out <b>${c.status}</b>, ${t}. ${hit.length?`Crosses off ${hit.map(p=>`<span class="chip cut">${esc(p)}</span>`).join(" ")}`:"Everyone it goes against is already gone."}</li>`});
+  return `<h2>Cross off</h2>
+  <p class="lead">Code applies each robust result: every candidate that expected the <b>other</b> result is crossed off (strong entry) or gets a strike (lean entry, 2 strikes remove). A blank is never emptied.</p>
+  ${where(["whittle"])}
+  ${tabs("wr",[[1,"Round 1"],[2,"Round 2"]],wr)}
+  <div class="box real">${realTag}${pool({gone:before,cut:R.removed})}<ul style="margin:0;padding-left:18px;display:grid;gap:6px">${lines.join("")}</ul>
+    <p class="cap">hb041 ran without grades, so every true/false entry counts as strong: one robust miss removes.</p></div>
+  <div class="two"><div class="box"><h3>Only robust counts</h3><p>Fragile, artifact or unconfirmed results change nothing, even when they look decisive.</p></div>
+  <div class="box"><h3>Never empty a blank</h3><p>If every candidate would go, either the result or the list is wrong. Removing them all would leave no answer.</p></div></div>`;
+}
+
+/* ---------- STOP ---------- */
+function pStop(){
+  return `<h2>Stop</h2>
+  <p class="lead">After each round code checks: does <b>every blank have exactly one candidate left</b>, and is it a named one (not “none of these”)? If yes, the run stops as <i>settled</i>. Otherwise it goes round again, up to 5 rounds, then a final call picks one survivor per blank.</p>
+  ${where(["stop"])}
+  <div class="two"><div class="box real">${realTag}<h3>hb041 settled in round ${H.rounds.length}</h3>${pool({gone:PIECES.filter(p=>p!==GOLD)})}<p>Answer: <b>${esc(cut(H.answer,90))}</b> <span class="ok">✓</span> · total cost <b>$${H.cost.toFixed(3)}</b></p></div>
+  <div class="box"><h3>When rounds run out</h3><p>The final call sees the blanks, the survivors, what crossed each one off and, in evidence mode, each survivor's share. It picks the best-supported survivor per blank. recx4 ended this way: a 4-way tie that finalize broke to the right answer.</p></div></div>
+  <div class="box"><h3>Known gaps</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li><b>One test split into many claims.</b> recsvh wrote 6–7 claims “SBSx is the top signature” with the same test. Only one can be picked, though one run would answer all of them.</li>
+    <li><b>The claim prompt grows</b> from 16k to 71k tokens over a run, about 38% of spend.</li></ul></div>`;
+}
+
+/* ---------- SETTINGS ---------- */
+function pSettings(){
+  const rows=[["Rounds","5","then finalize"],["Claims written per round","12","n_claims"],["Claims tested per round","8, in parallel","contender_k"],["Candidates per blank in round 1","≥ 8","contender_min"],["Kinds per blank","≥ 4, none over half","contender_kinds"],["Widen","on","contender_widen"],["Grade scale","strong / lean","expect_grades"],["Lean strikes to remove","2, from different claims","likely_strikes"],["Pick","greedy set, expected cross-offs","contender_set"],["Odds","equal or evidence (one run each)","contender_odds"],["Evidence floor","0.2","evidence_floor"],["Expects check","off (it could only downgrade)","expects_check"],["Results per denoise pass","up to 12","denoise_max_findings"],["Model","Haiku 5.5, thinking, effort high",""],["Budget per task","$1 + $0.25 to finish","max_usd"],["Tasks","hb048, hb028, 2 at once",""]];
+  return `<h2>Settings of the current config</h2><p class="lead">Built, not yet run. Each row links back to the step that uses it.</p>
+  <div class="tbl"><table><thead><tr><th>Setting</th><th>Value</th><th>Name in config</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mono">${r[2]}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+const PANELS={blanks:pBlanks,list:pList,claims:pClaims,grades:pGrades,odds:pOdds,pick:pPick,test:pTest,denoise:pDenoise,whittle:pWhittle,stop:pStop,settings:pSettings};
+function render(){
+  drawBar();$("#panel").innerHTML=PANELS[cur]();
+  const on=(attr,fn)=>document.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>{fn(b.dataset[attr]);render()});
+  on("bl",v=>blankSel=v); on("bt",v=>{blankTask=v;blankSel="one"}); on("ls",v=>listSel=v); on("kd",v=>kindSel=v);
+  on("cl",v=>claimSel=v); on("ct",v=>claimTab=v); on("gd",v=>{gradeDemo=v;gradeHits=0}); on("gh",()=>gradeHits=gradeHits?0:1);
+  on("om",v=>oddsMode=v); on("ps",v=>pickStep=Math.max(0,pickStep+ +v)); on("dn",v=>dnSel=v); on("wr",v=>wr=+v);
+  const fl=$("#floor");if(fl)fl.onchange=e=>{floorV=+e.target.value;render();$("#floor")&&$("#floor").focus()};
+}
+function go(id){cur=id;try{history.replaceState(null,"","#"+id)}catch(e){location.hash=id}render()}
+$("#prev").onclick=()=>go(IDS[Math.max(0,IDS.indexOf(cur)-1)]);
+$("#next").onclick=()=>go(IDS[Math.min(IDS.length-1,IDS.indexOf(cur)+1)]);
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(IDS.includes(h)&&h!==cur){cur=h;render()}});
+{const h=location.hash.slice(1);if(IDS.includes(h))cur=h}
+render();
 </script>

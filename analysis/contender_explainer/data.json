@@ -1,0 +1,767 @@
+{
+ "blanks": [
+  {
+   "task": "hb041",
+   "question": "What fruit was this methylation dataset generated from?",
+   "groups": [
+    {
+     "name": "source fruit",
+     "means": "The fruit the methylation dataset came from",
+     "n": 9
+    }
+   ]
+  },
+  {
+   "task": "hb028",
+   "question": "What disease do these samples have in common?",
+   "groups": [
+    {
+     "name": "shared disease",
+     "means": "The single disease all three tissues (heart, gastrocnemius, soleus) share",
+     "n": 34
+    }
+   ]
+  },
+  {
+   "task": "hb048",
+   "question": "What parent drug was administered to this patient given the untargeted mass spectrometry data?",
+   "groups": [
+    {
+     "name": "Parent drug",
+     "means": "The parent drug administered to the patient",
+     "n": 21
+    }
+   ]
+  },
+  {
+   "task": "hb003",
+   "question": "Name one gene that was knocked out in the experimental sample compared to the control samples.",
+   "groups": [
+    {
+     "name": "knocked-out gene",
+     "means": "One gene that is strongly reduced in the KO samples (KO_1, KO_2) relative to the three controls",
+     "n": 40
+    }
+   ]
+  },
+  {
+   "task": "recsvh",
+   "question": "Which COSMIC single-base substitution (SBS) mutational signature has the highest relative contribution (%) in the breast tumor samples? Provide the answer as the COSMIC SBS signature ID (e.g., SBS1).",
+   "groups": [
+    {
+     "name": "top breast SBS signature",
+     "means": "The COSMIC SBS signature with the highest mean relative contribution (%) across the 300 breast tumor samples",
+     "n": 79
+    }
+   ]
+  },
+  {
+   "task": "recx4",
+   "question": "Identify the gene that was knocked down in the K562 cell line based on the provided transcript level quantification. The candidate list is: MBNL1, ADD3, VEGFA, RBFOX1, RBFOX2, PTBP1, QKI, SRSF1, SRSF2, HNRNPA1, NOVA1, SF3B1, HSP90AB1, EGR1, HBB, ALB, ACTB, RBM39, GADD45A.",
+   "groups": [
+    {
+     "name": "knocked-down gene",
+     "means": "The gene whose knockdown is seen in K562 kd vs ctrl transcript quantification",
+     "n": 20
+    }
+   ]
+  }
+ ],
+ "hb041": {
+  "question": "What fruit was this methylation dataset generated from?",
+  "group": [
+   "source fruit",
+   "The fruit the methylation dataset came from"
+  ],
+  "pieces": [
+   "tomato",
+   "apple",
+   "grape",
+   "strawberry",
+   "pepper",
+   "melon",
+   "banana",
+   "orange",
+   "none of these"
+  ],
+  "claims": [
+   {
+    "id": "c1",
+    "round": 1,
+    "status": "true",
+    "text": "All 5332 GeneIDs in the methylation matrix are Solanum lycopersicum genes in NCBI Gene.",
+    "test": "Resolve every GeneID in ids.txt via NCBI Gene esummary and count records whose ScientificName is not Solanum lycopersicum.",
+    "true_if": "Zero records are non-tomato (all 5332 are Solanum lycopersicum).",
+    "false_if": "Any substantial fraction of GeneIDs resolves to another species.",
+    "expects": {
+     "tomato": "true",
+     "apple": "false",
+     "grape": "false",
+     "strawberry": "false",
+     "pepper": "false",
+     "melon": "false",
+     "banana": "false",
+     "orange": "false",
+     "none of these": "\u2013"
+    },
+    "tier": "robust",
+    "finding": "Claim c1: All 5332 GeneIDs in the methylation matrix are Solanum lycopersicum genes in NCBI Gene. Test: Resolve every GeneID in ids.txt via NCBI Gene esummary and count records whose ScientificName is not Solanum lycopersicum. Result: true. Resolved every GeneID in ids.txt through NCBI Gene esummary (db=gene, 90 batches of 200 IDs via curl, retrieval 'run_shell' call 5; saved to all_esum.xml in the workspace). Results: 0 ERROR records; 5333 DocumentSummary records returned, covering all ids in the file (0 IDs missing). ScientificName tally: 5333 x \"Solanum lycopersicum\", 0 non-tomato. Earlier retrievals (r5/r8/r14 and sum.xml) had already shown 300/300 tomato for the first 300 IDs, consistent with this. Count note: ids.txt has 5332 newline-terminated lines (5333 IDs including a final unterminated line), but only 5157 are unique; the matrix has 5333 data rows, so 150 GeneIDs appear more than once. The claim's count of 5332 unique GeneIDs is therefore not exact, but the tested condition (no non-tomato GeneIDs) holds."
+   },
+   {
+    "id": "c2",
+    "round": 1,
+    "status": "true",
+    "text": "The GeneIDs are located on 12 chromosomes, matching the tomato karyotype.",
+    "test": "Extract the Chromosome field from the esummary records for all GeneIDs and count distinct chromosome values.",
+    "true_if": "Exactly 12 distinct numeric chromosomes (1\u201312) are present.",
+    "false_if": "The count is not 12 (e.g. 17, 19, 7, 11 or 9 chromosomes).",
+    "expects": {
+     "tomato": "true",
+     "apple": "false",
+     "grape": "false",
+     "strawberry": "false",
+     "pepper": "true",
+     "melon": "true",
+     "banana": "false",
+     "orange": "false",
+     "none of these": "\u2013"
+    },
+    "tier": "robust",
+    "finding": "Claim c2: The GeneIDs are located on 12 chromosomes, matching the tomato karyotype. Test: Extract the Chromosome field from the esummary records for all GeneIDs and count distinct chromosome values. Result: true. Two sources. (1) The pre-existing esummary file sum.xml (workspace) has 300 DocumentSummary records, all Solanum lycopersicum, with Chromosome counts: 1=35, 2=25, 3=27, 4=27, 5=12, 6=40, 7=31, 8=21, 9=26, 10=18, 11=18, 12=20 (12 distinct, 1\u201312, no blanks). (2) I re-queried NCBI esummary (db=gene) for the GeneIDs in the workspace (ids.txt plus matrix GeneIDs). 3557 unique GeneIDs returned records, all Solanum lycopersicum. Chromosome tally (unique GeneIDs): 1=502, 2=379, 3=356, 4=313, 5=224, 6=323, 7=250, 8=250, 9=243, 10=246, 11=228, 12=240, plus 3 records with an empty Chromosome field. So 12 distinct numeric chromosomes (1\u201312) appear, and no value outside 1\u201312 among the numeric ones. Caveats: the full ID set is about 5157 unique GeneIDs, so roughly 1600 were not fetched. My attempt to fetch them failed because the scratch files were lost between shell calls (the tool call budget ran out before a retry). Those unfetched IDs could in principle add unplaced-scaffold or other chromosome values, which would break the exact count of 12, but the 3557 fetched IDs already show exactly the 12 tomato chromosomes."
+   },
+   {
+    "id": "c3",
+    "round": 1,
+    "status": "unclear",
+    "text": "The GeneID genomic coordinates use the tomato SL4.0 RefSeq chromosome accessions (NC_0908xx) with GCF_036512215.1.",
+    "test": "Grep the ChrAccVer and AssemblyAccVer fields in the esummary records for all GeneIDs.",
+    "true_if": "All genomic records carry NC_0908xx accessions and GCF_036512215.1.",
+    "false_if": "Records carry accessions from another species' assembly.",
+    "expects": {
+     "tomato": "true",
+     "apple": "false",
+     "grape": "false",
+     "strawberry": "false",
+     "pepper": "false",
+     "melon": "false",
+     "banana": "false",
+     "orange": "false",
+     "none of these": "\u2013"
+    },
+    "tier": "",
+    "finding": "Claim c3: The GeneID genomic coordinates use the tomato SL4.0 RefSeq chromosome accessions (NC_0908xx) with GCF_036512215.1. Test: Grep the ChrAccVer and AssemblyAccVer fields in the esummary records for all GeneIDs. Result: unclear. Test: esummary (db=gene) records for every GeneID in the matrix. The workspace ids.txt has 5332 lines (5157 unique). I re-fetched all 5157 unique IDs in 18 batches of 300 from eutils (files esum/chunk_*.xml). All 5157 came back, all Organism = Solanum lycopersicum (TaxID 4081), and none is missing from the fetched set.\n\nGenomicInfo ChrAccVer (the current genomic location), by prefix:\n- NC_0908xx (SL4.0 RefSeq chromosomes): 5123\n- NC_0154xx (older SL2.50 chromosomes, NC_015438-NC_015449): 29\n- NC_0078xx (organelle): 3\n- No GenomicInfo at all: 2 (GeneIDs 112940921 and 100147719)\n\nLocationHist AssemblyAccVer / ChrAccVer:\n- GCF_036512215.1 (SL4.0): 5123 with NC_0908xx, plus 3 with NC_0078xx\n- GCF_000188115.4 (SL2.50): 5154 with NC_0154xx, 3 with NC_0078xx, 1 with NW_0204xx\n\nEarlier, the 300-ID subset (sum.xml) showed the same pattern: 299 NC_0908 GenomicInfo records and 299 GCF_036512215.1 entries, with 100147719 lacking SL4.0 history.\n\nSo the SL4.0 RefSeq (NC_0908xx with GCF_036512215.1) is the dominant coordinate system, but not all records carry it. 29 current locations are on SL2.50 NC_0154 chromosomes, 3 are organelle NC_0078, and 2 have no genomic info. The claim's true condition (\"all\") fails. The false condition (accessions from another species' assembly) does not occur, since the other accessions are from an earlier assembly of the same species."
+   },
+   {
+    "id": "c4",
+    "round": 1,
+    "status": "dropped",
+    "text": "The tomato ethylene-regulated ripening gene E8 is among the matrix GeneIDs.",
+    "test": "Search the Name field of the esummary records for GeneIDs in the matrix for the symbol E8.",
+    "true_if": "A record named E8 is present.",
+    "false_if": "No record named E8 is present.",
+    "expects": {
+     "tomato": "true",
+     "apple": "false",
+     "grape": "false",
+     "strawberry": "false",
+     "pepper": "false",
+     "melon": "false",
+     "banana": "false",
+     "orange": "false",
+     "none of these": "\u2013"
+    },
+    "tier": "",
+    "finding": ""
+   },
+   {
+    "id": "c5",
+    "round": 1,
+    "status": "dropped",
+    "text": "The ACO1 ethylene biosynthesis gene (tomato fruit ripening marker) is among the matrix GeneIDs.",
+    "test": "Search the Name field of the esummary records for GeneIDs in the matrix for the symbol ACO1.",
+    "true_if": "A record named ACO1 is present.",
+    "false_if": "No record named ACO1 is present.",
+    "expects": {
+     "tomato": "true",
+     "apple": "false",
+     "grape": "false",
+     "strawberry": "false",
+     "pepper": "false",
+     "melon": "false",
+     "banana": "false",
+     "orange": "false",
+     "none of these": "\u2013"
+    },
+    "tier": "",
+    "finding": ""
+   },
+   {
+    "id": "c6",
+    "round": 2,
+    "status": "true",
+    "text": "The fruit-ripening regulator genes NOR, E8, ACO1, TAGL1 and ACS2 all have GeneIDs present in the methylation matrix.",
+    "test": "Map the five gene symbols NOR, E8, ACO1, TAGL1 and ACS2 to GeneIDs using all_esum.xml (Name and Gene ID fields) and check whether each GeneID appears as a row in methylation_fold_matrix.csv.",
+    "true_if": "All five symbols map to GeneIDs that appear in the matrix.",
+    "false_if": "At least one of the five ripening genes has no GeneID in the matrix.",
+    "expects": {
+     "tomato": "true",
+     "none of these": "false"
+    },
+    "tier": "robust",
+    "finding": "Claim c6: The fruit-ripening regulator genes NOR, E8, ACO1, TAGL1 and ACS2 all have GeneIDs present in the methylation matrix. Test: Map the five gene symbols NOR, E8, ACO1, TAGL1 and ACS2 to GeneIDs using all_esum.xml (Name and Gene ID fields) and check whether each GeneID appears as a row in methylation_fold_matrix.csv. Result: true. Mapped the five symbols via all_esum.xml (Name field, Solanum lycopersicum records): NOR -> GeneID 778200; E8 -> 543524; ACO1 -> 544052; TAGL1 -> 543841; ACS2 -> 606304. Each unique exact-match Name hit (case-insensitive check gave the same single hit). Checked each GeneID against the first column of methylation_fold_matrix.csv (5,333 data rows, 5,157 unique GeneIDs): all five are present, with values, e.g. 778200 row 5069 (12.33, 10.41, ...), 543841 row 5195, 544052 row 25, 543524 row 168, 606304 row 30. Since all five GeneIDs appear, the claim's false condition (at least one missing) does not hold."
+   },
+   {
+    "id": "c7",
+    "round": 2,
+    "status": "false",
+    "text": "The mean fold value at the ripening-gene GeneIDs (NOR, E8, ACO1, TAGL1, ACS2) is below the matrix-wide median fold value.",
+    "test": "Average the non-missing fold values per GeneID across Sample_01 to Sample_09 for the five ripening GeneIDs, and compare their mean with the median of all per-GeneID means in the matrix.",
+    "true_if": "The ripening-gene mean is lower than the matrix-wide median.",
+    "false_if": "The ripening-gene mean is equal to or higher than the matrix-wide median.",
+    "expects": {
+     "tomato": "true",
+     "none of these": "false"
+    },
+    "tier": "robust",
+    "finding": "Claim c7: The mean fold value at the ripening-gene GeneIDs (NOR, E8, ACO1, TAGL1, ACS2) is below the matrix-wide median fold value. Test: Average the non-missing fold values per GeneID across Sample_01 to Sample_09 for the five ripening GeneIDs, and compare their mean with the median of all per-GeneID means in the matrix. Result: false. The claim's GeneIDs were not listed, so I mapped the five symbols to NCBI Gene IDs for Solanum lycopersicum with a single-hit esearch per symbol: NOR=778200, E8=543524, ACO1=544052, TAGL1=543841, ACS2=606304 (all five present in the matrix). The matrix has 5333 rows but only 5157 unique GeneIDs (176 duplicated), so I averaged rows per GeneID first, then averaged non-missing values across Sample_01 to Sample_09. Per-GeneID means: 778200=8.64, 543524=12.40, 544052=17.17, 543841=2.78, 606304=9.05. Their mean is 10.01 (same as the pooled mean of the 45 non-missing values). The matrix-wide median of per-GeneID means is 2.51 (n=5157). The ripening-gene mean (10.01) is far above the median (2.51), and about 97% of genes have a lower mean. The claim's \"true\" condition (ripening mean below median) is not met, so the outcome is false. The gene-symbol mapping is my inference from NCBI lookup, but the gap is large enough that no plausible alternative mapping would reverse it."
+   },
+   {
+    "id": "c8",
+    "round": 2,
+    "status": "unclear",
+    "text": "The E8 GeneID has non-missing fold values in at least 5 of the 9 samples.",
+    "test": "For the E8 GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value.",
+    "true_if": "The count is 5 or more.",
+    "false_if": "The count is 4 or fewer.",
+    "expects": {
+     "tomato": "true",
+     "none of these": "false"
+    },
+    "tier": "",
+    "finding": "Claim c8: The E8 GeneID has non-missing fold values in at least 5 of the 9 samples. Test: For the E8 GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value. Result: unclear. The claim's test cannot be applied as written. The file has 5,334 lines (1 header + 5,333 data rows), and every GeneID is numeric (5,333 of 5,333 data rows match ^[0-9]+$). A case-insensitive grep for \"E8\" returned nothing, so no row is labelled E8 as a GeneID. The header is GeneID,Sample_01..Sample_09 (10 fields). I therefore could not count non-empty values for an E8 row, so the claim is neither confirmed nor refuted. Side observation only, not a verdict: file line 8 is GeneID 101248385 with values in 7 of Sample_01..09 (blanks in Sample_05 and Sample_08), which would meet the threshold, but that row is not E8."
+   },
+   {
+    "id": "c9",
+    "round": 2,
+    "status": "proposed",
+    "text": "The NOR GeneID has non-missing fold values in at least 5 of the 9 samples.",
+    "test": "For the NOR GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value.",
+    "true_if": "The count is 5 or more.",
+    "false_if": "The count is 4 or fewer.",
+    "expects": {
+     "tomato": "true",
+     "none of these": "false"
+    },
+    "tier": "",
+    "finding": ""
+   },
+   {
+    "id": "c10",
+    "round": 2,
+    "status": "proposed",
+    "text": "The nine sample columns separate into at least two distinct groups by correlation, consistent with multiple fruit stages.",
+    "test": "Compute pairwise Pearson correlations between Sample_01 to Sample_09 over shared non-missing GeneIDs and run hierarchical clustering on the correlation distances; check whether the tree splits into two or more groups at a correlation distance of 0.5.",
+    "true_if": "Clustering yields at least two groups at the 0.5 cut.",
+    "false_if": "All nine samples fall into one group at the 0.5 cut.",
+    "expects": {
+     "tomato": "true",
+     "none of these": "false"
+    },
+    "tier": "",
+    "finding": ""
+   },
+   {
+    "id": "c11",
+    "round": 2,
+    "status": "proposed",
+    "text": "The ACS2 GeneID has non-missing fold values in at least 5 of the 9 samples.",
+    "test": "For the ACS2 GeneID row in methylation_fold_matrix.csv, count how many of Sample_01 to Sample_09 have a non-empty value.",
+    "true_if": "The count is 5 or more.",
+    "false_if": "The count is 4 or fewer.",
+    "expects": {
+     "tomato": "true",
+     "none of these": "false"
+    },
+    "tier": "",
+    "finding": ""
+   }
+  ],
+  "obs_of": {
+   "c1": "o5",
+   "c2": "o2",
+   "c3": "o9",
+   "c4": "",
+   "c5": "",
+   "c6": "o11",
+   "c7": "o14",
+   "c8": "o17",
+   "c9": "",
+   "c10": "",
+   "c11": ""
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "picked": [
+     "c2",
+     "c1",
+     "c3"
+    ],
+    "old_scores": {
+     "c2": [
+      3,
+      8,
+      -1
+     ],
+     "c1": [
+      1,
+      8,
+      -1
+     ],
+     "c3": [
+      1,
+      8,
+      -1
+     ],
+     "c4": [
+      1,
+      8,
+      -1
+     ],
+     "c5": [
+      1,
+      8,
+      -1
+     ]
+    },
+    "removed": [
+     "apple",
+     "grape",
+     "strawberry",
+     "pepper",
+     "melon",
+     "banana",
+     "orange"
+    ],
+    "conflicts": [],
+    "tiers": {
+     "o2": "robust",
+     "o5": "robust"
+    },
+    "checks": {
+     "o2": [
+      {
+       "check": "re-derive",
+       "result": "Parsed all_esum.xml (fetched this run for every matrix ID): 5333 DocumentSummary records, 5157 unique uids, 0 matrix IDs missing. Chromosome tally over unique uids: 1=726, 2=523, 3=547, 4=435, 5=312, 6=468, 7=382, 8=368, 9=355, 10=360, 11=342, 12=336, blank=3. The reported 3557 unique IDs were a partial fetch; the full set is 5157 unique IDs, so the reported per-chromosome counts differ and are superseded."
+      },
+      {
+       "check": "independent confirmation",
+       "result": "The sum.xml subset (300 records) gives the same tally as originally reported: 1=35, 2=25, 3=27, 4=27, 5=12, 6=40, 7=31, 8=21, 9=26, 10=18, 11=18, 12=20; no record carries more than one Chromosome tag."
+      },
+      {
+       "check": "base rate",
+       "result": "Not discriminating. Every tomato GeneID would show the same 12-chromosome pattern, so it cannot single out any one fruit or sample; the count is a property of the species annotation."
+      }
+     ],
+     "o5": [
+      {
+       "check": "re-derive",
+       "result": "Parsed all_esum.xml: 5333 DocumentSummary records; ScientificName tally = 5333 x 'Solanum lycopersicum', 0 other. Every matrix GeneID (5157 unique) is present as a returned uid, with 0 missing. The reported 5332 unique GeneIDs is wrong: the matrix has 5333 rows, 5157 unique IDs, and 150 duplicate IDs."
+      },
+      {
+       "check": "analysis choices",
+       "result": "Reference and threshold choice do not change this: the test is the species field of each returned record, with no threshold involved. The matrix stores 5333 rows with 9 sample columns, and the GeneID column is the only key used."
+      },
+      {
+       "check": "technical explanation",
+       "result": "Control query (live NCBI esummary, run this step): ids 7157, 22059 and 4081 returned Homo sapiens, Mus musculus and Homo sapiens respectively, so the pipeline is not returning tomato for every ID. Duplicate IDs are the cause of the count difference, not a species mix-up."
+      }
+     ]
+    },
+    "live": [
+     "tomato",
+     "none of these"
+    ]
+   },
+   {
+    "round": 2,
+    "picked": [
+     "c6",
+     "c7",
+     "c8"
+    ],
+    "old_scores": {
+     "c6": [
+      1,
+      2,
+      0
+     ],
+     "c7": [
+      1,
+      2,
+      0
+     ],
+     "c8": [
+      1,
+      2,
+      0
+     ],
+     "c9": [
+      1,
+      2,
+      0
+     ],
+     "c10": [
+      1,
+      2,
+      0
+     ],
+     "c11": [
+      1,
+      2,
+      0
+     ]
+    },
+    "removed": [
+     "none of these"
+    ],
+    "conflicts": [
+     {
+      "claim": "c7",
+      "pieces": [
+       "tomato"
+      ]
+     }
+    ],
+    "tiers": {
+     "o11": "robust",
+     "o14": "robust"
+    },
+    "checks": {
+     "o11": [
+      {
+       "check": "re-derive",
+       "result": "Read the CSV with Python csv module: header GeneID,Sample_01..Sample_09; 5333 data rows; 5157 unique GeneIDs; 150 duplicated IDs (176 surplus rows). Each of the five GeneIDs appears in exactly one row with 9/9 non-missing values, e.g. NOR 778200 values 12.33, 10.41, 13.28, 9.58, 5.16, 10.43, 8.58, 4.29, 3.69."
+      },
+      {
+       "check": "base rate",
+       "result": "Presence is a property of the matrix, not a selected pattern. Without a complete gene list I could not compare against a background of tomato GeneIDs, so the base rate of presence is not established."
+      }
+     ],
+     "o14": [
+      {
+       "check": "re-derive",
+       "result": "Per-GeneID means recomputed: 778200=8.64, 543524=12.40, 544052=17.17, 543841=2.78, 606304=9.05; their mean 10.01. Matrix-wide median of per-GeneID means 2.515 (reported 2.51). Pooled median of all 25788 non-missing values is 2.988."
+      },
+      {
+       "check": "base rate",
+       "result": "Random 5-GeneID sets drawn from the per-GeneID means: only 1.15% (10000 draws) have a mean at or above 10.01, so the ripening set is unusual but this is a single set chosen by a claim, not a scan over many sets. Of the 5157 GeneIDs, 96.9% have a mean below 10.01."
+      },
+      {
+       "check": "independent confirmation",
+       "result": "Holds in each sample separately. Sample-level ripening means: S01 11.35, S02 11.53, S03 11.60, S04 9.84, S05 8.36, S06 10.50, S07 10.31, S08 8.16, S09 8.42; each is above that sample's matrix median (2.43 to 3.37). Every sample is above its matrix median."
+      },
+      {
+       "check": "analysis choices",
+       "result": "Using the pooled median of all 25788 non-missing values (2.988) instead of the per-GeneID median does not change the conclusion; the ripening mean of 10.01 remains well above it. Restricting to full-coverage GeneIDs (>=9 non-missing, n=1386, median mean 4.255), the ripening mean is still above 89.3% of genes."
+      },
+      {
+       "check": "technical explanation",
+       "result": "All five ripening GeneIDs have 9/9 non-missing values, so coverage does not explain a high mean; full-coverage genes median 4.255 is still well below 10.01. Missingness was not otherwise tested."
+      }
+     ]
+    },
+    "live": [
+     "tomato"
+    ]
+   }
+  ],
+  "stop": "settled",
+  "cost": 0.074,
+  "answer": "tomato"
+ },
+ "hb028": {
+  "question": "What disease do these samples have in common?",
+  "claims": [
+   {
+    "id": "c2",
+    "round": 1,
+    "status": "dropped",
+    "text": "In gastrocnemius, the triacylglycerol class (Class_TG) is enriched, with a positive enrichment score.",
+    "test": "In the Gastrocnemius sheet, read the enrichment score for Class_TG (triacylglycerol).",
+    "true_if": "Class_TG enrichment score is positive.",
+    "false_if": "Class_TG enrichment score is zero or negative.",
+    "expects": {
+     "Barth syndrome": "likely false",
+     "Tafazzin knockdown cardiomyopathy model": "likely false",
+     "Duchenne muscular dystrophy": "likely false",
+     "Becker muscular dystrophy": "likely false",
+     "Limb-girdle muscular dystrophy": "likely false",
+     "Mitochondrial myopathy": "likely false",
+     "Friedreich ataxia": "likely false",
+     "Dilated cardiomyopathy": "likely false",
+     "Danon disease": "likely false",
+     "Type 2 diabetes": "likely true",
+     "Obesity": "likely true",
+     "Diabetic cardiomyopathy": "likely true",
+     "Cancer cachexia": "likely false",
+     "Sarcopenia": "likely false",
+     "Pompe disease": "likely false",
+     "Fabry disease": "likely false",
+     "Myocardial infarction": "likely false",
+     "none of these": "likely false"
+    },
+    "tier": "",
+    "finding": ""
+   },
+   {
+    "id": "c7",
+    "round": 2,
+    "status": "dropped",
+    "text": "In the heart sample set, the phosphatidylglycerol (PG) class is enriched rather than depleted (PG is the precursor that accumulates when cardiolipin remodeling fails).",
+    "test": "Read the Class_PG row of the Heart sheet and check the sign of its enrichment score.",
+    "true_if": "Class_PG enrichment score is positive",
+    "false_if": "Class_PG enrichment score is negative (observed: -0.65, p=9e-7)",
+    "expects": {
+     "Barth syndrome": "likely true",
+     "Tafazzin knockdown cardiomyopathy model": "likely true",
+     "Mitochondrial myopathy": "likely false",
+     "Duchenne muscular dystrophy": "\u2013",
+     "Becker muscular dystrophy": "\u2013",
+     "Limb-girdle muscular dystrophy": "\u2013",
+     "Friedreich ataxia": "\u2013",
+     "Dilated cardiomyopathy": "\u2013",
+     "Danon disease": "\u2013",
+     "Type 2 diabetes": "\u2013",
+     "Obesity": "\u2013",
+     "Diabetic cardiomyopathy": "\u2013",
+     "Cancer cachexia": "\u2013",
+     "Sarcopenia": "\u2013",
+     "Pompe disease": "\u2013",
+     "Fabry disease": "\u2013",
+     "Myocardial infarction": "\u2013",
+     "none of these": "\u2013"
+    },
+    "tier": "",
+    "finding": ""
+   }
+  ],
+  "counts": {
+   "must": 0,
+   "likely": 182,
+   "dash": 340
+  },
+  "tested": 0,
+  "rounds": 5,
+  "kinds": [
+   {
+    "piece": "Barth syndrome",
+    "kind": "mitochondrial cardiolipin remodeling disorder"
+   },
+   {
+    "piece": "Tafazzin knockdown cardiomyopathy model",
+    "kind": "mitochondrial cardiolipin remodeling disorder"
+   },
+   {
+    "piece": "Duchenne muscular dystrophy",
+    "kind": "muscular dystrophy"
+   },
+   {
+    "piece": "Becker muscular dystrophy",
+    "kind": "muscular dystrophy"
+   },
+   {
+    "piece": "Limb-girdle muscular dystrophy",
+    "kind": "muscular dystrophy"
+   },
+   {
+    "piece": "Mitochondrial myopathy",
+    "kind": "mitochondrial myopathy"
+   },
+   {
+    "piece": "Friedreich ataxia",
+    "kind": "mitochondrial myopathy"
+   },
+   {
+    "piece": "Dilated cardiomyopathy",
+    "kind": "cardiomyopathy"
+   },
+   {
+    "piece": "Danon disease",
+    "kind": "cardiomyopathy"
+   },
+   {
+    "piece": "Type 2 diabetes",
+    "kind": "metabolic disease"
+   },
+   {
+    "piece": "Obesity",
+    "kind": "metabolic disease"
+   },
+   {
+    "piece": "Diabetic cardiomyopathy",
+    "kind": "metabolic disease"
+   },
+   {
+    "piece": "Cancer cachexia",
+    "kind": "wasting syndrome"
+   },
+   {
+    "piece": "Sarcopenia",
+    "kind": "wasting syndrome"
+   },
+   {
+    "piece": "Pompe disease",
+    "kind": "lysosomal storage disorder"
+   },
+   {
+    "piece": "Fabry disease",
+    "kind": "lysosomal storage disorder"
+   },
+   {
+    "piece": "Myocardial infarction",
+    "kind": "inflammatory or ischemic"
+   }
+  ]
+ },
+ "hb048_off": [
+  {
+   "piece": "Sulfamethizole",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfamethoxazole",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfadiazine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfapyridine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfamethazine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfathiazole",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfamerazine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfisoxazole",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfachloropyridazine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfaethidole",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfamoxole",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfamethoxypyridazine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfadimethoxine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfadoxine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfacetamide",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfanilamide",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfaguanidine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfisomidine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfamonomethoxine",
+   "kind": ""
+  },
+  {
+   "piece": "Sulfasalazine",
+   "kind": ""
+  }
+ ],
+ "hb048_on": [
+  {
+   "piece": "morphine",
+   "kind": "morphinan opioid (C17H19NO3, MH+ 286.1438)"
+  },
+  {
+   "piece": "hydromorphone",
+   "kind": "morphinan opioid (C17H19NO3, MH+ 286.1438)"
+  },
+  {
+   "piece": "norcodeine",
+   "kind": "morphinan opioid (C17H19NO3, MH+ 286.1438)"
+  },
+  {
+   "piece": "codeine",
+   "kind": "codeine-type opioid parent"
+  },
+  {
+   "piece": "diacetylmorphine (heroin)",
+   "kind": "heroin-type prodrug"
+  },
+  {
+   "piece": "tryptophan",
+   "kind": "amino acid-like endogenous (C11H12N2O2)"
+  },
+  {
+   "piece": "ethotoin",
+   "kind": "hydantoin anticonvulsant (C11H12N2O2)"
+  },
+  {
+   "piece": "unidentified compound M+H 293.0978 (C10H16N2O8 candidate)",
+   "kind": "unidentified sodium-adduct series (M+H 293.0978)"
+  },
+  {
+   "piece": "unidentified compound M+H 271.0319 (Na adduct 293.0138)",
+   "kind": "unidentified early-eluting compound (M+H 271.0319)"
+  },
+  {
+   "piece": "tolbutamide",
+   "kind": "sulfonylurea/sulfonamide-type (MH+ ~271)"
+  },
+  {
+   "piece": "unidentified compound M+H 239.0915 at 2.82 min",
+   "kind": "unidentified C15-C20 compound (M+H 239.0915)"
+  },
+  {
+   "piece": "unidentified compound M+H 265.1185 at 1.9 min",
+   "kind": "unidentified compound (M+H 265.1185)"
+  },
+  {
+   "piece": "unidentified compound M+H 617.4756 at 7.28 min",
+   "kind": "unidentified large compound (M+H 617.4756)"
+  },
+  {
+   "piece": "phenylalanine",
+   "kind": "phenylalanine-like endogenous (C9H12NO2)"
+  }
+ ]
+}
