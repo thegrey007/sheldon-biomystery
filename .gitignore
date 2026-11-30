@@ -35,3 +35,6 @@ orca-bench/
 logs/
 # git worktrees Claude Code creates inside the repo: whole checkouts, never content
 .claude/worktrees/
+
+# spend ledger: this machine's record of what each provider key cost
+.spend/

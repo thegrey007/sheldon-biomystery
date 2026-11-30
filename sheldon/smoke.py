@@ -254,7 +254,8 @@ async def run(mode: str = "staged", verbose: bool = False, params: dict[str, Any
             benchmark="arc-agi-1", method="sheldon", split="eval",
             max_rounds=5, max_calls=None, max_usd=None, concurrency=3,
             cache=False, resume=False, tag=f"smoke-{mode}",
-            params={"mode": mode, "max_regions": 2, **(params or {}),
+            # The synthetic tasks need no disk space; the run disk's guard is for real workspaces.
+            params={"mode": mode, "max_regions": 2, "min_free_disk_gb": 0, **(params or {}),
                     "benchmark_opts": {"root": str(Path(tmp) / "arc-agi-1"), "allow_code_exec": True}},
         )
         os.environ["SHELDON_RUNS"] = str(Path(tmp) / "runs")

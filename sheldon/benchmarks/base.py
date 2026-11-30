@@ -207,6 +207,15 @@ class Benchmark(ABC):
     #: asks for the jail does not start.
     jails_network: bool = False
 
+    def egress(self, task: Task, directory: Path) -> Any:
+        """This task's egress proxy (`sheldon.core.egress.TaskEgress`), not yet
+        started, or None for the sandbox's default network.
+
+        Needs a `sandbox`: the runner starts the proxy, locks the sandbox's
+        network to it, and stops it after scoring. `directory` holds its log.
+        """
+        return None
+
     def sandbox(self, task: Task) -> Sandbox | None:
         """What an agent's commands may see on this task, or None for the host.
 
@@ -274,6 +283,11 @@ class Benchmark(ABC):
         """Problems that would stop a run. Empty list means good to go."""
         if not self.root.exists():
             return [f"data directory not found: {self.root}"]
+        return []
+
+    def check_tasks(self, tasks: list[Task]) -> list[str]:
+        """Problems that would stop a run of these tasks, such as a task whose
+        data is missing. Empty list means good to go."""
         return []
 
     def describe(self) -> str:

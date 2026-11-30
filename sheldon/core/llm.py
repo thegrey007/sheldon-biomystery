@@ -36,6 +36,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from sheldon.core.cache import DiskCache, cache_key
+from sheldon.core.spend import record_spend
 from sheldon.core.trace import current_trace
 from sheldon.core.types import Usage
 
@@ -750,6 +751,70 @@ def _parse_json_into(schema: type[BaseModel], text: str) -> BaseModel | None:
     return None
 
 
+class ClaudeCliBackend(Backend):
+    """Plain calls through the Claude Code CLI and its subscription login.
+
+    One `claude -p` process per call, with no tools and the request's system
+    prompt in place of Claude Code's own, so the call is a completion like the
+    API one. A request with tools is refused: tool steps go through the
+    `claude-cli` engine. Cost is the CLI's `total_cost_usd`, a list-price
+    figure on a subscription, not a bill.
+    """
+
+    name = "claude-cli"
+    supports_server_tools = False
+    #: The ledger's account for these calls; see `sheldon.core.spend`.
+    spend_account = "claude-subscription"
+
+    def __init__(self, timeout_seconds: float = 1800.0) -> None:
+        from sheldon.core.io import REPO_ROOT  # noqa: PLC0415
+
+        self.timeout_seconds = timeout_seconds
+        # A neutral folder for the process to start in; these calls read no files.
+        self.cwd = REPO_ROOT / ".cache" / "claude-cli"
+
+    async def call(self, req: dict[str, Any], schema: type[BaseModel] | None) -> LLMResult:
+        from sheldon.core import claude_cli  # noqa: PLC0415
+
+        if req.get("tools"):
+            raise NotImplementedError("the claude-cli provider serves plain calls; use engine: claude-cli for tool steps")
+        messages = req["messages"]
+        if len(messages) != 1:
+            raise NotImplementedError("the claude-cli provider serves single-turn calls")
+        effort = cli_effort((req.get("output_config") or {}).get("effort"))
+        argv = claude_cli.base_argv(req["model"], effort) + ["--system-prompt", str(req.get("system") or "")]
+        if schema is not None:
+            argv += ["--json-schema", json.dumps(claude_cli.strict_schema(schema.model_json_schema()))]
+        await claude_cli.ensure_folder(self.cwd)
+        res = await claude_cli.run(argv, _last_user_text(messages), cwd=self.cwd,
+                                   env=claude_cli.environment(), timeout_seconds=self.timeout_seconds)
+        if res.is_error or res.exit_code != 0:
+            raise RuntimeError(f"claude CLI call failed ({res.subtype or 'exit ' + str(res.exit_code)}): "
+                               f"{(res.text or res.stderr)[-400:]}")
+        parsed = None
+        text = res.text
+        if schema is not None:
+            if res.structured is not None:
+                parsed = schema.model_validate(coerce(schema, res.structured))
+                text = json.dumps(res.structured)
+            else:
+                parsed = _parse_json_into(schema, text)
+        return LLMResult(
+            text=text,
+            usage=res.usage,
+            model=res.model or req["model"],
+            parsed=parsed,
+            stop_reason="end_turn",
+            content=[{"type": "text", "text": text}],
+        )
+
+
+def cli_effort(effort: str | None) -> str | None:
+    """The `--effort` value for the Claude Code CLI: None (the CLI's default) for
+    no effort or `NO_EFFORT`."""
+    return None if not effort or effort == NO_EFFORT else effort
+
+
 def make_backend(
     provider: str = "auto", base_url: str | None = None, api_key: str | None = None
 ) -> Backend:
@@ -760,7 +825,9 @@ def make_backend(
         return OpenAIBackend(base_url, api_key)
     if provider == "anthropic":
         return AnthropicBackend(api_key)
-    raise ValueError(f"unknown provider {provider!r}; expected auto, anthropic, or openai")
+    if provider == "claude-cli":
+        return ClaudeCliBackend()
+    raise ValueError(f"unknown provider {provider!r}; expected auto, anthropic, openai, or claude-cli")
 
 
 
@@ -791,6 +858,9 @@ def _transient(e: Exception) -> bool:
 
 class LLM:
     """One shared instance per run; safe to call from many asyncio tasks."""
+
+    #: Whether a billed call writes a row to the spend ledger.
+    records_spend = True
 
     def __init__(
         self,
@@ -878,9 +948,9 @@ class LLM:
             # models; thinking depth is controlled by effort instead.
             if thinking:
                 req["thinking"] = {"type": "adaptive"}
-            if effort != NO_EFFORT:
+            if effort and effort != NO_EFFORT:
                 req["output_config"] = {"effort": effort}
-        elif effort != NO_EFFORT and model not in self._warned_effort:
+        elif effort and effort != NO_EFFORT and model not in self._warned_effort:
             # Only the models above take an effort from this client. Saying so
             # once beats a run labelled with an effort no request carried.
             self._warned_effort.add(model)
@@ -1227,6 +1297,8 @@ class LLM:
 
         async with self._sem:
             result = await self._api_call(req, schema)
+        if self.records_spend:
+            self._record_spend(req, result, tag)
         self._trace_call(req, result, key, tag)
 
         self.total += result.usage
@@ -1245,6 +1317,17 @@ class LLM:
             tag=tag,
         )
         return result
+
+    def _record_spend(self, req: dict[str, Any], result: LLMResult, tag: str) -> None:
+        """One ledger row for a billed call; see `sheldon.core.spend`."""
+        backend = self._backend_for(req["model"])
+        client = getattr(backend, "client", None)
+        trace = current_trace()
+        record_spend(
+            model=result.model or req["model"], usage=result.usage, tag=tag,
+            api_key=getattr(client, "api_key", None), base_url=getattr(client, "base_url", None),
+            task_id=trace.task_id if trace else None, account=getattr(backend, "spend_account", None),
+        )
 
     def _trace_call(
         self, req: dict[str, Any], result: LLMResult, key: str, tag: str
@@ -1353,6 +1436,8 @@ class FakeLLM(LLM):
       `tool_script` is a fixed sequence of calls, popped one per turn. Precise,
       but order-dependent — use it only in single-task tests.
     """
+
+    records_spend = False
 
     def __init__(
         self,

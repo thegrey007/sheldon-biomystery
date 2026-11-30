@@ -42,6 +42,9 @@ class EngineResult:
     iterations: int = 0
     #: what the hand-in check did (`handin_checks`): "rejected", "nudged", "closed"
     handin: list[str] = field(default_factory=list)
+    #: The step's own text, its commands and the start of each output, in order, for a later
+    #: step that checks the work; empty when the engine keeps no transcript.
+    notes: str = ""
 
     def calls_to(self, name: str) -> list[ToolCall]:
         return [c for c in self.tool_calls if c.name == name]

@@ -20,10 +20,13 @@ point, and re-running after a flaky one costs only the tasks that broke.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import dataclasses
 import json
 import math
+import shutil
 import statistics
+import sys
 import time
 import traceback
 from collections import defaultdict
@@ -35,17 +38,20 @@ from sheldon.benchmarks import get as get_benchmark
 from sheldon.core.budget import Budget
 from sheldon.core.cache import DiskCache
 from sheldon.core.config import Config
+from sheldon.core.egress import proxy_environment
 from sheldon.core.io import (
     append_jsonl,
+    delete_rebuildable_files,
     git_dirty,
     git_sha,
     opaque_name,
     read_jsonl,
     rewrite_jsonl,
     runs_root,
+    workspaces_root,
     write_json,
 )
-from sheldon.core.isolation import redact_env
+from sheldon.core.isolation import Sandbox, redact_env
 from sheldon.core.llm import LLM
 from sheldon.core.netjail import remote_services
 from sheldon.core.probes import ProbeSet, ShellProbe, build_probes
@@ -244,6 +250,9 @@ async def run_experiment(
         if missing:
             raise RuntimeError(f"{cfg.benchmark}: no such task(s): {missing}")
         tasks = [by_id[w] for w in wanted]
+    problems = bench.check_tasks(tasks)
+    if problems:
+        raise RuntimeError(f"{cfg.benchmark} is not ready: " + "; ".join(problems))
 
     (out / "traces").mkdir(parents=True, exist_ok=True)
     write_json(
@@ -318,7 +327,15 @@ async def run_experiment(
     lock = asyncio.Lock()
 
     async def one(task: Task) -> None:
-        async with sem:
+        async with sem, contextlib.AsyncExitStack() as cleanup:
+            # A task needs disk space for its workspace; with too little, the run stops
+            # here and the task stays undone, so a resume picks it up later.
+            free_disk_gb = shutil.disk_usage(out).free / 1e9
+            min_free_disk_gb = float(cfg.params.get("min_free_disk_gb", MIN_FREE_DISK_GB))
+            if free_disk_gb < min_free_disk_gb:
+                print(f"[sheldon] {task.id} not started: {free_disk_gb:.0f} GB free on the run disk, "
+                      f"{min_free_disk_gb:.0f} GB needed", file=sys.stderr, flush=True)
+                return
             trace = Trace(
                 task.id, out / "traces" / f"{_safe(task.id)}.jsonl", echo=echo,
                 # A task resumed from a round keeps the rounds it already ran.
@@ -365,10 +382,26 @@ async def run_experiment(
             # What `prepare` brought up is given back if any of this fails: the
             # failure is the run's, and it must not leave the task's environment
             # running behind it.
+            workspace: Path | None = None
             try:
                 sandbox = bench.sandbox(blind)
                 if jailed and sandbox is not None:
                     sandbox = _jailed(sandbox)
+                # The egress proxy goes on before any probe is handed the sandbox,
+                # because the sandbox it locks is the one those probes carry.
+                egress = bench.egress(blind, out / "egress" / _safe(task.id))
+                if egress is not None:
+                    if sandbox is None:
+                        raise RuntimeError(f"{bench.name}: an egress proxy needs a sandbox to lock")
+                    if jailed:
+                        raise RuntimeError(f"{bench.name}: egress and the network jail both lock the "
+                                           "network; set `network_jail: false`")
+                    if engine.brings_own_tools:
+                        raise RuntimeError(f"{engine.name} reaches its model from inside the sandbox; "
+                                           "a network-locked sandbox would cut it off")
+                    await asyncio.to_thread(egress.start)
+                    cleanup.callback(egress.stop)
+                    sandbox = sandbox.merged(Sandbox.of(env=proxy_environment(), egress_socket=egress.socket))
                 offer = cfg.params.get("offer_tools")
                 if offer is None:
                     offer = bench.probes_essential
@@ -394,7 +427,7 @@ async def run_experiment(
                     # benchmarks -- the answer. Both folders carry the task's opaque
                     # name: a shell is shown these paths, and a task id can describe
                     # the answer.
-                    workspace = out / "workspace" / opaque_name(task.id)
+                    workspace = workspaces_root(out) / opaque_name(task.id)
                     workspace.mkdir(parents=True, exist_ok=True)
                     bench.workspace(blind, workspace)
                     for probe in tools.probes.values():
@@ -426,6 +459,8 @@ async def run_experiment(
                 if sandbox is not None:
                     trace.log("sandbox", read_only=list(sandbox.read_only),
                               writable=list(sandbox.writable), network=sandbox.network,
+                              network_locked=bool(sandbox.egress_socket),
+                              allowed_hosts=egress.allowed_hosts if egress is not None else None,
                               env=redact_env(sandbox.env))
                 ctx = RunContext(
                     llm=llm,
@@ -436,6 +471,7 @@ async def run_experiment(
                     engine=engine,
                     params=cfg.params,
                     sandbox=sandbox,
+                    egress=egress,
                     # Beside the trace and the retrievals, so a task interrupted
                     # mid-run can be picked up where it stopped instead of being
                     # re-paid in full. `runs/` resume is per task and cannot.
@@ -456,6 +492,13 @@ async def run_experiment(
                           tb=traceback.format_exc()[-2000:])
                 pred = Prediction(task_id=task.id, error=f"{type(e).__name__}: {e}",
                                   usage=ctx.budget.spent)
+            # A shell command that still runs after the method returned cannot change
+            # the answer, and the run would wait for it until its timeout.
+            for probe in tools.probes.values():
+                if isinstance(probe, ShellProbe):
+                    stopped = probe.stop_running()
+                    if stopped:
+                        trace.log("shell.stopped_after_task", commands=stopped)
             # Methods time themselves, but a method that raised never got to,
             # and a slow failure is exactly the one worth seeing in the table.
             if not pred.wall_s:
@@ -467,6 +510,12 @@ async def run_experiment(
                 score = Score(task_id=task.id, score=0.0, detail={"score_error": str(e)})
             finally:
                 await _release(bench, blind, trace)
+
+            # Each task's workspace stays after the task for later reading; the files
+            # that can be rebuilt from the task data are deleted, because they fill the disk.
+            if workspace is not None and not cfg.params.get("keep_rebuildable_files", False):
+                files_deleted, bytes_deleted = await asyncio.to_thread(delete_rebuildable_files, workspace)
+                trace.log("workspace.rebuildable_files_deleted", files=files_deleted, bytes=bytes_deleted)
 
             async with lock:
                 append_jsonl(out / "predictions.jsonl", pred.to_dict())
@@ -483,6 +532,10 @@ async def run_experiment(
         await llm.aclose()
         llm.cache.close()
     return summary
+
+
+#: The free space on the run disk below which a task is not started.
+MIN_FREE_DISK_GB = 50.0
 
 
 async def _release(bench: Any, task: Task, trace: Trace) -> None:

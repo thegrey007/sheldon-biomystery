@@ -297,6 +297,123 @@ class PythonProbe(Probe):
         )
 
 
+#: Where Linux reads a process's out-of-memory priority; absent on other systems.
+OOM_SCORE_ADJ = "/proc/self/oom_score_adj"
+
+
+def first_to_end_on_low_memory(argv: list[str]) -> list[str]:
+    """`argv` behind a shell that sets the highest out-of-memory priority, so that when a
+    container runs out of memory the kernel ends an agent command (and its children, which
+    inherit the value) before the model process that must write the answer."""
+    import os  # noqa: PLC0415
+
+    if not os.path.exists(OOM_SCORE_ADJ):
+        return argv
+    return ["sh", "-c", f'echo 1000 > {OOM_SCORE_ADJ} 2>/dev/null; exec "$@"', "sh", *argv]
+
+
+def _read_bounded(stream: Any, keep_bytes: int, into: dict[str, Any], tail_bytes: int = 0) -> None:
+    """Read `stream` to its end. Keep its first `keep_bytes` bytes in `into["kept"]`, the
+    count of the bytes after them in `into["dropped"]`, and the last `tail_bytes` of those
+    later bytes in `into["tail"]`."""
+    kept = bytearray()
+    tail = bytearray()
+    dropped = 0
+    read = getattr(stream, "read1", stream.read)
+    while True:
+        chunk = read(65536)
+        if not chunk:
+            break
+        room = keep_bytes - len(kept)
+        rest = chunk[room:] if room > 0 else chunk
+        if room > 0:
+            kept += chunk[:room]
+        dropped += len(rest)
+        if tail_bytes > 0 and rest:
+            tail += rest
+            if len(tail) > tail_bytes:
+                del tail[: len(tail) - tail_bytes]
+    into["kept"] = bytes(kept)
+    into["dropped"] = dropped
+    into["tail"] = bytes(tail)
+
+
+def _decode_like_text_mode(data: bytes) -> str:
+    """`data` as `Popen(text=True, encoding="utf-8", errors="replace")` gives it, with
+    universal newlines."""
+    return data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def run_bounded(argv: list[str], *, cwd: str | None, env: dict[str, str] | None, timeout: float,
+                keep_bytes: int, running: set[Any] | None = None, tail_bytes: int = 0,
+                tails: dict[str, str] | None = None) -> tuple[int, str, str, int]:
+    """Run `argv` with an empty stdin in a new session. Returns (exit code, stdout, stderr,
+    bytes dropped). Each output stream keeps at most `keep_bytes` bytes in memory, because a
+    command can write gigabytes and the process that holds them is the process that must
+    write the answer. Raises `subprocess.TimeoutExpired` after `timeout` seconds, when the
+    command and every process in its session are killed. `running` holds the process while
+    it runs. With `tail_bytes`, `tails` gets the last `tail_bytes` of the dropped bytes of
+    each stream, under "stdout" and "stderr"."""
+    import subprocess  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    proc = subprocess.Popen(
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd=cwd, env=env, start_new_session=True,
+    )
+    if running is not None:
+        running.add(proc)
+    streams: dict[str, dict[str, Any]] = {"stdout": {}, "stderr": {}}
+    readers = [
+        threading.Thread(target=_read_bounded, args=(getattr(proc, name), keep_bytes, streams[name], tail_bytes),
+                         daemon=True)
+        for name in streams
+    ]
+    for reader in readers:
+        reader.start()
+    deadline = time.monotonic() + timeout
+    try:
+        try:
+            proc.wait(timeout=timeout)
+            # A process that the command left behind can hold a pipe open after the command
+            # ends; the deadline covers the wait for the end of the output too.
+            for reader in readers:
+                reader.join(max(0.0, deadline - time.monotonic()))
+            if any(reader.is_alive() for reader in readers):
+                raise subprocess.TimeoutExpired(argv, timeout)
+        except subprocess.TimeoutExpired:
+            _kill_process_group(proc)
+            proc.wait()
+            for reader in readers:
+                reader.join(5.0)
+            raise
+    finally:
+        if running is not None:
+            running.discard(proc)
+    stdout, stderr = (_decode_like_text_mode(streams[name].get("kept", b"")) for name in ("stdout", "stderr"))
+    dropped = sum(int(streams[name].get("dropped", 0)) for name in streams)
+    if tails is not None:
+        for name in streams:
+            tails[name] = _decode_like_text_mode(streams[name].get("tail", b""))
+    return proc.returncode, stdout, stderr, dropped
+
+
+def _kill_process_group(proc: Any) -> None:
+    """Kill `proc` and the processes in its session. A sandboxed command ends whole,
+    because the sandbox ends its processes when its first process dies."""
+    import os  # noqa: PLC0415
+    import signal  # noqa: PLC0415
+
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
 class ShellProbe(Probe):
     """A shell, in a directory, with an environment. The agent's own hands.
 
@@ -335,6 +452,7 @@ class ShellProbe(Probe):
         max_output: int = 40000,
         record_dir: str | Path | None = None,
         sandbox: Sandbox | None = None,
+        tail_output: int = 0,
     ) -> None:
         self.cwd = str(cwd) if cwd else None
         #: What the commands may see, declared by the benchmark. None runs them
@@ -343,6 +461,11 @@ class ShellProbe(Probe):
         self.env = dict(env or {})
         self.timeout = timeout
         self.max_output = max_output
+        #: Of the `max_output` characters of a cut output, how many come from its end; the
+        #: last lines hold tracebacks and summary tables. 0 keeps the head only.
+        self.tail_output = max(0, min(int(tail_output), max_output))
+        #: The commands that run now; `stop_running` ends them when the task ends.
+        self._running: set[Any] = set()
         #: Where this run's own retrievals are written. Telling the agent about
         #: the directory is the whole mechanism -- with a shell there is no need
         #: for a `recall` tool, and `grep -l` across the directory beats reading
@@ -403,6 +526,13 @@ class ShellProbe(Probe):
                     return seen
         return seen
 
+    def stop_running(self) -> int:
+        """Kill every command of this probe that still runs. Returns how many were killed."""
+        running = list(self._running)
+        for proc in running:
+            _kill_process_group(proc)
+        return len(running)
+
     @staticmethod
     def _changed(before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int]]) -> list[str]:
         return sorted(p for p, sig in after.items() if before.get(p) != sig)
@@ -450,15 +580,20 @@ class ShellProbe(Probe):
                 return ProbeResult(summary=str(e), ok=False)
             cwd = None
 
-        def run_it() -> subprocess.CompletedProcess[str]:
-            return subprocess.run(
-                argv, capture_output=True, text=True,
-                timeout=self.timeout, cwd=cwd, env=environ,
-            )
+        argv = first_to_end_on_low_memory(argv)
 
         before = self._mtimes()
         try:
-            proc = await asyncio.to_thread(run_it)
+            # An empty stdin: a command that reads stdin with no input file gets end of
+            # file at once instead of waiting until the timeout. A new session lets a kill
+            # reach every process that the command started. A UTF-8 character has at most
+            # 4 bytes, so `max_output` characters of a stream fit in the bytes kept.
+            tails: dict[str, str] = {}
+            returncode, stdout, stderr, dropped = await asyncio.to_thread(
+                run_bounded, argv, cwd=cwd, env=environ, timeout=self.timeout,
+                keep_bytes=4 * self.max_output + 4096, running=self._running,
+                tail_bytes=4 * self.tail_output + 4096 if self.tail_output else 0, tails=tails,
+            )
         except subprocess.TimeoutExpired:
             return ProbeResult(summary=f"timed out after {self.timeout:.0f}s", ok=False)
         except Exception as e:
@@ -467,15 +602,29 @@ class ShellProbe(Probe):
             if jail is not None:
                 jail.stop()
 
-        out = (proc.stdout or "") + (("\n[stderr]\n" + proc.stderr) if proc.stderr else "")
+        if self.tail_output:
+            if tails.get("stdout"):
+                stdout += "\n" + tails["stdout"]
+            if tails.get("stderr"):
+                stderr += "\n" + tails["stderr"]
+        out = stdout + (("\n[stderr]\n" + stderr) if stderr else "")
         out = out.strip()
-        clipped = len(out) > self.max_output
-        if clipped:
+        clipped = len(out) > self.max_output or dropped > 0
+        if clipped and self.tail_output:
+            head = self.max_output - self.tail_output
+            more = f"{max(0, len(out) - self.max_output)} characters"
+            if dropped:
+                more += f" (and about {dropped} bytes in all that were not kept)"
+            out = (out[:head] + f"\n[... truncated: {more} from the middle not shown; the last "
+                   f"{self.tail_output} characters follow]\n" + out[len(out) - self.tail_output:])
+        elif clipped:
             # Say so, and say how much. A silent truncation is how an agent comes
             # to believe it has seen everything there was.
-            out = (out[: self.max_output] +
-                   f"\n[... truncated, {len(out) - self.max_output} more characters]")
-        summary = out or f"(no output, exit {proc.returncode})"
+            more = f"{max(0, len(out) - self.max_output)} more characters"
+            if dropped:
+                more += f" and {dropped} more bytes that were not kept"
+            out = out[: self.max_output] + f"\n[... truncated, {more}]"
+        summary = out or f"(no output, exit {returncode})"
         # Which files under the working directory this command wrote, so a
         # stage that collects an artifact by path can tell a call that ran the
         # file from one that edited it -- an edit after the last run means the
@@ -486,7 +635,7 @@ class ShellProbe(Probe):
             summary=summary,
             # The summary already carries the whole thing; a duplicate in
             # `evidence` would be re-rendered and clipped to 800 characters.
-            evidence=[{"command": command, "exit": proc.returncode, "truncated": clipped,
+            evidence=[{"command": command, "exit": returncode, "truncated": clipped,
                        "changed": changed}],
             ok=True,
             # The output *is* the result. Upstream's agent reads whatever the
