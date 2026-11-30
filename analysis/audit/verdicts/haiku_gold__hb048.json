@@ -1,0 +1,10 @@
+{
+ "method": "haiku_gold",
+ "task": "hb048",
+ "answer_first_supported_at": "r7",
+ "evidence": [
+  "r7: base-peak table shows MS1 base peaks at m/z 256.1698-256.1699, matching diphenhydramine [M+H]+ (256.1696 theoretical) within ~1 ppm.",
+  "Rejected r5/r6: r5 only lists the first 20 sorted base peaks (58.0660 fragment, weak) and r6 grep for '256' matched only unrelated lines."
+ ],
+ "notes": "Earliest output with an accurate-mass match to the parent drug, though the agent's answer hinged on the gold hint."
+}

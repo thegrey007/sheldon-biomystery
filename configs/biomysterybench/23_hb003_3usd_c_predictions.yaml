@@ -1,0 +1,10 @@
+# Arm C + predictions on hb003 only, $3 cap: every hypothesis states 1-3
+# downstream consequences that a command can check and its rivals do not
+# predict; the stages check them (sheldon/methods/sheldon/predictions.py).
+# Compare with the matching $3 arm (21_hb003_3usd_c.yaml).
+extends: 21_hb003_3usd_c.yaml
+
+tag: bmb-c-hb003-3usd-predictions
+
+params:
+  predictions: true

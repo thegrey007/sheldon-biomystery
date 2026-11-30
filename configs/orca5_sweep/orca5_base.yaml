@@ -1,0 +1,34 @@
+# ORCA-Bench, SHELDON as in 096, on 5 tasks spread over difficulty, with 2
+# hypotheses per round instead of 5. Local to john1: apptainer stacks (no
+# Docker here) from pshethia's images, data symlinked under data/orca-bench.
+# The base of the four sweep configs beside it; see orca5_sweep.md at the repo root.
+# The marked paths are this cluster's; change them for another setup.
+extends: ../experiments/096_orca_published_sheldon.yaml
+
+tag: orca5-two-hyps
+concurrency: 2
+
+tasks: >-
+  d6-big-productcatalogfailure-on-05-easy_ttd1440m_day_same-day,
+  d1-i2-adfailure-on-03-easy_ttd480m_period_same-period,
+  d2-d1dep-paymentfailure-50-univ00-universal_ttd480m_period_same-period,
+  d3-d2dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d6-big-productcatalogfailure-on-01-hard_ttd15m_at_off+10m
+
+params:
+  network_jail: true
+  web_tools: false
+  finalize: ranked
+  # the change: 2 hypotheses in parallel; 3 iterations each (096's value, stated)
+  n_initial: 2
+  select_k: 2
+  candidate_analysis_max_evals: 3
+  benchmark_opts:
+    stack_backend: apptainer
+    apptainer_images: /nlp/scr/harshitj/orca-images   # <- images dir: pshethia's .sif files, own grafana seed and opensearch config
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks   # <- node-local, your own
+    max_stacks: 2
+    port_base: 30000
+  candidate_analysis_engine_params:
+    # the codex the earlier ORCA runs (hdo2) used
+    binary: /nlp/scr/pshethia/grill/bin/codex   # <- codex 0.128

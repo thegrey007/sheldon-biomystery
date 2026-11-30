@@ -1,0 +1,11 @@
+# Arm 3 with the pattern 1 and 2 fixes (51_contenders_fixed.yaml), 5 rounds, only on the tasks where
+# the 8-round arm 3 run (50_contenders_rest.yaml) lost the gold answer from contention:
+#   hb048  diphenhydramine never listed (all 21 pieces were sulfonamides + none of these)
+#   hb028  diabetic cardiomyopathy removed by c11, type 2 diabetes by c45
+# (hb003 and recsvh kept the gold piece live to the end and lost at finalize; hb041 was correct.)
+extends: 51_contenders_fixed.yaml
+
+tag: bmb-e-contenders-fixed-lost
+tasks: hb048,hb028
+max_rounds: 5
+notes: BioMysteryBench arm 3 + kinds, widen, graded expectations, expects check; 5 rounds; hb048 + hb028.

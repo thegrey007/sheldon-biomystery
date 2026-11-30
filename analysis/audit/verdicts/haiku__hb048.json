@@ -1,0 +1,10 @@
+{
+ "method": "haiku",
+ "task": "hb048",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "No output shows diphenhydramine-related ions (256.17 precursor, 167.09 diphenylmethyl fragment, 242.15/228.14 desmethyl metabolites) with supporting data; r44 only lists a bare 'Precursor m/z 256.17' line among hundreds with garbage fragment decode (m/z 0.0, 1e-312), which is not support.",
+  "Agent focused on ions 346.01/293.10/166.10 and answered choline."
+ ],
+ "notes": "Never got there; MS2 fragment decoding failed and no output points to diphenhydramine."
+}

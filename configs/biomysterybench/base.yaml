@@ -1,0 +1,29 @@
+# BioMysteryBench default (from 2026-11-27): Haiku 5.5 with adaptive thinking,
+# no prompt caching.
+#
+#   docker/biomystery/run.sh run -c configs/biomysterybench/<file>.yaml
+#
+# Haiku 5.5 is on the genie proxy as `system.ai.claude-haiku-5-5` (the
+# `system.ai.*` wildcard route), $0.10 / $0.50 per MTok up to a 100K-token
+# prompt, $0.50 / $2.50 above. On /v1/messages (provider: anthropic) it thinks
+# and takes effort, but the proxy drops cache markers, so every call is billed
+# in full. Caching works only on the chat route, where thinking cannot run
+# (RESEARCH_CONTEXT.md); with `chat_models` and forced tool calls that is the
+# cheaper option, not built.
+#
+# Everything else as base_haiku45.yaml: session mode, batched candidate analysis,
+# 4 rounds, $1 cap + $0.25 finalize allowance, isolated shell, Opus judge.
+extends: base_haiku45.yaml
+
+model: system.ai.claude-haiku-5-5
+effort: high
+thinking: true
+max_tokens: 32000
+
+notes: BioMysteryBench, batched SHELDON, Haiku 5.5 with thinking (no prompt cache), isolated shell.
+
+params:
+  benchmark_opts:
+    # The judge took the run's effort (high) in every earlier BMB run; pinned
+    # so a run at another effort is graded the same way.
+    judge_effort: high

@@ -1,0 +1,12 @@
+# Arm D (attached + assumption tags) on hb003 (knocked-out gene), on the default: Haiku 5.5 with
+# thinking, no prompt cache (base.yaml), hand-in checks on. Same switches as
+# 14_*.yaml, which ran on Haiku 4.5; not comparable with those runs (another
+# model, and the hand-in checks).
+extends: 10_tasks.yaml
+
+tag: bmb-d-hb003-haiku55
+tasks: hb003
+
+params:
+  observations: attached
+  assumptions: true

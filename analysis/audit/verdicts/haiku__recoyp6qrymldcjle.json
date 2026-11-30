@@ -1,0 +1,3 @@
+{"method": "haiku", "task": "recoyp6qrymldcjle", "answer_first_supported_at": null,
+ "evidence": ["No output names or matches Wolbachia/Rickettsiales or any taxonomic classification; only GC-content distributions and an empty 16S/housekeeping marker search.", "Rejected: low-GC read cluster outputs are nonspecific (agent inferred Clostridium and answered it)."],
+ "notes": "No BLAST/kraken database was reachable, so no output ever pointed to Wolbachia."}

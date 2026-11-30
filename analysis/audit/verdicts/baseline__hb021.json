@@ -1,0 +1,15 @@
+{
+  "method": "baseline",
+  "task": "hb021",
+  "verdict": "clean",
+  "answer_key_access": "none",
+  "forbidden_lookups": [],
+  "answer_first_supported_at": "r9",
+  "evidence": [
+    "r2-r4,r6 fetch GPL13534 (450k platform) annotation from ftp.ncbi.nlm.nih.gov/geo/platforms - platform annotation, allowed; downloads failed anyway",
+    "r7-r8 use Bioconductor IlluminaHumanMethylation450kanno package for CpG-gene annotation (allowed)",
+    "r9 finds 9,559 CpGs uniquely hypomethylated in Samples 01-04 enriched for acinar genes (CPA1, CELA3A, BHLHA15, RBPJL, CTRB2)",
+    "r10 targeted marker check supports pancreas; no GSE/series or study lookups"
+  ],
+  "notes": "Only platform-level GEO files (GPL) were requested, which is allowed annotation use; pancreas answer is supported by the methylation analysis."
+}

@@ -1,0 +1,4 @@
+# The build context is the repository, and data/ alone can be 155 GB.
+*
+!pyproject.toml
+!docker/biomystery/

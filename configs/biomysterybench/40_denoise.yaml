@@ -1,0 +1,26 @@
+# Arm E: denoise. Every observation a verdict relies on is checked by a separate
+# call that is not shown the hypotheses (re-derive, base rate, independent
+# confirmation, analysis choices, technical explanation, detection floor) and
+# filed as robust, fragile, artifact or unconfirmed; only robust findings count
+# as evidence, and each is judged against every live hypothesis, including
+# ones proposed later (sheldon/methods/sheldon/denoise.py).
+#
+# Observations are shared (not attached) and there are no assumption tags, so
+# this is the base method plus denoise. The three diagnostic tasks:
+#   hb003               knocked-out gene: the zero-in-KO pattern should come back
+#                       an artifact (2,092 genes show it), the ~2x drops robust
+#   hb048               administered drug (mzML): does the parent drug's signal
+#                       survive the check, and the noise-level ions not
+#   recx4bsaa5zoxy3nv   knocked-down gene: "MBNL1 is down" should come back
+#                       robust and stay unexplained by QKI
+# The BMB default model (base.yaml: Haiku 5.5 with thinking on /v1/messages,
+# no prompt cache) and the default $1 cap + $0.25 finalize allowance: at Haiku
+# 5.5 prices $1 is about ten times the work it bought on Haiku 4.5.
+extends: 10_tasks.yaml
+
+tag: bmb-e-denoise
+tasks: hb003,hb048,recx4bsaa5zoxy3nv
+notes: BioMysteryBench arm E (denoise), Haiku 5.5 with thinking, $1 cap, hb003, hb048, recx4.
+
+params:
+  denoise: true

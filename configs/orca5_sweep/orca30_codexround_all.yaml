@@ -1,0 +1,19 @@
+# The whole round in one codex session on the 30 ORCA tasks: round_in_codex:
+# all puts the region merge, explore and select in the session as well as the
+# candidate analyses, comparative analysis and exploit. One session per round
+# (codex_session_scope: round). Built on orca30_codexround_schema_message.yaml,
+# so every call in the session states its answer shape in the message and the
+# session stays cached from explore on. No plan call (plan: false): the
+# session's explore message is the original task statement followed by the
+# explore instructions, and every later stage is given the statement as the
+# benchmark wrote it. Only the final report stays in the harness.
+extends: ./orca30_codexround_schema_message.yaml
+
+tag: orca30-codexround-all
+
+params:
+  round_in_codex: all
+  plan: false
+  benchmark_opts:
+    port_base: 30900
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-30-codexround-all

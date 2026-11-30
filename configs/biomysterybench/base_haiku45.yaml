@@ -1,0 +1,59 @@
+# BioMysteryBench on Haiku 4.5: the setup every run before 2026-11-27 used
+# (arms B/C/D, the $3 hb003 reruns, predictions). Kept so those configs still
+# resolve to the same run ids; new runs use base.yaml (Haiku 5.5).
+#
+# Ported from the old repo's configs/sheldon_bmb_experiments/base.yaml.
+#
+#   docker/biomystery/run.sh run -c configs/biomysterybench/<file>.yaml
+#
+# Inside docker/biomystery/ only: `isolate` needs bubblewrap, and without it
+# the agent's shell can read meta/problems.csv, which holds every rubric.
+#
+# provider: anthropic -- the genie proxy's /v1/messages route, reached through
+# ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY in .env. The chat-completions route
+# cannot carry redacted_thinking blocks.
+extends: ../default.yaml
+
+benchmark: biomysterybench
+split: full
+method: sheldon
+engine: toolloop
+provider: anthropic
+# Haiku 4.5 through the proxy (`claude-haiku`, $1 / $5 per MTok). LiteLLM turns
+# effort high into a 16,384-token thinking budget, so max_tokens must exceed it.
+model: claude-haiku
+effort: high
+max_tokens: 32000
+
+max_rounds: 4
+max_calls: null
+max_usd: 1.0
+max_seconds: 14400   # four hours, as upstream's harness
+concurrency: 4
+
+notes: BioMysteryBench, batched SHELDON, claude-haiku, isolated shell.
+
+params:
+  mode: session
+  rounds: 4
+  n_initial: 3
+  n_explore: 3
+  select_k: 3
+  # One call per iteration tests the round's hypotheses together.
+  candidate_analysis_batch: true
+  candidate_analysis_max_evals: 1
+  # Analysis here is many shell commands -- install, index, align, call, count.
+  explore_probe_calls: 20
+  candidate_analysis_probe_calls: 30
+  comparative_analysis_probe_calls: 15
+  finalize_probe_calls: 20
+  # The closing call may finish with its tools even when the rounds spent the cap.
+  finalize_allowance_usd: 0.25
+  probes: []
+  network_jail: false
+  benchmark_opts:
+    isolate: true
+    proxy: http://127.0.0.1:8888
+    # Opus judge, as in every earlier BMB run, so grades stay comparable.
+    judge_model: claude-opus-5.5
+    shell_timeout: 1800

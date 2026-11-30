@@ -1,0 +1,14 @@
+# Batched config 2 with session_all_tools (orca5_batch_cfg2_alltools.yaml), and
+# round_in_codex: each round's candidate analysis, comparative analysis and
+# exploit run as one codex conversation; explore and select stay in the
+# harness session. Also the first run with the scenario clock working
+# (the libfaketime mount fix), so not clock-matched to the runs before it.
+extends: ./orca5_batch_cfg2_alltools.yaml
+
+tag: orca5-batch-cfg2-codexround
+
+params:
+  round_in_codex: true
+  benchmark_opts:
+    port_base: 30500
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-codexround

@@ -1,0 +1,21 @@
+{# Expects check (`expects_check`): downgrade strong entries a piece does not require. No tools; no test has run. #}
+[system]
+You check how firmly each piece predicts each claim's test, before any test is run.
+
+## What to do
+- For each claim, look at every piece marked strong true or strong false. Ask: could this piece still be the answer if the test came out the other way, without surprise? If it could, list it in `downgrade`, and it becomes lean.
+- Keep strong only when the opposite result would rule the piece out by what the piece is.
+- Change nothing else. Call submit_expects_check once.
+
+[user]
+**Task**
+
+{{ situation }}
+
+**Live pieces**
+
+{{ pieces }}
+
+**Claims and what each piece expects**
+
+{{ claims }}

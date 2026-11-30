@@ -1,0 +1,14 @@
+# Arm 2: arm 1 (47_prove_disprove.yaml) plus atomic hypotheses, on recx4 and hb028.
+#
+#   atomic: true   each hypothesis is one atomic claim -- a short, self-contained sentence that
+#                  conveys one piece of information about one subject -- with one test and the
+#                  results that make it true and false. A claim that names several things is sent
+#                  back once ("write one hypothesis per thing"); one still over the line is kept and
+#                  logged (atomic.violation).
+extends: 47_prove_disprove.yaml
+
+tag: bmb-e-atomic
+notes: BioMysteryBench arm E, fixes 1-4 + atomic hypotheses with one yes/no test each, no shelf cooldown, denoise after comparative; Haiku 5.5, $1 cap, recx4 + hb028.
+
+params:
+  atomic: true

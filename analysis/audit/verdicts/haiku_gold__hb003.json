@@ -1,0 +1,10 @@
+{
+ "method": "haiku_gold",
+ "task": "hb003",
+ "answer_first_supported_at": "r13",
+ "evidence": [
+  "r13: first top-20 downregulated table (TPM) lists GeneID 3685 (ITGAV, 14.40->6.32, FC 0.436) and 2152 (F3, 283->124, FC 0.437) among the top down-regulated genes.",
+  "r12/earlier: gene_info grep for ITGAV/F3 only printed annotation rows, no expression data."
+ ],
+ "notes": "IDs shown, not symbols, but an expert reads 3685=ITGAV and 2152=F3."
+}

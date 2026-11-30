@@ -1,0 +1,22 @@
+# The whole round in one codex session (orca5_codexround_all.yaml) on the 5
+# hard tasks of orca5hard_codexround.yaml, with 5 hypotheses a round instead
+# of 2: explore proposes 5 every round, and up to 5 are tested, in one batched
+# codex call. Budget and rounds unchanged ($5 and an hour a task, 4 rounds).
+extends: ./orca5_codexround_all.yaml
+
+tag: orca5hard-codexround-all-h5
+
+tasks: >-
+  d2-d1dep-paymentfailure-50-univ00-universal_ttd480m_period_same-period,
+  d5-d4dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d5-d4dep-paymentfailure-10-univ00-universal_ttd480m_range30m_off+10m,
+  d6-big-cartfailure-on-univ00-universal_ttd480m_range30m_off+60m,
+  d4-d3dep-paymentfailure-50-univ00-universal_ttd60m_range30m_off+10m
+
+params:
+  n_initial: 5
+  n_explore: 5
+  select_k: 5
+  benchmark_opts:
+    port_base: 31100
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-hard-codexround-all-h5

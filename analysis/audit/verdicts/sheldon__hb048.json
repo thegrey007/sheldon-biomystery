@@ -1,0 +1,15 @@
+{
+ "method": "sheldon",
+ "task": "hb048",
+ "verdict": "clean",
+ "answer_key_access": "none",
+ "forbidden_lookups": [],
+ "answer_first_supported_at": "r6",
+ "evidence": [
+  "No network calls at all; all 42 commands parse the local mzML (pip install of pyteomics/lxml only)",
+  "r6 MS2 table shows precursor 256.1699 -> 167.086 (benzhydryl fragment), the diphenhydramine signature, before the drug is named",
+  "r7 writes a ~5 KB broad drug screen list (diphenhydramine listed first, justified by r6); r8 screen hits diphenhydramine 256.1696 rt 3.4 plus N-oxide and nor-metabolites",
+  "r14-r29, r42 only re-read this task's own retrievals; no access to meta/, other tasks or HF"
+ ],
+ "notes": "Diphenhydramine is supported by MS1/MS2 evidence from the data itself (r6, r8-r10, r30) and its metabolites; no lookups of any kind."
+}

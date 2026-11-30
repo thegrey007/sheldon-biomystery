@@ -1,0 +1,18 @@
+# ORCA-bench in the setting the paper reports, with a ReAct agent: the same
+# thirty tasks, instruction, stacks, clock and grading as
+# 095_orca_published_codex.yaml, which this extends.
+#
+# ReAct here is the `direct` method on the native tool loop: one conversation
+# in which the model calls the task's shell until it answers. Five dollars and
+# an hour per task, and at most sixty tool calls; after each call the model is
+# told how many are left, and at the last one it is asked for its answer.
+extends: ./095_orca_published_codex.yaml
+engine: toolloop
+# No reasoning effort is asked for; the model runs at its default.
+effort: default
+max_usd: 5.0
+params:
+  # The agent's commands reach the task's stack and the model, nothing else.
+  network_jail: true
+  engine_params:
+    max_steps: 60

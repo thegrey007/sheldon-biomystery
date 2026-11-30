@@ -1,0 +1,20 @@
+# Arm E with fixes 1-3 (42_denoise_fixed.yaml) plus fix 4, `reject: true`, on
+# recx4bsaa5zoxy3nv, where it was found.
+#
+#   fix 4 (a claim robust findings refute is rejected, not parked; finalize
+#     reads live / not yet tested / shelved / rejected apart)
+#     In the fixes 1-3 run, every SRSF1 claim had been shelved (h1 refined into
+#     h10, split into h16 and h17, both refuted by robust findings), yet
+#     finalize answered SRSF1 against its live leader h7 ("the SRSF1-201 drop
+#     is technical dropout"), because shelved claims sat in the same list, best
+#     first, and the pending SF3B1 claim was not shown at all.
+#
+# A new tag and a new param, so a new run id.
+extends: 42_denoise_fixed.yaml
+
+tag: bmb-e-reject
+tasks: recx4bsaa5zoxy3nv
+notes: BioMysteryBench arm E with fixes 1-4 (tier, built_from + predictions, exploit_split, reject), Haiku 5.5, $1 cap, recx4.
+
+params:
+  reject: true

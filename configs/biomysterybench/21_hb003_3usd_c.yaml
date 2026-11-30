@@ -1,0 +1,9 @@
+# Arm C on hb003 (knocked-out gene) only, with a $3 cap instead of $1.
+# Same prompts and parameters as 13_attached.yaml. Cache off, so this is a fresh
+# run rather than a replay of the $1 run's first calls.
+extends: 13_attached.yaml
+
+tag: bmb-c-hb003-3usd
+tasks: hb003
+max_usd: 3.0
+cache: false

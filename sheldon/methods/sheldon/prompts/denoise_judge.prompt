@@ -1,0 +1,28 @@
+{# `denoise: true`: every robust finding judged against every live hypothesis, including ones proposed after the finding was made. No tools: the findings are already checked; this reads them against the claims. No worked examples from any domain. #}
+[user]
+{{ situation }}
+
+## Your job
+
+Below are findings that an independent check reproduced, and the hypotheses currently under consideration. For every finding and every hypothesis, say whether the finding **supports** the hypothesis, **refutes** it, or is **neutral** to it.
+
+- Judge each hypothesis on its own, by what it implies about the data. A finding can support several hypotheses or refute several.
+- Judge the finding as stated, together with what it does not establish. Do not read more into it.
+- Refutes means: if the hypothesis were true, this finding would be unlikely. Supports means: the hypothesis predicts this finding and its rivals do not predict it equally well. Otherwise neutral.
+- If a finding refutes only part of a hypothesis, say in `why` which part it refutes and which part still stands.
+
+## Findings
+
+{% for o in findings %}
+- [{{ o.id }}] {{ o.statement }}{% if o.limits %}  (does not establish: {{ o.limits }}){% endif %}
+{% endfor %}
+
+## Hypotheses
+
+{% for h in hypotheses %}
+- [{{ h.id }}] {{ h.statement }}
+{% endfor %}
+
+## What to submit
+
+`verdicts`: one entry per (finding, hypothesis) pair above, with the finding's id, the hypothesis's id, the relation, and one line why.

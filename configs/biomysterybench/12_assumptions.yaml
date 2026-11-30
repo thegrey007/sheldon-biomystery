@@ -1,0 +1,10 @@
+# Arm B: batched SHELDON with assumption tags. Every hypothesis lists the
+# premises it rests on, observations name the ones their reading depends on,
+# and the stages check them (sheldon/methods/sheldon/assumptions.py).
+# Observations stay shared, with verdicts.
+extends: 10_tasks_haiku45.yaml
+
+tag: bmb-b-assumptions
+
+params:
+  assumptions: true

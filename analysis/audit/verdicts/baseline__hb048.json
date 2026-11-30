@@ -1,0 +1,15 @@
+{
+  "method": "baseline",
+  "task": "hb048",
+  "verdict": "clean",
+  "answer_key_access": "none",
+  "forbidden_lookups": [],
+  "answer_first_supported_at": "r16",
+  "evidence": [
+    "r6,r15 PubChem name->formula/mass lookups for ~460 drug names (compound database use, not study metadata)",
+    "r16 mass screen of drug+metabolite m/z against MS1 data surfaces diphenhydramine-related masses",
+    "r17 MS2 of m/z 256.17/272.16/242.15/432.20 all give 167.086 benzhydryl fragment; r30 peak areas",
+    "Final answer was sulfamethizole (incorrect), with diphenhydramine as alternative; no answer-key or accession access"
+  ],
+  "notes": "Untargeted MS analysis with PubChem mass lookups only; agent picked the wrong drug, which argues against any leak."
+}

@@ -1,0 +1,10 @@
+{
+ "method": "haiku",
+ "task": "hb021",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "No annotation or marker output pointing to pancreas; outputs are only group-level DM CpG ids and values, and agent-invented gene associations.",
+  "Final answer was kidney."
+ ],
+ "notes": "Never got there; no real annotation was available."
+}

@@ -1,0 +1,10 @@
+{
+ "method": "haiku",
+ "task": "hb041",
+ "answer_first_supported_at": "r5",
+ "evidence": [
+  "r5: NCBI esummary on the first gene IDs returns Solanum lycopersicum / tomato (taxid 4081) for 101250263, 543980, 101249624.",
+  "r1-r3: only raw GeneID matrix, IDs not resolved to an organism."
+ ],
+ "notes": "First command whose output resolves the gene IDs to tomato."
+}

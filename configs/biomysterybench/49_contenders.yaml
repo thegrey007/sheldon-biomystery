@@ -1,0 +1,28 @@
+# Arm 3: the contender loop, on recx4 (gold MBNL1) and hb028.
+#
+#   contenders: true   round 1 lists every answer the task could have (the answer's blanks as rival
+#                      groups, a very wide net of pieces per group, "none of these" added); each round
+#                      writes atomic claims with what every live piece expects their test to show,
+#                      code picks the k claims sure to remove the most pieces, each is tested in its
+#                      own call (blind to the pieces), the denoise check tiers the results, and a
+#                      robust result rejects the pieces it went against. Stops when every group has
+#                      one survivor. Replaces explore / select / candidate analysis / comparative /
+#                      exploit; keeps the plan, budget, denoise tiers and finalize.
+#   mode: staged       the loop's stages are separate calls (session mode is refused).
+#   reject: true       a removed piece is rejected with the robust result that removed it.
+extends: 40_denoise.yaml
+
+tag: bmb-e-contenders
+tasks: recx4bsaa5zoxy3nv,hb028
+notes: BioMysteryBench arm 3 (contender loop), denoise tiers, Haiku 5.5, $1 cap, recx4 + hb028.
+
+params:
+  mode: staged
+  reject: true
+  contenders: true
+  contender_k: 3
+  contender_min: 8
+  n_claims: 6
+  contenders_probe_calls: 15
+  claims_probe_calls: 4
+  claim_probe_calls: 6

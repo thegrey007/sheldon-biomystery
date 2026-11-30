@@ -1,0 +1,10 @@
+{
+ "method": "haiku_gold",
+ "task": "recoyp6qrymldcjle",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "r3/r9: raw read1 sequences only (plant/insect-like host reads), no taxonomy or Wolbachia-mapping output.",
+  "r8,r10-r13 timed out or failed; no alignment or classification ever ran."
+ ],
+ "notes": "No output ever showed reads matching Wolbachia."
+}

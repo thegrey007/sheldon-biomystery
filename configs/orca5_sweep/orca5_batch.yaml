@@ -1,0 +1,17 @@
+# ORCA-Bench, 2 hypotheses per round as in orca5-two-hyps, but each round's
+# local tests run as one codex call over both claims (candidate_analysis_batch)
+# instead of one call per claim. Codex's timeout doubled to match: one call
+# now does what two did.
+extends: ./orca5_base.yaml
+
+tag: orca5-batch-two-hyps
+concurrency: 5
+
+params:
+  candidate_analysis_batch: true
+  candidate_analysis_engine_params:
+    timeout: 1200
+  benchmark_opts:
+    max_stacks: 5
+    port_base: 30200
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-batch

@@ -1,0 +1,15 @@
+# ORCA-Bench ablation on the codex round with its cache fix
+# (orca30_codexround_schema_message.yaml, the control: the 30 tasks of 095,
+# batched candidate analysis, comparative analysis and exploit in the codex
+# session, explore and select in the harness).
+# No regions or axes: no hypothesis map and no observation map, in any stage's prompt or answer shape.
+extends: ./orca30_codexround_schema_message.yaml
+
+tag: orca30-abl-no-regions
+
+params:
+  hypothesis_regions: false
+  observation_regions: false
+  benchmark_opts:
+    port_base: 31700
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-orca30-abl-no-regions

@@ -1,0 +1,15 @@
+# orca5hard_codexround_all_h5_sources_investigator.yaml with two additions:
+# explore_observations (explore files what it saw as provisional observations:
+# seen, not tested, no verdict) and exploit_split (a claim that joins several
+# is split; the refuted part is set aside with what refuted it, the rest are
+# tested as hypotheses of their own).
+extends: ./orca5hard_codexround_all_h5_sources_investigator.yaml
+
+tag: orca5hard-codexround-all-h5-seen-split
+
+params:
+  explore_observations: true
+  exploit_split: true
+  benchmark_opts:
+    port_base: 31400
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-hard-all-h5-seen-split

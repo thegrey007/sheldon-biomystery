@@ -1,0 +1,14 @@
+# orca5hard_codexround_all_h5_sources.yaml with codex's base instructions
+# ("You are a coding agent running in the Codex CLI...") replaced by ours:
+# an investigator working a task in rounds, who looks at the environment
+# before proposing, judging or concluding. The only difference from that run.
+extends: ./orca5hard_codexround_all_h5_sources.yaml
+
+tag: orca5hard-codexround-all-h5-sources-investigator
+
+params:
+  candidate_analysis_engine_params:
+    instructions_file: sheldon/methods/sheldon/prompts/codex_investigator.md
+  benchmark_opts:
+    port_base: 31300
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-hard-all-h5-investigator

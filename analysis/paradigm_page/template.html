@@ -1,0 +1,240 @@
+<title>Hypotheses to Contenders</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one 1040px column; the recx4 comparison is two lanes sharing one round slider */
+:root{
+  --bg:#f5f6f4; --panel:#ffffff; --fg:#1c2120; --mut:#5c6664; --line:#dce1de; --acc:#2d6a8f;
+  --old:#9a5b2e; --oldbg:#f6ece3; --new:#1f7a63; --newbg:#e3f2ec;
+  --ok:#1f8a4c; --warn:#b97800; --bad:#c2372f; --grey:#8b9592; --chip:#eef1ef;
+  --f-head:"Space Grotesk",system-ui,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121615; --panel:#1a1f1e; --fg:#e6eae8; --mut:#9aa5a2; --line:#2c3331; --acc:#7cb5d8;
+  --old:#e3a06e; --oldbg:#2d231b; --new:#5fcfae; --newbg:#17302a;
+  --ok:#4cc27e; --warn:#e6a93a; --bad:#ef6a62; --grey:#7f8a87; --chip:#242a29; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121615; --panel:#1a1f1e; --fg:#e6eae8; --mut:#9aa5a2; --line:#2c3331; --acc:#7cb5d8;
+  --old:#e3a06e; --oldbg:#2d231b; --new:#5fcfae; --newbg:#17302a;
+  --ok:#4cc27e; --warn:#e6a93a; --bad:#ef6a62; --grey:#7f8a87; --chip:#242a29; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+h1{font-family:var(--f-head);font-size:28px;margin:0;text-wrap:balance}
+h2{font-family:var(--f-head);font-size:18px;margin:0;text-wrap:balance}
+h3{font-family:var(--f-head);font-size:15px;margin:0}
+.sub{color:var(--mut);margin:4px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;gap:12px;min-width:0}
+.cap{color:var(--mut);font-size:12.5px;margin:0}
+.mot{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.mot div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:6px;align-content:start;min-width:0}
+.mot b{font-family:var(--f-head);font-size:15px;font-weight:600}
+.mot p{margin:0;color:var(--mut);font-size:13px}
+.mot q{font-family:var(--f-mono);font-size:12px;color:var(--fg);quotes:none;display:block;background:var(--chip);padding:6px 8px;border-radius:6px}
+.num{font-family:var(--f-head);font-size:22px;font-variant-numeric:tabular-nums}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:820px){.lanes{grid-template-columns:1fr}}
+.lane{border-radius:8px;padding:14px;display:grid;gap:10px;align-content:start;min-width:0}
+.lane.old{background:var(--oldbg)} .lane.new{background:var(--newbg)}
+.lane h3 span{font-family:var(--f-body);font-weight:400;font-size:12.5px;color:var(--mut)}
+.hcard{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:12.5px;display:grid;gap:4px;cursor:default}
+.hcard.t{border-color:var(--old);border-width:1.5px}
+.hcard .s{color:var(--fg)}
+.pill{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;margin-right:4px;border:1px solid currentColor}
+.p-many{color:var(--bad)} .p-off{color:var(--grey)} .p-none{color:var(--warn)} .p-skip{color:var(--acc)} .p-test{color:var(--old)}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--f-mono);font-size:12px;padding:4px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line);transition:opacity .3s}
+.chip.gone{opacity:.28;text-decoration:line-through}
+.chip.gold{border-color:var(--new);border-width:1.5px;font-weight:500}
+.chip.cut{background:var(--bad);color:#fff;border-color:var(--bad);opacity:1;text-decoration:none}
+.claim{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:12.5px;display:grid;gap:3px}
+.tier{font-size:11px;font-weight:500}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--acc)}
+.rnd{font-family:var(--f-head);font-size:16px;min-width:76px}
+.meter{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.meter b{color:var(--fg);font-variant-numeric:tabular-nums}
+svg text{font-family:var(--f-body);font-size:12px;fill:var(--fg)}
+svg .m{fill:var(--mut);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#tip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;padding:6px 8px;border-radius:6px;max-width:340px;z-index:20;line-height:1.35}
+.scroll{overflow-x:auto}
+.scroll svg{min-width:760px}
+.hlist{display:grid;gap:6px;max-height:520px;overflow:auto;padding-right:2px}
+.break{display:grid;gap:6px;margin:0;padding-left:18px;color:var(--mut)}
+.break b{color:var(--fg);font-weight:500}
+a{color:var(--acc)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Hypotheses to Contenders</h1>
+    <p class="sub">Why SHELDON's hypothesis loop was replaced with a contender loop on BioMysteryBench (Haiku 5.5, from the run traces).</p>
+  </header>
+
+  <section class="panel">
+    <h2>What went wrong with SHELDON's hypotheses</h2>
+    <div class="mot" id="mot"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Two loops</h2>
+    <div class="scroll"><svg id="flow" viewBox="0 0 1000 250" width="100%" role="img" aria-label="SHELDON loop versus contender loop"></svg></div>
+    <p class="cap">SHELDON tests stories about the answer. The contender loop lists the answers and tests yes/no facts that cross them off.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Same task, both loops: which gene was knocked down? (recx4, gold MBNL1)</h2>
+    <div class="ctl"><span class="rnd" id="rlab">Round 1</span><input type="range" id="rs" min="1" max="8" value="1" aria-label="Round"><span class="cap">drag through the rounds</span></div>
+    <div class="lanes">
+      <div class="lane old">
+        <h3>SHELDON <span id="oldhead"></span></h3>
+        <div class="meter" id="oldm"></div>
+        <div class="legend"><span class="pill p-many">many things</span><span class="pill p-off">not MBNL1</span><span class="pill p-none">names no gene</span><span class="pill p-skip">never tested</span><span class="pill p-test">tested</span></div>
+        <div class="hlist" id="oldl"></div>
+      </div>
+      <div class="lane new">
+        <h3>Contender loop <span id="newhead"></span></h3>
+        <div class="meter" id="newm"></div>
+        <div class="grid" id="pool"></div>
+        <div style="display:grid;gap:6px" id="claims"></div>
+      </div>
+    </div>
+    <p class="cap" id="tie"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Stopping early: which fruit? (hb041, gold tomato)</h2>
+    <div class="lanes">
+      <div class="lane new"><h3>Contender loop <span id="h41new"></span></h3><div id="h41c" style="display:grid;gap:10px"></div></div>
+      <div class="lane old"><h3>SHELDON <span id="h41old"></span></h3><div class="hlist" id="h41o" style="max-height:330px"></div></div>
+    </div>
+    <p class="cap">Both are right. The contender loop stops the moment one fruit is left; SHELDON keeps testing ripening order and sample structure until round 4.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Cost per task</h2>
+    <div class="legend" id="costleg"></div>
+    <div class="scroll"><svg id="cost" viewBox="0 0 1000 330" width="100%" role="img" aria-label="Cost per run and where it goes"></svg></div>
+    <p class="cap">Model spend per run (bars split by stage). ✓ correct, ✗ wrong. Every SHELDON recx4 run is wrong; 3 of them stopped on the $1 cap.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Where the contender loop still breaks</h2>
+    <ul class="break">
+      <li><b>The answer is never listed.</b> hb048: all 20 pieces were sulfonamides; diphenhydramine never entered the pool.</li>
+      <li><b>The pool shrinks slowly with 3 tests a round.</b> hb003: 39 of 40 pieces still live after 8 rounds.</li>
+      <li><b>Picker bug.</b> Config 52 tested nothing in 10 rounds (every claim scored 0 on the must-only score). Numbers on the <a href="https://claude.ai/artifact/Bj7nHdHczAosdkbMKZKABj" target="_blank" rel="noopener">Contender Loop Rounds</a> page.</li>
+    </ul>
+  </section>
+</div>
+<div id="tip" hidden></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=s=>document.querySelector(s), tip=$("#tip");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function showTip(e,h){tip.innerHTML=h;tip.hidden=false;tip.style.left=Math.min(e.clientX+12,innerWidth-350)+"px";tip.style.top=(e.clientY+12)+"px"}
+function hideTip(){tip.hidden=true}
+function bindTip(el,h){el.onmousemove=e=>showTip(e,h);el.onmouseleave=hideTip}
+const TIER={robust:"var(--ok)",fragile:"var(--warn)",artifact:"var(--bad)",unconfirmed:"var(--grey)",unclear:"var(--grey)"};
+const NS="http://www.w3.org/2000/svg";
+function el(t,a,p){const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(p)p.appendChild(n);return n}
+
+function flow(){
+  const s=$("#flow");
+  const lane=(y,lab,col,bg,steps)=>{
+    el("rect",{x:0,y:y,width:1000,height:100,rx:8,fill:bg},s);
+    el("text",{x:14,y:y+22,style:`fill:${col};font-weight:600;font-family:var(--f-head);font-size:14px`},s).textContent=lab;
+    const w=(1000-40-(steps.length-1)*14)/steps.length;
+    steps.forEach((st,i)=>{const x=20+i*(w+14);
+      el("rect",{x,y:y+34,width:w,height:52,rx:6,fill:"var(--panel)",stroke:col,"stroke-width":st[2]?1.8:0.8},s);
+      el("text",{x:x+w/2,y:y+56,"text-anchor":"middle",style:"font-weight:500"},s).textContent=st[0];
+      el("text",{x:x+w/2,y:y+74,"text-anchor":"middle",class:"m"},s).textContent=st[1];
+      if(i<steps.length-1)el("path",{d:`M${x+w+2} ${y+60} l10 0`,stroke:col,"stroke-width":1.4,fill:"none"},s)});
+  };
+  lane(8,"SHELDON: hypotheses are stories","var(--old)","var(--oldbg)",[["Explore","write hypotheses"],["Select","keep 3, shelve rest",1],["Test","batched analysis"],["Compare","verdicts"],["Exploit","refine / split"],["Finalize","after max rounds"]]);
+  lane(132,"Contender loop: answers are a list, tests are yes/no","var(--new)","var(--newbg)",[["List","every candidate"],["Claims","yes/no + expects table"],["Pick","code: most removals",1],["Test","parallel, blind"],["Denoise","robust or not"],["Whittle","cross off; stop at 1"]]);
+}
+
+function motivation(d){
+  const s=d.sheldon_recx4, H=Object.fromEntries(s.hyps.map(h=>[h.id,h]));
+  const rec=d.runs.filter(r=>r.paradigm==="SHELDON"&&r.task==="recx4"), cr=d.runs.find(r=>r.paradigm==="Contenders"&&r.task==="recx4");
+  const h41=d.runs.filter(r=>r.task==="hb041");
+  const capped=rec.filter(r=>r.stop.startsWith("budget")).length, tot=rec.reduce((a,r)=>a+r.cost,0);
+  const skipped=s.hyps.filter(h=>h.tags.includes("skipped")).length;
+  const cut=t=>t.length>170?t.slice(0,170)+"…":t;
+  const items=[
+    ["Too many things in one hypothesis","A yes or no cannot say what to cross off.",`<q>${esc(cut(H.h16.text))}</q><q>${esc(cut(H.h24.text))}</q>`],
+    ["Testing what does not matter",`${d.recx4_mentions.tested} hypotheses tested over ${rec.length} SHELDON runs on recx4; ${d.recx4_mentions.mention} even mention MBNL1, mostly inside a list.`,`<span class="num">${rec.filter(r=>r.ok).length} / ${rec.length}</span> correct · $${tot.toFixed(2)} spent`],
+    ["Tests that rule nothing out",`The best-supported hypothesis (${H.h18.sup} robust for, ${H.h18.ref} against) names no gene. ${skipped} of ${s.hyps.length} were shelved "not selected" without a test, including h16.`,`<q>${esc(cut(H.h18.text))}</q>`],
+    ["No natural stop",`SHELDON runs until the round limit or the $1 cap (${capped} of ${rec.length} recx4 runs hit the cap). The contender loop stops when one candidate is left.`,`hb041 settled in round ${h41.find(r=>r.paradigm==="Contenders").rounds} for <span class="num">$${h41.find(r=>r.paradigm==="Contenders").cost.toFixed(2)}</span>`],
+    ["Cheaper",`recx4: SHELDON $${Math.min(...rec.map(r=>r.cost)).toFixed(2)}–${Math.max(...rec.map(r=>r.cost)).toFixed(2)} per run, always wrong. Contenders: 8 rounds, right.`,`<span class="num">$${cr.cost.toFixed(2)}</span> for MBNL1 ✓`],
+  ];
+  $("#mot").innerHTML=items.map(([b,p,x])=>`<div><b>${b}</b><p>${p}</p>${x}</div>`).join("");
+}
+
+let D;
+function recx4(r){
+  const s=D.sheldon_recx4, c=D.contender_recx4;
+  $("#rlab").textContent="Round "+r;
+  // SHELDON lane: hypotheses born by round r (SHELDON ran 4 rounds)
+  const R=Math.min(r,s.rounds);
+  const shown=s.hyps.filter(h=>h.born<=R);
+  const tested=shown.filter(h=>h.tested&&h.tested<=R);
+  $("#oldhead").textContent=`· answered ${s.answer} ✗ · $${s.cost.toFixed(2)} · ${s.rounds} rounds, stop: ${s.stop.replace("budget:max_usd=1.0","$1 cap")}`;
+  $("#oldm").innerHTML=`<span>hypotheses <b>${shown.length}</b></span><span>tested <b>${tested.length}</b></span><span>naming MBNL1 alone <b>0</b></span>${r>s.rounds?"<span><b>run over</b> (cap hit in round 4)</span>":""}`;
+  const list=$("#oldl");list.innerHTML="";
+  [...shown].reverse().forEach(h=>{
+    const tags=[...h.tags.map(t=>({many:'<span class="pill p-many">many things</span>',off:'<span class="pill p-off">not MBNL1</span>',none:'<span class="pill p-none">names no gene</span>',skipped:'<span class="pill p-skip">never tested</span>'}[t])),h.tested&&h.tested<=R?`<span class="pill p-test">tested r${h.tested}</span>`:""].join("");
+    const d=document.createElement("div");d.className="hcard"+(h.tested&&h.tested<=R?" t":"");
+    d.innerHTML=`<div><span class="mono" style="font-family:var(--f-mono);font-size:11.5px;color:var(--mut)">${h.id} · r${h.born}</span> ${tags}</div><div class="s">${esc(h.text.length>150?h.text.slice(0,150)+"…":h.text)}</div>`;
+    bindTip(d,`<b>${h.id}</b> ${esc(h.text)}<br><br>${h.why?esc(h.why)+"<br>":""}robust for ${h.sup}, against ${h.ref}${h.reason?"<br>shelved: "+esc(h.reason):""}`);
+    list.appendChild(d)});
+  // contender lane
+  const gone={};c.rounds.forEach(x=>x.removed.forEach(p=>gone[p]=x.round));
+  const cur=c.rounds.find(x=>x.round===r)||c.rounds[c.rounds.length-1];
+  const live=c.pieces.filter(p=>!(gone[p]&&gone[p]<=r));
+  const spent=c.rounds.filter(x=>x.round<=r).reduce((a,x)=>a+x.cost,0);
+  $("#newhead").textContent=`· answered ${c.answer} ✓ · $${D.runs.find(x=>x.paradigm==="Contenders"&&x.task==="recx4").cost.toFixed(2)} · 8 rounds`;
+  $("#newm").innerHTML=`<span>pool <b>${live.length}</b> of ${c.pieces.length}</span><span>tested this round <b>${cur.tests.length}</b> of ${cur.written}</span><span>spent so far <b>$${spent.toFixed(2)}</b></span>`;
+  const pool=$("#pool");pool.innerHTML="";
+  c.pieces.forEach(p=>{const ch=document.createElement("span");
+    const g=gone[p];ch.className="chip"+(p==="MBNL1"?" gold":"")+(g&&g<r?" gone":"")+(g===r?" cut":"");ch.textContent=p;
+    bindTip(ch,g?`<b>${esc(p)}</b> removed in round ${g}`:`<b>${esc(p)}</b> still live`);pool.appendChild(ch)});
+  $("#claims").innerHTML=`<div class="cap">Claims tested in round ${r} (red chips: removed by them)</div>`+cur.tests.map(t=>`<div class="claim"><div><span style="font-family:var(--f-mono);font-size:11.5px;color:var(--mut)">${t.id}</span> · came out <b style="font-weight:500">${t.outcome}</b> · <span class="tier" style="color:${TIER[t.tier]||"var(--mut)"}">${t.tier||"–"}</span></div><div>${esc(t.text)}</div></div>`).join("");
+  $("#tie").textContent=r===8?"Round 8: MBNL1, ALB, ACTB and \"none of these\" are left, each with 5 robust results for and 0 against. Finalize picked MBNL1 from that tie.":"";
+}
+
+function hb041(){
+  const c=D.contender_hb041, s=D.sheldon_hb041;
+  $("#h41new").textContent=`· ${c.answer} ✓ · $${c.cost.toFixed(2)} · stopped in round ${c.rounds.length} (settled)`;
+  const gone={};c.rounds.forEach(x=>x.removed.forEach(p=>gone[p]=x.round));
+  $("#h41c").innerHTML=c.rounds.map(x=>`<div style="display:grid;gap:6px"><div class="cap">Round ${x.round} · $${x.cost.toFixed(3)}</div><div class="grid">${c.pieces.map(p=>`<span class="chip${p==="tomato"?" gold":""}${gone[p]&&gone[p]<x.round?" gone":""}${gone[p]===x.round?" cut":""}">${esc(p)}</span>`).join("")}</div>${x.tests.filter(t=>t.tier==="robust").slice(0,2).map(t=>`<div class="claim"><div><span class="tier" style="color:var(--ok)">robust</span> · ${t.outcome}</div><div>${esc(t.text)}</div></div>`).join("")}</div>`).join("");
+  const sp=s.hyps.filter(h=>h.species).length;
+  $("#h41old").textContent=`· ${s.answer} ✓ · $${s.cost.toFixed(2)} · ${s.rounds} rounds · ${sp} of ${s.hyps.length} hypotheses are about the species`;
+  $("#h41o").innerHTML=s.hyps.map(h=>`<div class="hcard${h.tested?" t":""}"><div><span style="font-family:var(--f-mono);font-size:11.5px;color:var(--mut)">${h.id} · r${h.born}</span> ${h.species?'<span class="pill" style="color:var(--new)">species</span>':'<span class="pill p-off">not the question</span>'}${h.tested?`<span class="pill p-test">tested r${h.tested}</span>`:""}</div><div>${esc(h.text.length>140?h.text.slice(0,140)+"…":h.text)}</div></div>`).join("");
+}
+
+function cost(){
+  const s=$("#cost");s.innerHTML="";
+  const ST=["explore / select / compare / exploit","test hypotheses","denoise","list candidates","write claims","test claims","finalize","plan","other"];
+  const SC={"explore / select / compare / exploit":"var(--old)","test hypotheses":"#c98a55","denoise":"var(--acc)","list candidates":"#6aa892","write claims":"var(--new)","test claims":"#3fae8c","finalize":"var(--grey)","plan":"var(--grey)","other":"var(--grey)"};
+  $("#costleg").innerHTML=ST.slice(0,7).map(k=>`<span><i style="background:${SC[k]}"></i>${k}</span>`).join("");
+  const rows=[...D.runs].sort((a,b)=>a.task.localeCompare(b.task)||(a.paradigm==="Contenders")-(b.paradigm==="Contenders")||a.cost-b.cost);
+  const L=250,W=1000-L-70,mx=Math.max(...rows.map(r=>r.cost)),bh=22,gap=5;
+  const X=v=>L+v*W/mx;
+  [0,0.25,0.5,0.75,1].forEach(v=>{if(v>mx+.05)return;el("line",{x1:X(v),x2:X(v),y1:4,y2:rows.length*(bh+gap)+4,stroke:"var(--line)"},s);el("text",{x:X(v),y:rows.length*(bh+gap)+20,"text-anchor":"middle",class:"m"},s).textContent="$"+v.toFixed(2)});
+  rows.forEach((r,i)=>{const y=6+i*(bh+gap);
+    el("text",{x:L-8,y:y+15,"text-anchor":"end",style:r.paradigm==="Contenders"?"fill:var(--new);font-weight:600":""},s).textContent=`${r.task} · ${r.paradigm==="Contenders"?"Contenders":r.run.replace("bmb-e-","")}`;
+    let x=L;const tot=Object.values(r.stages).reduce((a,b)=>a+b,0)||1;
+    ST.forEach(k=>{const v=r.stages[k]||0;if(!v)return;const w=v/tot*r.cost*W/mx;
+      const rc=el("rect",{x,y,width:Math.max(w,.5),height:bh,fill:SC[k]},s);
+      bindTip(rc,`<b>${esc(r.task)} · ${esc(r.run)}</b><br>${k}: $${(v/tot*r.cost).toFixed(3)} (${Math.round(v/tot*100)}%)<br>total $${r.cost.toFixed(2)} · ${r.rounds} rounds · stop ${esc(r.stop)}<br>answer ${esc(r.answer)}`);x+=w});
+    el("text",{x:x+6,y:y+15,style:`fill:${r.ok?"var(--ok)":"var(--bad)"};font-weight:600`},s).textContent=`${r.ok?"✓":"✗"} $${r.cost.toFixed(2)}`});
+}
+
+D=JSON.parse(document.getElementById("data").textContent);flow();motivation(D);recx4(1);hb041();cost();
+$("#rs").oninput=e=>recx4(+e.target.value);
+</script>

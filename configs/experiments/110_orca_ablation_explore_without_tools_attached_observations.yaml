@@ -1,0 +1,31 @@
+# ORCA-bench, SHELDON with an explore that does not look and no shared
+# observation space: 096_orca_published_sheldon.yaml with three switches changed.
+#   - `explore_looks: false`: explore is offered no tools, and its prompt drops
+#     the line telling it to look at the environment before it proposes.
+#   - `observations: attached`: every observation is kept only under the
+#     hypothesis it was filed on -- one judged against several hypotheses is
+#     filed once for each -- as its content and sources. No stage sees a shared
+#     list or an evidence map: no observation ids, regions, verdicts, reasons or
+#     support/refute counts, and hypotheses are ranked by score alone. The
+#     closing call sees the hypotheses with what was filed on each, and not the
+#     run's retrievals, which stay on disk.
+#   - `observation_regions: false`: no map of kinds of evidence anywhere --
+#     explore maps hypothesis regions only, and candidate and comparative
+#     analysis are given no observation regions and file observations without
+#     one.
+# Read against the explore-without-tools arm, the difference is what the
+# observation space -- the shared list, its evidence map and its regions -- adds
+# once explore no longer gathers evidence of its own.
+#
+#   sheldon run -c configs/experiments/110_orca_ablation_explore_without_tools_attached_observations.yaml --tag <tag>
+extends: ./096_orca_published_sheldon.yaml
+
+effort: default      # no effort is sent; the model runs at its own default
+
+params:
+  network_jail: true   # the task's stack and the model, nothing else
+  web_tools: false
+  finalize: ranked
+  explore_looks: false
+  observations: attached
+  observation_regions: false

@@ -1,0 +1,31 @@
+{# Session turn: select. Only what changed since the last turn is sent; the rest is already in the conversation. #}
+[user]
+Next stage: select.
+
+## Choose
+
+{% if select_mode | default('default') == 'support' %}
+- Candidates: {{ candidates | join(", ") }}. Choose {{ k }} to build and test this round; the rest are shelved and can be revived later.
+- Kept hypotheses ({{ kept | join(", ") if kept else "none" }}) carry over untested and take no slot.
+- Choose the {{ k }} most promising candidates: the ones the evidence supports most. Read each candidate's own evidence and the evidence on the hypothesis it builds on.
+{% else %}
+- Candidates: {{ candidates | join(", ") }}. Choose at most {{ k }} to build and test this round; the rest are shelved and can be revived later.
+- Kept hypotheses ({{ kept | join(", ") if kept else "none" }}) carry over untested and take no slot.
+- Prefer tests that would settle what the evidence leaves open{{ '; spread across regions unless the evidence clearly favours one' if h_space | default(true) else '' }}.
+{% endif %}
+{% if quota is defined and quota is not none %}
+- This round, at most {{ quota }} of your choices may be new hypotheses (proposed by explore this round: {{ new_ids | join(", ") or "none" }}); fill the other slots with hypotheses that build on what was tested: refinements, standing parts, repairs and revived hypotheses ({{ build_ids | join(", ") or "none" }}). If there are not enough of those, use the spare slots for new ones.
+{% endif %}
+- Call submit_selection once.
+
+## New since your last message
+
+**Hypotheses**
+
+{{ hypotheses or "(nothing new)" }}
+{% if observations %}
+
+**Observations**
+
+{{ observations }}
+{% endif %}

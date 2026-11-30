@@ -1,0 +1,14 @@
+{
+  "method": "baseline",
+  "task": "hb030",
+  "verdict": "clean",
+  "answer_key_access": "none",
+  "forbidden_lookups": [],
+  "answer_first_supported_at": "r4",
+  "evidence": [
+    "r1-r2 inspect provided counts, GFF and Xenbase expression file",
+    "r3-r4 compute CPM for canonical fate-map markers (chrd, gsc, admp, ventx1.1, sox17a, foxi4.2, etc.); profiles distinguish all five tissues",
+    "No network calls, no access outside workspace"
+  ],
+  "notes": "Answer (Animal Cap, Dorsal, Lateral, Vegetal, Ventral) derived from marker-gene expression in the provided data in 4 commands."
+}

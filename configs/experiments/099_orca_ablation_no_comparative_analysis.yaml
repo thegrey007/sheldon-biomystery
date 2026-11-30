@@ -1,0 +1,15 @@
+# ORCA-bench, SHELDON without comparative analysis: 096_orca_published_sheldon.yaml
+# with one switch changed. `comparative_analysis: false`: a round goes from the candidate
+# analyses straight to exploit; the stage that tests the hypotheses against
+# each other is skipped.
+#
+#   sheldon run -c configs/experiments/099_orca_ablation_no_comparative_analysis.yaml --tag <tag>
+extends: ./096_orca_published_sheldon.yaml
+
+effort: default      # no effort is sent; the model runs at its own default
+
+params:
+  network_jail: true   # the task's stack and the model, nothing else
+  web_tools: false
+  finalize: ranked
+  comparative_analysis: false

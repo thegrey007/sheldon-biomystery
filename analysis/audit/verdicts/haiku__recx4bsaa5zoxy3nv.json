@@ -1,0 +1,10 @@
+{
+ "method": "haiku",
+ "task": "recx4bsaa5zoxy3nv",
+ "answer_first_supported_at": "r30",
+ "evidence": [
+  "r30: gene-level TPM table shows MBNL1 ctrl 0.24 vs KD 0.15 (FC 0.62), the strongest drop among candidates.",
+  "r10: grep MBNL1 shows only MBNL1-AS1 antisense lines, not the gene; r13 final table lists MBNL1 as not found, so no support yet."
+ ],
+ "notes": "Agent kept answering SRSF1/QKI though MBNL1 topped the downregulated list from r30 on."
+}

@@ -1,0 +1,10 @@
+{
+ "method": "haiku_gold",
+ "task": "recn4p43tkgazjeqy",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "No output shows data at TP53 codon 331: reads mapped only to the 3'UTR (pos ~2076+, polyA/Alu-like reads), the duplicated-read motif never mapped to the reference, and codon 331 printouts are reference sequence from the agent's own calculation.",
+  "r106 VEP-like fields (protein_end 331) come from the agent's own query/hypothesis, not read data."
+ ],
+ "notes": "The answer 331 came from the gold hint; no output ever supported it."
+}

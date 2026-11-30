@@ -1,0 +1,54 @@
+# DiagnosisArena in the setting the paper reports, with SHELDON: the same fifty
+# tasks, chief complaint, record access, sandbox, jail and scoring as
+# 097_med_dx_codex.yaml, which this extends. The deciding stages run on the
+# tool loop; each candidate analysis is a codex call that is handed the
+# Examiner's tools. The closing call is asked from the task statement, the
+# hypotheses unranked, the observations and everything the run retrieved
+# (`finalize: evidence`).
+#
+#   sheldon run -c configs/experiments/098_med_dx_sheldon.yaml --tag <tag>
+extends: ./097_med_dx_codex.yaml
+
+method: sheldon
+engine: toolloop
+effort: default      # no effort is sent; the model runs at its own default
+
+# Four rounds, five dollars and an hour per task.
+max_rounds: 4
+max_calls: null
+max_usd: 5.0
+max_seconds: 3600
+
+params:
+  network_jail: true   # as in 097: the model and the Examiner, nothing else
+  web_tools: false
+  offer_tools: true
+  # With no score to rank by, a hypothesis that only restates the findings is
+  # never refuted and would rank first; the closing call is asked from the
+  # evidence instead.
+  finalize: evidence
+  mode: session
+  rounds: 4
+  n_initial: 5
+  select_k: 5
+  candidate_analysis_max_evals: 3
+  candidate_analysis_min_gain_pct: 0.5
+  candidate_analysis_patience: 2
+  candidate_analysis_concurrent: true
+  set_aside_cooldown: 3
+  stagnation_rounds: 2
+  # Regions per map. At the cap a new region is refused and a merge call runs
+  # before explore; 0 removes the cap, the merge call and the prompt's mention
+  # of them.
+  max_regions: 10
+  candidate_analysis_engine: codex
+  candidate_analysis_engine_params:
+    serve_probes: true
+    cwd: scratch/med-dx-codex-work   # disposable; one subdir per codex call
+    mode: research
+    timeout: 600
+    usd_watchdog: true
+    rates: [2.00, 12.00]
+    probe_timeout: 600
+  engine_params:
+    timeout: 600

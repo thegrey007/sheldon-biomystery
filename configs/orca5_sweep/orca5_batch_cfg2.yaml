@@ -1,0 +1,16 @@
+# ORCA-Bench sweep config 2 (n_initial 2, select_k 2, candidate_analysis_max_evals
+# 1, 4 rounds), with each round's two local tests in one codex call
+# (candidate_analysis_batch) and codex's spend note without "so keep working
+# until it does" (spend_urge: false). Otherwise as orca5_batch.yaml.
+extends: ./orca5_batch.yaml
+
+tag: orca5-batch-cfg2-h2-e1-r4
+
+params:
+  candidate_analysis_max_evals: 1
+  rounds: 4
+  candidate_analysis_engine_params:
+    spend_urge: false
+  benchmark_opts:
+    port_base: 30300
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-batch-cfg2

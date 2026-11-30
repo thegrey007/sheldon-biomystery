@@ -1,0 +1,15 @@
+# ORCA-bench, SHELDON without continued exploration: 096_orca_published_sheldon.yaml
+# with one switch changed. `explore_new: first_round`: explore opens the working set in
+# round 1 and proposes or revives nothing afterwards; new hypotheses then come
+# only from the candidate analyses' revisions and from exploit.
+#
+#   sheldon run -c configs/experiments/101_orca_ablation_no_continued_exploration.yaml --tag <tag>
+extends: ./096_orca_published_sheldon.yaml
+
+effort: default      # no effort is sent; the model runs at its own default
+
+params:
+  network_jail: true   # the task's stack and the model, nothing else
+  web_tools: false
+  finalize: ranked
+  explore_new: first_round

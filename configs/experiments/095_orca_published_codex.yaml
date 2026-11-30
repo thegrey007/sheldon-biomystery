@@ -1,0 +1,115 @@
+# ORCA-bench in the setting the paper reports: Codex as the agent, on thirty
+# incident tasks, each against its own telemetry stack.
+#
+# What a task gets, and what it does not:
+#   - the minimal instruction (sheldon/benchmarks/orca_minimal_instruction.md.template),
+#     with upstream's wording for the current time and the report time
+#   - a shell in a bubblewrap sandbox that sees the demo source (read-only) and
+#     the task's report folder, and nothing else on this machine
+#   - a telemetry stack of its own, brought up from the task's snapshot before
+#     the agent starts and taken down after scoring, so nothing recorded after
+#     the task's current time is there to be read
+#   - a clock that agrees with the instruction (`fake_clock`)
+#   - no network beyond that stack and the model (`network_jail`), no web tools
+# Graded by the verifier upstream bakes into its task packages, with one stated
+# deviation (`gold_window`, below). The README's ORCA-bench section says how to
+# build the data and what differs from upstream.
+#
+#   sheldon run -c configs/experiments/095_orca_published_codex.yaml --tag <tag>
+#
+# Paths are relative to the data root (SHELDON_DATA, default data/). The stacks
+# here are docker compose projects, three at a time. On a host without Docker
+# set `stack_backend: apptainer` and `apptainer_images` (the directory
+# scripts/orca_stage_apptainer.sh fills), and give two runs on one machine
+# different `stack_workroot` and `port_base`.
+# scripts/orca_stack_check.py -c <this file> --restore restores the tasks'
+# snapshots ahead of a run; --task <id> brings one stack up and queries it.
+extends: ../default.yaml
+
+benchmark: orca-bench
+split: published
+method: direct
+engine: codex
+effort: default      # no effort is sent; the model runs at its own default
+
+# Upstream's limits: one hour of wall clock per task and nothing else -- no
+# round, call or dollar ceiling (task.toml.template: agent timeout_sec 3600).
+max_rounds: null
+max_calls: null
+max_usd: null
+max_seconds: 3600
+max_tokens: 16384
+concurrency: 3
+
+# Thirty incident tasks: twenty-eight of the fifty upstream publishes in the
+# clear and two from the Harbor Hub, copied into the split by
+# scripts/orca_add_tasks.py.
+tasks: >-
+  38b393f4b9fee541,
+  d6-big-productcatalogfailure-on-05-easy_ttd1440m_day_same-day,
+  d1-i2-adfailure-on-03-easy_ttd480m_period_same-period,
+  d5-d4dep-cartfailure-on-03-easy_ttd480m_period_same-period,
+  d4-d3dep-productcatalogfailure-on-11-easy_ttd15m_at_off+10m,
+  d2-d1dep-cartfailure-on-05-easy_ttd60m_at_off+10m,
+  d2-cc1-admanualgc-on-03-easy_ttd480m_range30m_off+60m,
+  d5-ic2-adfailure-on-04-easy_ttd480m_range30m_off+60m,
+  d1-i2-adfailure-on-univ00-universal_ttd480m_period_same-period,
+  d5-ic2-imageslowload-on-univ00-universal_ttd480m_period_previous-period,
+  d2-d1dep-paymentfailure-50-univ00-universal_ttd480m_period_same-period,
+  d3-d2dep-productcatalogfailure-on-univ00-universal_ttd480m_at_off+10m,
+  d2-cc1-adfailure-on-univ00-universal_ttd480m_at_off+10m,
+  d3-d2dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d5-d4dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d5-d4dep-paymentfailure-10-univ00-universal_ttd480m_range30m_off+10m,
+  d1-n1-loadgeneratorfloodhomepage-on-univ00-universal_ttd60m_range30m_off+10m,
+  d6-big-cartfailure-on-univ00-universal_ttd480m_range30m_off+60m,
+  d4-d3dep-paymentfailure-50-univ00-universal_ttd60m_range30m_off+10m,
+  d4-d3dep-paymentfailure-10-01-hard_ttd1440m_day_same-day,
+  d2-cc1-adfailure-on-01-hard_ttd1440m_day_same-day,
+  d2-d1dep-cartfailure-on-00-hard_ttd480m_period_same-period,
+  d2-d1dep-paymentfailure-50-01-hard_ttd1440m_day_same-day,
+  d6-big-paymentfailure-50-01-hard_ttd480m_period_same-period,
+  d6-big-productcatalogfailure-on-01-hard_ttd15m_at_off+10m,
+  d1-c1-admanualgc-on-00-hard_ttd60m_at_off+10m,
+  23c5cb27fee69d1e,
+  d4-d3dep-paymentfailure-50-02-hard_ttd60m_range30m_off+10m,
+  d3-d2dep-productcatalogfailure-on-00-hard_ttd480m_range30m_off+10m,
+  d5-d4dep-paymentunreachable-on-00-hard_ttd480m_range30m_off+60m
+
+params:
+  # The agent's commands run in a network namespace of their own. They reach
+  # the task's telemetry stack on this machine, and codex reaches the model
+  # endpoint through a proxy that holds the API key outside the sandbox;
+  # nothing else -- no other local port, no DNS, no internet. Switched off, an
+  # agent's commands can reach every local port, other tasks' stacks included.
+  network_jail: true
+  web_tools: false
+  benchmark_opts:
+    interface: upstream
+    instruction_template: sheldon/benchmarks/orca_minimal_instruction.md.template
+    source_dir: orca-bench/.src/opentelemetry-demo
+    # One telemetry stack per task, from upstream's unpacked snapshot image.
+    per_task_stack: true
+    stack_backend: docker
+    max_stacks: 3
+    snapshot_cache: orca-bench/.src
+    stack_workroot: orca-bench/stacks
+    # Each snapshot's OpenSearch data, restored once before any task uses it;
+    # a task's OpenSearch starts on a copy and has no snapshot repository.
+    restored_data: orca-bench/restored
+    # The agent's shell sees the task's current time (scripts/build_faketime.sh).
+    fake_clock: true
+    faketime_lib: orca-bench/faketime/libfaketime.so.1
+    verifier: orca-bench/hub-verifier/check_prediction.py
+    rubrics_dir: orca-bench/upstream/share-2w/json
+    answers: orca-bench/answers.published.json
+    # The one deviation from upstream's grading: a gold fault that began after
+    # the latest moment the report can refer to is not graded. `upstream`
+    # grades every fault upstream does.
+    gold_window: stated
+    # Upstream's judge, baked into every published task: gpt-5.4 at high effort.
+    judge_model: gpt-5.4
+    judge_effort: high
+  engine_params:
+    serve_probes: false
+    cwd: scratch/orca-codex-work   # disposable; one subdir per codex call

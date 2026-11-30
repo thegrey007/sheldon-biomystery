@@ -1,0 +1,18 @@
+# The codex round (orca5_codexround.yaml: batched config 2, session_all_tools,
+# round_in_codex) on 5 hard tasks of the 30 in 095: the hard ones both earlier
+# SHELDON runs (hdo1, hdo2) failed and codex direct (cdxa2) solved.
+# d2-d1dep-paymentfailure-50 is also in the orca5 set.
+extends: ./orca5_codexround.yaml
+
+tag: orca5hard-codexround
+
+tasks: >-
+  d2-d1dep-paymentfailure-50-univ00-universal_ttd480m_period_same-period,
+  d5-d4dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d5-d4dep-paymentfailure-10-univ00-universal_ttd480m_range30m_off+10m,
+  d6-big-cartfailure-on-univ00-universal_ttd480m_range30m_off+60m,
+  d4-d3dep-paymentfailure-50-univ00-universal_ttd60m_range30m_off+10m
+
+params:
+  benchmark_opts:
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-hard-codexround

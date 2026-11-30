@@ -1,0 +1,146 @@
+# One task's telemetry stack: the four services upstream's agent reaches,
+# serving the one snapshot bound to that task. Started per task by
+# `orca_stack.py` under its own compose project, so any number can run side by
+# side: no container names, nothing published on a fixed host port. All four
+# services are published on ephemeral host ports the manager reads back,
+# because upstream's container exports GRAFANA_URL, JAEGER_URL, OPENSEARCH_URL
+# and PROMETHEUS_URL into every shell the agent opens -- the instruction names
+# only Grafana, but the agent can and does reach the backends directly.
+# The ports are bound to this machine's loopback, so no other machine can
+# reach a stack.
+#
+# Everything below is upstream's own configuration (opentelemetry-demo's
+# compose file in snapshot mode) trimmed to these four services; the images
+# are the ones upstream's snapshot image ships and the demo pins.
+#
+# One difference, on purpose. Upstream mounts the whole six-day OpenSearch
+# snapshot repository into the service the agent talks to and restores the
+# task's snapshot there, and that service accepts a restore of any later
+# snapshot from anyone who can reach it. Here the restore happens once per
+# snapshot in `opensearch-restore`, a service of its own that no agent is given
+# (profile `restore`), and the task's `opensearch` starts on a copy of the
+# restored data with no repository mounted: telemetry recorded after the
+# task's snapshot is not in the container at all.
+services:
+  opensearch:
+    image: ${OPENSEARCH_IMAGE:-orca-opensearch:latest}
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    environment:
+      - cluster.name=demo-cluster
+      - node.name=demo-node
+      - bootstrap.memory_lock=true
+      - discovery.type=single-node
+      - OPENSEARCH_JAVA_OPTS=-Xms400m -Xmx400m
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - DISABLE_SECURITY_PLUGIN=true
+      - cluster.blocks.read_only=${OPENSEARCH_READ_ONLY:-true}
+      # Jaeger names one daily index per day of its lookback in the query URL;
+      # a snapshot this old needs a lookback of months, and the default 4 KB
+      # request line is not enough for it (upstream's set_max_span_age.sh).
+      - http.max_initial_line_length=${OPENSEARCH_MAX_LINE:-64kb}
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - ${OPENSEARCH_DATA_DIR}:/usr/share/opensearch/data
+    ports:
+      - "127.0.0.1::9200"
+    healthcheck:
+      test: curl -s http://localhost:9200/_cluster/health | grep -E '"status":"(green|yellow)"'
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # The same OpenSearch, with the snapshot repository, for the one-off restore
+  # of a snapshot into a data directory. Not published, not given to an agent.
+  opensearch-restore:
+    profiles: ["restore"]
+    image: ${OPENSEARCH_IMAGE:-orca-opensearch:latest}
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    environment:
+      - cluster.name=demo-cluster
+      - node.name=demo-node
+      - bootstrap.memory_lock=true
+      - discovery.type=single-node
+      - OPENSEARCH_JAVA_OPTS=-Xms400m -Xmx400m
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - DISABLE_SECURITY_PLUGIN=true
+      - cluster.blocks.read_only=${OPENSEARCH_READ_ONLY:-true}
+      - path.repo=/usr/share/opensearch/snapshots
+      - http.max_initial_line_length=${OPENSEARCH_MAX_LINE:-64kb}
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - ${OPENSEARCH_DATA_DIR}:/usr/share/opensearch/data
+      - ${OPENSEARCH_SNAPSHOTS_DIR:-/nonexistent}:/usr/share/opensearch/snapshots:ro
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-quay.io/prometheus/prometheus:v3.8.1}
+    command:
+      - --web.console.templates=/etc/prometheus/consoles
+      - --web.console.libraries=/etc/prometheus/console_libraries
+      - --storage.tsdb.retention.time=7d
+      - --config.file=/etc/prometheus/prometheus-config.yaml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+      - --no-web.enable-admin-api
+      - --web.route-prefix=/
+      - --no-web.enable-otlp-receiver
+      - --no-web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ${STACK_CONFIG_DIR}/prometheus-config.yaml:/etc/prometheus/prometheus-config.yaml:ro
+      - ${PROMETHEUS_DATA_DIR}:/prometheus
+    ports:
+      - "127.0.0.1::9090"
+    deploy:
+      resources:
+        limits:
+          memory: 400M
+
+  jaeger:
+    image: ${JAEGER_IMAGE:-jaegertracing/jaeger:2.12.0}
+    command: ["--config=file:/etc/jaeger/config.yml"]
+    deploy:
+      resources:
+        limits:
+          memory: 1200M
+    environment:
+      - JAEGER_HOST=0.0.0.0
+      - JAEGER_GRPC_PORT=4317
+      - PROMETHEUS_ADDR=prometheus:9090
+      - OTEL_COLLECTOR_HOST=jaeger
+      - OTEL_COLLECTOR_PORT_HTTP=4318
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+    ports:
+      - "127.0.0.1::16686"
+    volumes:
+      - ${JAEGER_CONFIG}:/etc/jaeger/config.yml:ro
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:12.3.1}
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    environment:
+      - GF_INSTALL_PLUGINS=grafana-opensearch-datasource
+    volumes:
+      - ${STACK_CONFIG_DIR}/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ${STACK_CONFIG_DIR}/grafana/provisioning/:/etc/grafana/provisioning/:ro
+    ports:
+      - "127.0.0.1::3000"
+    depends_on:
+      - prometheus
+      - opensearch

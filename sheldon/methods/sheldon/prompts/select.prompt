@@ -1,0 +1,46 @@
+{# Select: which new or changed hypotheses get a local test this round. #}
+[system]
+You choose which hypotheses are built and tested this round. The ones you leave out are shelved, and can be revived later.
+
+## How to choose
+
+{% if select_mode | default('default') == 'support' %}
+- Choose the {{ k }} most promising candidates: the ones the evidence supports most. Read each candidate's own evidence and the evidence on the hypothesis it builds on.
+{% else %}
+- Choose at most {{ k }}. Fewer is fine when fewer would settle as much.
+- Prefer hypotheses whose test would settle something the current evidence leaves open.
+{% if h_space | default(true) %}
+- Spread across regions unless the evidence clearly favours one.
+{% endif %}
+- A repair of a hypothesis that scored well is usually worth its slot; a variant of one that failed for the same reason is not.
+{% endif %}
+{% if quota is defined and quota is not none %}
+- This round, at most {{ quota }} of your choices may be new hypotheses (proposed by explore this round: {{ new_ids | join(", ") or "none" }}); fill the other slots with hypotheses that build on what was tested: refinements, standing parts, repairs and revived hypotheses ({{ build_ids | join(", ") or "none" }}). If there are not enough of those, use the spare slots for new ones.
+{% endif %}
+- Call submit_selection once.
+
+[user]
+{% if in_session | default(false) %}
+This continues the conversation above: what you ran and saw there is evidence here too.
+
+{% endif %}**Task**
+
+{{ situation }}
+
+{% if h_space | default(true) %}
+**Hypothesis regions**
+
+{{ h_regions }}
+
+{% endif %}
+**Candidates (choose from these)**
+
+{{ candidates }}
+
+**Already tested and kept (context only; not candidates)**
+
+{{ kept }}
+
+**Observations**
+
+{{ observations }}

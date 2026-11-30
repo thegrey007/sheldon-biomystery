@@ -1,0 +1,16 @@
+# DiagnosisArena in the setting the paper reports, with a ReAct agent: the
+# same fifty tasks, tools, sandbox and judge as 097_med_dx_codex.yaml, which
+# this extends.
+#
+# ReAct here is the `direct` method on the native tool loop: one conversation
+# in which the model calls the Examiner's tools until it answers. Five dollars
+# and an hour per task, and at most sixty tool calls.
+extends: ./097_med_dx_codex.yaml
+engine: toolloop
+# No reasoning effort is asked for; the model runs at its default.
+effort: default
+params:
+  # The agent reaches the Examiner and the model, nothing else.
+  network_jail: true
+  engine_params:
+    max_steps: 60

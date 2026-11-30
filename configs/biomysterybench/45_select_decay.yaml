@@ -1,0 +1,22 @@
+# Fix 5, decay arm, on recx4bsaa5zoxy3nv (gold MBNL1), on top of fixes 1-4 (43_reject.yaml):
+#
+#   select_mode: decay        at most round_half_up(k * e0 * d^(r-2)) of select's slots go to
+#                             hypotheses explore proposed this round; the rest to ones that build
+#                             on what was tested (refinements, standing parts, repairs, revived).
+#                             k = 3, e0 = 2/3, d = 0.4: 2, 1, 0 new in rounds 2, 3, 4.
+#   set_aside_cooldown: 0     a shelved hypothesis can be revived the next round (was 3).
+#   denoise_after_comparative the round's denoise check runs after comparative analysis, so it
+#                             checks all the round's findings together before the judge and revise.
+#
+# 46_select_support.yaml is the same with select_mode: support (no quota).
+extends: 43_reject.yaml
+
+tag: bmb-e-decay
+tasks: recx4bsaa5zoxy3nv
+notes: BioMysteryBench arm E, fixes 1-4 + select decay, no shelf cooldown, denoise after comparative; Haiku 5.5, $1 cap, recx4.
+
+params:
+  select_mode: decay
+  select_decay: {e0: 0.667, d: 0.4}
+  set_aside_cooldown: 0
+  denoise_after_comparative: true

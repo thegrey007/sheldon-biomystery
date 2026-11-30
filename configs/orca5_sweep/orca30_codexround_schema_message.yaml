@@ -1,0 +1,18 @@
+# The codex round on the 30 ORCA tasks (orca30_codexround.yaml) with
+# session_schema: message: the round's opening codex call states its answer
+# shape in the message, as the resumed comparative-analysis and exploit calls
+# already do, instead of passing --output-schema. The schema is sent ahead of
+# the rest of the request, so with it on the opening call only, the first
+# request of each comparative-analysis call re-read the round's whole session
+# uncached (about 49k tokens a round in orca30-codexround). The only difference
+# from that run, so the pair measures the cache fix alone.
+extends: ./orca30_codexround.yaml
+
+tag: orca30-codexround-schema-message
+
+params:
+  candidate_analysis_engine_params:
+    session_schema: message
+  benchmark_opts:
+    port_base: 30800
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-30-codexround-schema-message

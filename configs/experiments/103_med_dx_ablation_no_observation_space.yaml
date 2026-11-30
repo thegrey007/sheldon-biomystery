@@ -1,0 +1,15 @@
+# DiagnosisArena, SHELDON without observation space: 098_med_dx_sheldon.yaml
+# with one switch changed. `observation_memory: round`: nothing observed or retrieved in
+# one round is shown in a later one, the closing call included. Everything is
+# still recorded in the run directory.
+#
+#   sheldon run -c configs/experiments/103_med_dx_ablation_no_observation_space.yaml --tag <tag>
+extends: ./098_med_dx_sheldon.yaml
+
+effort: default      # no effort is sent; the model runs at its own default
+
+params:
+  network_jail: true   # the model and the Examiner, nothing else
+  web_tools: false
+  finalize: evidence
+  observation_memory: round

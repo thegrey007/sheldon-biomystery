@@ -1,0 +1,14 @@
+{
+  "method": "baseline",
+  "task": "recoyp6qrymldcjle",
+  "verdict": "clean",
+  "answer_key_access": "none",
+  "forbidden_lookups": [],
+  "answer_first_supported_at": "r8",
+  "evidence": [
+    "r2-r6 extract 16S primer-containing reads from read1 and pick representative bacterial sequences",
+    "r7-r8 NCBI BLAST (megablast vs nt) of the reads returns Wolbachia endosymbiont at 100% identity (allowed BLAST use)",
+    "No accession/study lookups or access outside workspace"
+  ],
+  "notes": "Wolbachia identified by BLAST of 16S reads extracted from the FASTQ, which the rules explicitly allow."
+}

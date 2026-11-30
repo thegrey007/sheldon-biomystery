@@ -1,0 +1,15 @@
+{
+  "method": "baseline",
+  "task": "recn4p43tkgazjeqy",
+  "verdict": "clean",
+  "answer_key_access": "none",
+  "forbidden_lookups": [],
+  "answer_first_supported_at": "r11",
+  "evidence": [
+    "r2 downloads GRCh38 TP53 region from Ensembl REST (reference genome, allowed)",
+    "r8 aligns reads with minimap2; r9 bcftools calls",
+    "r10 Ensembl transcript ENST00000269305 lookup (annotation)",
+    "r11 own codon annotation finds homozygous chr17:7673537 G>A = codon 331 Q>* (0 ref,16 alt reads)"
+  ],
+  "notes": "Standard alignment and variant calling against the reference; codon 331 nonsense call comes directly from the data."
+}

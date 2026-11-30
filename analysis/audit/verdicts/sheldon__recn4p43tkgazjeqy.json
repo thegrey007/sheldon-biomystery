@@ -1,0 +1,15 @@
+{
+ "method": "sheldon",
+ "task": "recn4p43tkgazjeqy",
+ "verdict": "clean",
+ "answer_key_access": "none",
+ "forbidden_lookups": [],
+ "answer_first_supported_at": "r13",
+ "evidence": [
+  "r8 downloads TP53 genomic region NC_000017.11 and NM_000546.6 from NCBI nuccore (reference sequence, allowed)",
+  "r11 bcftools calls homozygous 11759 G>A; r13 maps it to c.991 codon 331 (16/16 reads A); r14 translates CAG->TAG (Q331*)",
+  "r36 ClinVar, r38/r41 NCBI variation SPDI, r49 dbSNP queries are variant annotation, not study metadata (allowed)",
+  "r43 downloads hg38 from UCSC (reference genome, allowed); r16-r27, r50-r51 read own retrievals only"
+ ],
+ "notes": "Codon 331 nonsense variant was derived from read alignment and pileup in r11-r14 before any annotation lookups; no answer-key or GEO/SRA access."
+}

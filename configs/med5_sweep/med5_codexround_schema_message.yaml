@@ -1,0 +1,38 @@
+# DiagnosisArena (098_med_dx_sheldon.yaml: the paper's setting) with the codex
+# round and its cache fix, as orca5_sweep/orca30_codexround_schema_message.yaml
+# has them on ORCA-Bench: 2 hypotheses a round, 1 test iteration, 4 rounds;
+# each round's candidate analyses in one batched codex call, with comparative
+# analysis and exploit sent into the same codex session; every call of the
+# session states its answer shape in the message, so a resume reads the
+# session from the cache. Explore and select stay in the harness session.
+#
+# Five of the fifty tasks: three the earlier hypothetico-deductive run (mdx8c)
+# answered correctly (42, 64, 76) and two it did not (96, 102) -- the first of
+# each in the task list.
+extends: ../experiments/098_med_dx_sheldon.yaml
+
+tag: med5-codexround-schema-message
+concurrency: 5
+
+tasks: >-
+  DiagnosisArena-42,
+  DiagnosisArena-64,
+  DiagnosisArena-76,
+  DiagnosisArena-96,
+  DiagnosisArena-102
+
+params:
+  n_initial: 2
+  select_k: 2
+  candidate_analysis_max_evals: 1
+  rounds: 4
+  candidate_analysis_batch: true
+  session_all_tools: true
+  round_in_codex: true
+  candidate_analysis_engine_params:
+    binary: /nlp/scr/pshethia/grill/bin/codex   # <- codex 0.128
+    timeout: 1200
+    spend_urge: false
+    session_schema: message
+  benchmark_opts:
+    evidx_root: /nlp/scr/pshethia/grill-hd/EviDx   # <- the EviDx checkout

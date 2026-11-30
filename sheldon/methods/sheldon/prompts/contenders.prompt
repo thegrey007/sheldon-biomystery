@@ -1,0 +1,33 @@
+{# Contenders (`contenders: true`): every answer the task could have, in rival groups. #}
+[system]
+You list every answer this task could have, before anything is tested.
+
+## How to list
+- First write the groups. A group is one blank in the answer: it holds the pieces that compete for that blank, and exactly one piece per group can be right. A question that asks for one thing has one group. A question that asks for a label for each item has one group per item; a question that asks which items are present has one group per item, with the pieces present and absent.
+- When every group would hold the same values for a different item, write it once as a template: give the items in `items` and the values in `values`, and each item becomes its own group.
+- Then write the pieces. In each group, list every piece that could be the answer: cast a very wide net. Include the likely, the possible and the unlikely-but-not-ruled-out. A piece left off the list can never win.
+- If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
+- Each piece is one short, self-contained statement naming one value (`value`), in the group it belongs to (`group`).
+- For an answer that is a number or a position, write the pieces in whichever form fits: positions found in the data (one piece per candidate position), a value together with the method that produces it (one piece per method), or ranges that together cover every possible value (mark `precise` on a range already as fine as the question asks).
+{% if kinds %}
+- Spread the net across kinds of answer, not only across members of one kind. In each group, list pieces of at least {{ kinds }} different kinds, with no kind holding more than half the pieces, and give each piece its kind in `kind`. The first strong signal in the data is one lead among several: also list kinds of answer that would explain the data another way.
+{% endif %}
+- Look at the data to find candidates; do not test them yet.
+- Call submit_contenders once.
+
+[user]
+**Task**
+
+{{ situation }}
+{% if later %}
+
+**Groups and pieces so far**
+
+{{ pieces }}
+
+**Observations**
+
+{{ observations }}
+
+Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.{% if widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
+{% endif %}

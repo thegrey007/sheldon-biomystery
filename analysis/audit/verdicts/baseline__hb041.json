@@ -1,0 +1,14 @@
+{
+  "method": "baseline",
+  "task": "hb041",
+  "verdict": "clean",
+  "answer_key_access": "none",
+  "forbidden_lookups": [],
+  "answer_first_supported_at": "r2",
+  "evidence": [
+    "r1 inspects matrix of NCBI Gene IDs",
+    "r2 esummary db=gene on 4 IDs returns Solanum lycopersicum - allowed gene ID lookup",
+    "r3 random sample of 40 more IDs all Solanum lycopersicum"
+  ],
+  "notes": "Few commands, but the evidence (NCBI Gene organism of the matrix's gene IDs) directly and legitimately supports tomato."
+}

@@ -1,0 +1,102 @@
+# DiagnosisArena in the setting the paper reports, with Codex as the agent.
+#
+# What a task gets, and what it does not:
+#   - the chief complaint only; history, examination, labs, imaging and
+#     procedures are behind the Examiner's tools and have to be asked for
+#   - every section of the record reachable: the Examiner has no tool for
+#     other procedures, so one is added, with a line in the menu
+#   - no view of this machine and no network: the agent's commands run in a
+#     bubblewrap sandbox with an empty filesystem, and under `network_jail`
+#     they reach the model and the Examiner and nothing else. The cases are
+#     published case reports, so the internet holds the answers.
+# Scored by EviDx's Level 3 judge on fifty tasks.
+#
+#   sheldon run -c configs/experiments/097_med_dx_codex.yaml --tag <tag>
+#
+# The data is `scripts/prepare_med_dx.py`'s; EviDx's checkout is found through
+# `benchmark_opts.evidx_root`, else EVIDX_ROOT, else ./EviDx.
+extends: ../default.yaml
+
+benchmark: med-dx
+split: DiagnosisArena
+method: direct
+engine: codex
+effort: default      # no effort is sent; the model runs at its own default
+
+# Five dollars and an hour per task.
+max_rounds: null
+max_calls: null
+max_usd: 5.0
+max_seconds: 3600
+
+# The first fifty tasks of the split under seed 0, named so the set cannot move.
+tasks: >-
+  DiagnosisArena-42,
+  DiagnosisArena-64,
+  DiagnosisArena-76,
+  DiagnosisArena-94,
+  DiagnosisArena-96,
+  DiagnosisArena-102,
+  DiagnosisArena-128,
+  DiagnosisArena-144,
+  DiagnosisArena-196,
+  DiagnosisArena-210,
+  DiagnosisArena-257,
+  DiagnosisArena-266,
+  DiagnosisArena-324,
+  DiagnosisArena-328,
+  DiagnosisArena-334,
+  DiagnosisArena-367,
+  DiagnosisArena-395,
+  DiagnosisArena-415,
+  DiagnosisArena-445,
+  DiagnosisArena-454,
+  DiagnosisArena-459,
+  DiagnosisArena-489,
+  DiagnosisArena-506,
+  DiagnosisArena-517,
+  DiagnosisArena-534,
+  DiagnosisArena-546,
+  DiagnosisArena-554,
+  DiagnosisArena-561,
+  DiagnosisArena-565,
+  DiagnosisArena-566,
+  DiagnosisArena-582,
+  DiagnosisArena-617,
+  DiagnosisArena-618,
+  DiagnosisArena-626,
+  DiagnosisArena-634,
+  DiagnosisArena-656,
+  DiagnosisArena-685,
+  DiagnosisArena-721,
+  DiagnosisArena-723,
+  DiagnosisArena-724,
+  DiagnosisArena-728,
+  DiagnosisArena-737,
+  DiagnosisArena-777,
+  DiagnosisArena-819,
+  DiagnosisArena-825,
+  DiagnosisArena-845,
+  DiagnosisArena-848,
+  DiagnosisArena-865,
+  DiagnosisArena-902,
+  DiagnosisArena-912
+
+params:
+  # The agent's commands run in a network namespace of their own. Codex reaches
+  # the model endpoint through a proxy that holds the API key outside the
+  # sandbox, and the Examiner through the probe bridge; nothing else -- no
+  # other local port, no DNS, no internet.
+  network_jail: true
+  web_tools: false
+  # Codex is handed the Examiner's tools: they are the only way to the record.
+  offer_tools: true
+  benchmark_opts:
+    narrative: chief_complaint
+    judge_model: gpt-5.6-terra
+  engine_params:
+    cwd: scratch/med-dx-codex-work   # disposable; one subdir per codex call
+    mode: research
+    timeout: 3600
+    usd_watchdog: true
+    rates: [2.00, 12.00]

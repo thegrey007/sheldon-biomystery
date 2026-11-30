@@ -1,0 +1,14 @@
+# ORCA-Bench ablation on the codex round with its cache fix
+# (orca30_codexround_schema_message.yaml, the control: the 30 tasks of 095,
+# batched candidate analysis, comparative analysis and exploit in the codex
+# session, explore and select in the harness).
+# Explore is offered no tools, and the line telling it to look before it proposes goes with them.
+extends: ./orca30_codexround_schema_message.yaml
+
+tag: orca30-abl-explore-without-tools
+
+params:
+  explore_looks: false
+  benchmark_opts:
+    port_base: 31600
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-orca30-abl-explore-without-tools

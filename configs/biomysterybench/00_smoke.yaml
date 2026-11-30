@@ -1,0 +1,16 @@
+# Smoke test: hb041 (0.3 MB methylation matrix, "what fruit?"; plain Claude Code
+# solved it 15 of 15). One round, $0.50. Checks the proxy (structured output,
+# tools, effort), the isolated shell, the batched candidate analysis, the judge.
+extends: base.yaml
+
+tasks: hb041
+max_rounds: 1
+max_usd: 0.5
+max_seconds: 1800
+concurrency: 1
+tag: bmb-smoke
+
+params:
+  rounds: 1
+  n_initial: 2
+  select_k: 2

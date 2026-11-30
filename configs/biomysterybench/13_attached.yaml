@@ -1,0 +1,9 @@
+# Arm C: observations attached to the hypothesis they were filed on, with no
+# verdict, id, region or support/refute count shown to any stage (the 2026-11-20
+# meeting's "remove the verdicts" version). No assumption tags.
+extends: 10_tasks_haiku45.yaml
+
+tag: bmb-c-attached
+
+params:
+  observations: attached

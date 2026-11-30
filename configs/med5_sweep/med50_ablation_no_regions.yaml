@@ -1,0 +1,11 @@
+# DiagnosisArena ablation on the codex round (med50_codexround_schema_message.yaml,
+# the control: 50 tasks, batched candidate analysis, comparative analysis and
+# exploit in the codex session, explore and select in the harness).
+# No regions or axes: no hypothesis map and no observation map, in any stage's prompt or answer shape.
+extends: ./med50_codexround_schema_message.yaml
+
+tag: med50-abl-no-regions
+
+params:
+  hypothesis_regions: false
+  observation_regions: false

@@ -1,0 +1,10 @@
+# Fix 5, support arm: 45_select_decay.yaml with no quota. Select is told only to choose the
+# k candidates the evidence supports most; no word about new hypotheses or regions.
+# No shelf cooldown and denoise after comparative, as in 45.
+extends: 45_select_decay.yaml
+
+tag: bmb-e-support
+notes: BioMysteryBench arm E, fixes 1-4 + select by support (no quota), no shelf cooldown, denoise after comparative; Haiku 5.5, $1 cap, recx4.
+
+params:
+  select_mode: support

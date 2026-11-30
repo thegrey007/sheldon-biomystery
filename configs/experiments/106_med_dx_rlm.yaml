@@ -1,0 +1,20 @@
+# DiagnosisArena in the setting the paper reports, with a Recursive Language
+# Model as the agent: the same fifty tasks, tools, sandbox and judge as
+# 097_med_dx_codex.yaml, which this extends.
+#
+# The engine is `rlm_tools`: RLM's REPL is given the Examiner's tools as
+# functions, so the model asks for the record by writing code that calls
+# them. See 105_orca_published_rlm.yaml for the engine's settings.
+extends: ./097_med_dx_codex.yaml
+engine: rlm_tools
+# No reasoning effort is asked for; the model runs at its default.
+effort: default
+params:
+  # The agent's commands reach the task's services and the model, nothing else.
+  # This engine does not run without it.
+  network_jail: true
+  engine_params:
+    max_iterations: 30
+    max_depth: 1
+    max_concurrent_subcalls: 4
+    system_note: mechanism

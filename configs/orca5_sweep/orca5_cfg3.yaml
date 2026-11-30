@@ -1,0 +1,21 @@
+# ORCA-Bench sweep, config 3: n_initial 4, select_k 4, candidate_analysis_max_evals 1,
+# 2 rounds; otherwise orca5_base.yaml (096 on the 5 tasks, apptainer).
+# Run as its own Slurm job, so it gets a john node of its own.
+extends: ./orca5_base.yaml
+
+tag: orca5-cfg3-h4-e1-r2
+concurrency: 5
+max_rounds: 2
+
+params:
+  network_jail: true
+  web_tools: false
+  finalize: ranked
+  n_initial: 4
+  select_k: 4
+  candidate_analysis_max_evals: 1
+  rounds: 2
+  benchmark_opts:
+    max_stacks: 5
+    port_base: 30300
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-cfg3

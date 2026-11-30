@@ -1,0 +1,9 @@
+{
+ "method": "haiku",
+ "task": "hb003",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "No output ever shows GeneID 3685 (ITGAV) or 2152 (F3), or either symbol; the agent's DE-style tables never surfaced them (it answered DICER1)."
+ ],
+ "notes": "Retrieval files also contain no 3685/2152/ITGAV."
+}

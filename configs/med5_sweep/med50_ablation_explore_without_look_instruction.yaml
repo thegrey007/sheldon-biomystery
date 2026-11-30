@@ -1,0 +1,12 @@
+# DiagnosisArena ablation on the codex round (med50_codexround_schema_message.yaml,
+# the control: 50 tasks, batched candidate analysis, comparative analysis and
+# exploit in the codex session, explore and select in the harness).
+# Explore keeps its tools, but its prompt no longer tells it to look at the
+# environment before it proposes. Read against the explore-without-tools arm
+# (med50_ablation_explore_without_tools.yaml), which removes both.
+extends: ./med50_codexround_schema_message.yaml
+
+tag: med50-abl-explore-without-look-instruction
+
+params:
+  explore_look_instruction: false

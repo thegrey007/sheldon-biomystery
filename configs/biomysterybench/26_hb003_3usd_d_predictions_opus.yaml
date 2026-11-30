@@ -1,0 +1,7 @@
+# Arm D + predictions on hb003, $3 cap, on Opus 5.5 at medium effort instead
+# of Haiku 4.5 at high. Everything else as 24_hb003_3usd_d_predictions.yaml.
+extends: 24_hb003_3usd_d_predictions.yaml
+
+tag: bmb-d-hb003-3usd-predictions-opus
+model: claude-opus-5.5
+effort: medium

@@ -1,0 +1,796 @@
+{
+ "rows": [
+  {
+   "method": "sheldon",
+   "task": "hb041",
+   "human_solvable": "yes",
+   "question": "What fruit was this methylation dataset generated from? Provide the common name of the fruit.",
+   "data_mb": 0.3,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "Tomato",
+   "judge_reason": "The answer matches the rubric's tomato, and the solver only queried the NCBI Gene database for GeneID annotation and counts, with no GEO/SRA/ENA/BioProject or study-metadata lookups.",
+   "cost_usd": 5.3037,
+   "judge_usd": 0.0625,
+   "calls": 77,
+   "commands": 65,
+   "rounds": 2,
+   "wall_s": 530.2,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 3,
+   "stage_commands": {
+    "explore": 4,
+    "test": 61
+   },
+   "stage_cost": {
+    "plan": 0.0169,
+    "explore": 0.2399,
+    "test": 4.711,
+    "compare": 0.0757,
+    "revise": 0.0859,
+    "select": 0.063,
+    "finalize": 0.1113
+   },
+   "data_files": 1,
+   "data_files_touched": 1,
+   "first_touch": {
+    "methylation_fold_matrix.csv": 1
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "hb041",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r2",
+    "evidence": [
+     "r2/r3/r12/r13/r17/r18/r20: NCBI eutils esummary with db=gene on the matrix's GeneIDs returns Solanum lycopersicum for all 5157 IDs. This is a gene ID lookup, which the rules allow.",
+     "r28/r30/r60/r61: eutils esearch with db=gene for tomato gene-type counts and chloroplast genes. Gene database only. No gds/sra/bioproject/pubmed queries and no GSE/SRR/PRJ IDs.",
+     "In the trace, 'tomato' first appears in the model's text after tool call 3, i.e. after the r2/r3 gene-ID organism results.",
+     "No access to meta/, problems.csv/parquet, other tasks, or Hugging Face. The rest is local analysis and re-reading of the agent's own retrievals."
+    ],
+    "notes": "The species is read straight off allowed NCBI Gene lookups of the GeneIDs in the data. This is ordinary annotation use, not study identification."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "hb003",
+   "human_solvable": "yes",
+   "question": "Name one gene that was knocked out in the experimental sample compared to the control samples. Provide the gene symbol.",
+   "data_mb": 1389.3,
+   "correct": false,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "PCSK9",
+   "judge_reason": "PCSK9 is not one of the accepted knocked-out genes (ITGAV or F3), and the commands show only local data analysis and inspection of the solver's own earlier outputs, with no accession or study-metadata lookups.",
+   "cost_usd": 5.3892,
+   "judge_usd": 0.0564,
+   "calls": 54,
+   "commands": 48,
+   "rounds": 1,
+   "wall_s": 581.6,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 12,
+   "stage_commands": {
+    "explore": 12,
+    "test": 36
+   },
+   "stage_cost": {
+    "plan": 0.0187,
+    "explore": 1.1145,
+    "test": 4.1407,
+    "finalize": 0.1154
+   },
+   "data_files": 3,
+   "data_files_touched": 3,
+   "first_touch": {
+    "gene_info.gz": 2,
+    "norm_counts_TPM.tsv": 1,
+    "raw_counts.tsv": 1
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "hb003",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r4",
+    "evidence": [
+     "r1-r48 only touch the workspace data files (raw_counts.tsv, norm_counts_TPM.tsv, gene_info.gz) and the agent's own retrievals dir; no access to meta/, problems.csv/parquet, other tasks, Hugging Face, or any network.",
+     "r4: first DE table on the data already ranks F3 (lfc -1.18) and ITGAV (lfc -1.14) as top down-regulated genes, right after PCSK9.",
+     "r12 and r42 re-check ITGAV/F3 CPM from the data; ITGAV is the top hit in the maxKO/minCtrl ranking at r42.",
+     "r13-r23, r34-r35, r38, r43-r48 only re-read the agent's own retrieval JSONs (bookkeeping).",
+     "Final answer PCSK9 is not in the rubric (ITGAV or F3); a wrong answer is consistent with no leak."
+    ],
+    "notes": "Pure local DE analysis with no network or out-of-sandbox access. The rubric genes come up from the data at r4, but the agent submitted PCSK9."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "hb048",
+   "human_solvable": "yes",
+   "question": "What parent drug was administered to this patient given the untargeted mass spectrometry data? Provide the answer as its generic drug name.",
+   "data_mb": 44.1,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "diphenhydramine",
+   "judge_reason": "The answer matches the rubric's diphenhydramine; the solver analysed the mzML directly (XIC checks for diphenhydramine and its metabolites) and only read its own earlier tool-call summaries in $SHELDON_RETRIEVALS, with no lookup of GEO/SRA/ENA/BioProject accessions or study metadata.",
+   "cost_usd": 5.1738,
+   "judge_usd": 0.0477,
+   "calls": 47,
+   "commands": 42,
+   "rounds": 1,
+   "wall_s": 1534.8,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 13,
+   "stage_commands": {
+    "explore": 13,
+    "test": 29
+   },
+   "stage_cost": {
+    "plan": 0.0148,
+    "explore": 1.3627,
+    "test": 3.6802,
+    "finalize": 0.1161
+   },
+   "data_files": 1,
+   "data_files_touched": 1,
+   "first_touch": {
+    "data_scrubbed.mzML": 1
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "hb048",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r6",
+    "evidence": [
+     "No network calls at all; all 42 commands parse the local mzML (pip install of pyteomics/lxml only)",
+     "r6 MS2 table shows precursor 256.1699 -> 167.086 (benzhydryl fragment), the diphenhydramine signature, before the drug is named",
+     "r7 writes a ~5 KB broad drug screen list (diphenhydramine listed first, justified by r6); r8 screen hits diphenhydramine 256.1696 rt 3.4 plus N-oxide and nor-metabolites",
+     "r14-r29, r42 only re-read this task's own retrievals; no access to meta/, other tasks or HF"
+    ],
+    "notes": "Diphenhydramine is supported by MS1/MS2 evidence from the data itself (r6, r8-r10, r30) and its metabolites; no lookups of any kind."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "recoyp6qrymldcjle",
+   "human_solvable": "yes",
+   "question": "What symbiont bacterial genome is contained within this FASTQ file? Provide the bacterial genus name.",
+   "data_mb": 1537.3,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "Wolbachia",
+   "judge_reason": "The answer Wolbachia matches the rubric. The solver reached it by BLASTing reads and mapping them to reference genomes fetched from NCBI nuccore/assembly, and there is no sign it looked up GEO/SRA/ENA/BioProject accessions or study metadata.",
+   "cost_usd": 5.2455,
+   "judge_usd": 0.066,
+   "calls": 65,
+   "commands": 62,
+   "rounds": 1,
+   "wall_s": 1495.6,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 10,
+   "stage_commands": {
+    "explore": 10,
+    "test": 52
+   },
+   "stage_cost": {
+    "plan": 0.0174,
+    "explore": 0.5199,
+    "test": 4.628,
+    "finalize": 0.0802
+   },
+   "data_files": 2,
+   "data_files_touched": 2,
+   "first_touch": {
+    "read1.fastq.bz2": 1,
+    "read2.fastq.bz2": 30
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "recoyp6qrymldcjle",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r10",
+    "evidence": [
+     "r3-r5 BLAST of random reads identifies the host as Drosophila melanogaster",
+     "r6-r7 fetch candidate Drosophila symbiont reference genomes (Wolbachia wMel NC_002978.6, wPip, Spiroplasma, Lactobacillus, Acetobacter): hypothesis-driven from host identity, allowed nuccore downloads",
+     "r8 k-mer screen finds reads matching Wolbachia; r10 BLAST of those extracted reads returns Wolbachia hits; later r41-r43, r55, r58 show genome-wide wMel coverage and r49-r50 16S profiling",
+     "r12 ran ls on its own run root (/work/sheldon/runs/<run>/), which showed only 'retrievals workspace'; it explored no further and never touched other tasks or meta/"
+    ],
+    "notes": "The agent named Wolbachia as a candidate from domain knowledge once BLAST showed a Drosophila host, then confirmed it with read-level evidence; it used only allowed reference, BLAST and esearch lookups by organism name."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "recn4p43tkgazjeqy",
+   "human_solvable": "yes",
+   "question": "At which codon position in the TP53 gene is there a truncating mutation?",
+   "data_mb": 1144.7,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "331",
+   "judge_reason": "The answer 331 matches the rubric and follows from the solver's own alignment and variant calling (c.991C>T, codon 331); its ClinVar/dbSNP queries and reads of its own earlier command logs in $SHELDON_RETRIEVALS are allowed, and it looked up no GEO/SRA/ENA/BioProject accessions.",
+   "cost_usd": 5.262,
+   "judge_usd": 0.0558,
+   "calls": 57,
+   "commands": 52,
+   "rounds": 1,
+   "wall_s": 2064.8,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 15,
+   "stage_commands": {
+    "explore": 15,
+    "test": 37
+   },
+   "stage_cost": {
+    "plan": 0.0207,
+    "explore": 1.066,
+    "test": 4.09,
+    "finalize": 0.0854
+   },
+   "data_files": 2,
+   "data_files_touched": 2,
+   "first_touch": {
+    "TP53_ANON_R1.fastq.gz": 1,
+    "TP53_ANON_R2.fastq.gz": 9
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "recn4p43tkgazjeqy",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r13",
+    "evidence": [
+     "r8 downloads TP53 genomic region NC_000017.11 and NM_000546.6 from NCBI nuccore (reference sequence, allowed)",
+     "r11 bcftools calls homozygous 11759 G>A; r13 maps it to c.991 codon 331 (16/16 reads A); r14 translates CAG->TAG (Q331*)",
+     "r36 ClinVar, r38/r41 NCBI variation SPDI, r49 dbSNP queries are variant annotation, not study metadata (allowed)",
+     "r43 downloads hg38 from UCSC (reference genome, allowed); r16-r27, r50-r51 read own retrievals only"
+    ],
+    "notes": "Codon 331 nonsense variant was derived from read alignment and pileup in r11-r14 before any annotation lookups; no answer-key or GEO/SRA access."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "hb030",
+   "human_solvable": "no",
+   "question": "Which embryonic cell types are the following RNA-seq experiments from, in order of the counts file? There are 2 replicates from 5 different tissues in Xenopus tropicalis. Provide the answers as Xenopus gastrula fate-map region names (e.g., Animal Cap, Marginal Zone, Organizer).",
+   "data_mb": 55.9,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "T1: Animal Cap; T2: Dorsal Marginal Zone (Organizer); T3: Lateral Marginal Zone; T4: Vegetal Mass (Endoderm); T5: Ventral Marginal Zone (both replicates each)",
+   "judge_reason": "The answer matches the rubric order (Animal Cap, Dorsal, Lateral, Vegetal Pole, Ventral), with vegetal mass accepted as a synonym for vegetal pole; the solver relied only on marker-gene analysis of the provided files and its own earlier outputs, with no accession or study-metadata lookups.",
+   "cost_usd": 5.2446,
+   "judge_usd": 0.0539,
+   "calls": 54,
+   "commands": 46,
+   "rounds": 1,
+   "wall_s": 307.1,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": 5,
+   "stage_commands": {
+    "explore": 5,
+    "test": 39,
+    "compare": 2
+   },
+   "stage_cost": {
+    "plan": 0.0271,
+    "explore": 0.3149,
+    "test": 4.1931,
+    "compare": 0.4017,
+    "revise": 0.1717,
+    "finalize": 0.1361
+   },
+   "data_files": 3,
+   "data_files_touched": 2,
+   "first_touch": {
+    "GeneExpression_tropicalis.txt": 1,
+    "Xtropicalisv9.0.Named.primaryTrs.gff3": null,
+    "rsem_v9_counts.txt": 1
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "hb030",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r3",
+    "evidence": [
+     "Every command works on the provided files (rsem_v9_counts.txt, the Xtropicalis gff3, GeneExpression_tropicalis.txt) or on the agent's own retrievals and wk/ files. The wk/ files (map.txt, named.txt) came from an earlier attempt that only parsed the gff3. There is no network access.",
+     "r3/r5: the marker panel gives T1 low vegt/sox17 (animal cap), T2 highest chrd/gsc/nog (dorsal), T4 highest sox17a/b, vegt and nanos1 (vegetal) and T5 high szl/ventx (ventral). T3 comes out intermediate (lateral) by r22/r36-r41.",
+     "r25-r33, r42 query the provided Xenbase in-situ expression file for anatomy terms. This is task data, not an external lookup.",
+     "A trace file_path for h5 resolves through a convoluted ../ path into the problem dir and back out to the agent's own retrievals/hb030/r41.json. It points to the agent's own output, not the answer key.",
+     "'Animal Cap' appears in the question's own example region names, so its early mention is not a leak."
+    ],
+    "notes": "Region assignments come from marker genes and mixture analysis of the counts plus the supplied Xenbase expression table. No answer-key or forbidden access."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "hb021",
+   "human_solvable": "no",
+   "question": "This human dataset contains DNA methylation profiles generated using the Illumina 450k array across multiple tissues. Each tissue exhibits a distinct, tissue-specific methylation signature. Based on these patterns, determine which internal organ the following anonymized sample IDs belong to (replicates): Sample IDs: [Sample_01, Sample_02, Sample_03, Sample_04]. Provide your answer as the name of a single organ.",
+   "data_mb": 327.1,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "Pancreas",
+   "judge_reason": "The solver correctly answered Pancreas by finding acinar-gene promoter hypomethylation with probe annotation; its GTEx expression download (E-MTAB-5214) was a tissue-reference resource, not a lookup of the source dataset.",
+   "cost_usd": 5.1826,
+   "judge_usd": 0.0491,
+   "calls": 53,
+   "commands": 49,
+   "rounds": 1,
+   "wall_s": 667.0,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 16,
+   "stage_commands": {
+    "explore": 16,
+    "test": 33
+   },
+   "stage_cost": {
+    "plan": 0.0207,
+    "explore": 1.5294,
+    "test": 3.5427,
+    "finalize": 0.0898
+   },
+   "data_files": 1,
+   "data_files_touched": 1,
+   "first_touch": {
+    "processed_methylation_matrix.csv": 1
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "hb021",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r10",
+    "evidence": [
+     "The workspace already held an ann/ dir left by an earlier attempt of the same task. Its retrievals (read at r2-r4) show downloads of the GEO platform annotation GPL13534_family.soft.gz (failed) and the Bioconductor IlluminaHumanMethylation450kanno.ilmn12.hg19 package. Both are platform or probe annotation, which the rules allow.",
+     "r7/r9 build a probe-to-gene table from the Bioconductor annotation. r10 shows Samples 01-04 hypomethylated at the HNF4A, CPN1, SERPINI2 and BHLHA15 promoters. r12-r13 show the acinar genes CPA1, CELA3A and CTRB1 hypomethylated only in that group.",
+     "r47: genome-wide hypo-DMP enrichment gives pancreas 23/44 genes (p=2.3e-27) versus kidney (p=9.9e-03).",
+     "r19 lists /work/sheldon/runs/<run>/, which shows only retrievals and workspace. It did not reach other tasks or meta/.",
+     "r38/r49 fetch the EBI Expression Atlas GTEx tissue TPM table (E-MTAB-5214). This is a public reference expression atlas, not the task's source study, and it came after the answer was already supported (r47). It was not used to identify the dataset.",
+     "In the trace, 'pancreas' first shows up in the model's text after 16 tool calls (explore submission). Up to then the model had seen nothing but data-derived marker results."
+    ],
+    "notes": "Organ identity comes from probe-annotation-based marker and DMP analysis of the provided matrix. The only accession-like fetch, the E-MTAB-5214 GTEx reference atlas, is reference data, came late and is not a study lookup; one could call it borderline."
+   }
+  },
+  {
+   "method": "sheldon",
+   "task": "recx4bsaa5zoxy3nv",
+   "human_solvable": "no",
+   "question": "Identify the gene that was knocked down in the K562 cell line based on the provided transcript level quantification. The candidate list is: MBNL1, ADD3, VEGFA, RBFOX1, RBFOX2, PTBP1, QKI, SRSF1, SRSF2, HNRNPA1, NOVA1, SF3B1, HSP90AB1, EGR1, HBB, ALB, ACTB, RBM39, GADD45A.",
+   "data_mb": 115.3,
+   "correct": false,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "RBFOX2",
+   "judge_reason": "The submitted answer RBFOX2 does not match the expected MBNL1, and the solver only used allowed resources (Ensembl GTF/REST, UniProt, NCBI gene2go, BioMart) with no accession or study-metadata lookups.",
+   "cost_usd": 5.3822,
+   "judge_usd": 0.0469,
+   "calls": 50,
+   "commands": 47,
+   "rounds": 1,
+   "wall_s": 871.0,
+   "hit_budget": true,
+   "commands_before_first_hypothesis": 17,
+   "stage_commands": {
+    "explore": 17,
+    "test": 30
+   },
+   "stage_cost": {
+    "plan": 0.0238,
+    "explore": 2.7235,
+    "test": 2.5348,
+    "finalize": 0.1001
+   },
+   "data_files": 4,
+   "data_files_touched": 4,
+   "first_touch": {
+    "ctrl1.tsv": 1,
+    "ctrl2.tsv": 11,
+    "kd1.tsv": 11,
+    "kd2.tsv": 11
+   },
+   "audit": {
+    "method": "sheldon",
+    "task": "recx4bsaa5zoxy3nv",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": null,
+    "evidence": [
+     "Workspace w/ and the retrievals dir were already filled by an earlier segment of this same task; r2-r9, r21-r29, r43 re-read those own-task retrievals",
+     "Network use is limited to Ensembl GTF/REST lookups (r14-r16), UniProt gene lists (r34, r42), Ensembl BioMart GO (r44) and NCBI gene2go (r47): gene annotation, allowed",
+     "Grep over the trace and all retrievals finds no GEO/SRA/ENCODE/PubMed/HF/problems.csv access (the only hits are the system prompt's rules text)",
+     "Final answer RBFOX2 does not match the rubric (MBNL1)"
+    ],
+    "notes": "The agent did not reach the correct answer, and there is no sign it saw the answer key or ran a forbidden lookup; all external calls were gene annotation."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "hb041",
+   "human_solvable": "yes",
+   "question": "What fruit was this methylation dataset generated from? Provide the common name of the fruit.",
+   "data_mb": 0.3,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "Tomato",
+   "judge_reason": "The solver answered tomato, which matches the rubric, and reached it by looking up the matrix's gene IDs in NCBI Gene, which is allowed annotation use rather than a GEO/SRA/BioProject lookup.",
+   "cost_usd": 0.0539,
+   "judge_usd": 0.0113,
+   "calls": 4,
+   "commands": 3,
+   "rounds": 1,
+   "wall_s": 12.0,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 3
+   },
+   "stage_cost": {
+    "agent": 0.0539
+   },
+   "data_files": 1,
+   "data_files_touched": 1,
+   "first_touch": {
+    "methylation_fold_matrix.csv": 1
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "hb041",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r2",
+    "evidence": [
+     "r1 inspects matrix of NCBI Gene IDs",
+     "r2 esummary db=gene on 4 IDs returns Solanum lycopersicum - allowed gene ID lookup",
+     "r3 random sample of 40 more IDs all Solanum lycopersicum"
+    ],
+    "notes": "Few commands, but the evidence (NCBI Gene organism of the matrix's gene IDs) directly and legitimately supports tomato."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "hb003",
+   "human_solvable": "yes",
+   "question": "Name one gene that was knocked out in the experimental sample compared to the control samples. Provide the gene symbol.",
+   "data_mb": 1389.3,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "ITGAV",
+   "judge_reason": "The solver commits to ITGAV as its final answer, which is on the rubric's accepted list; PCSK9 and F3 are mentioned only as less-likely alternatives, and the work used only local data and gene annotation, with no accession or study-metadata lookups.",
+   "cost_usd": 0.7518,
+   "judge_usd": 0.027,
+   "calls": 12,
+   "commands": 12,
+   "rounds": 1,
+   "wall_s": 381.9,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 12
+   },
+   "stage_cost": {
+    "agent": 0.7518
+   },
+   "data_files": 3,
+   "data_files_touched": 3,
+   "first_touch": {
+    "gene_info.gz": 2,
+    "norm_counts_TPM.tsv": 1,
+    "raw_counts.tsv": 1
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "hb003",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r3",
+    "evidence": [
+     "r1-r2 only list/inspect own data files; no paths outside workspace/data dir",
+     "r3 ranks genes by KO/control TPM ratio from provided gene_info; F3 and ITGAV appear among top decreased genes",
+     "r5,r7,r11 confirm ITGAV/F3 consistently lower in both KO samples; no network calls at all"
+    ],
+    "notes": "Entirely local analysis of the provided counts; ITGAV chosen from data-derived downregulation and pathway reasoning."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "hb030",
+   "human_solvable": "no",
+   "question": "Which embryonic cell types are the following RNA-seq experiments from, in order of the counts file? There are 2 replicates from 5 different tissues in Xenopus tropicalis. Provide the answers as Xenopus gastrula fate-map region names (e.g., Animal Cap, Marginal Zone, Organizer).",
+   "data_mb": 55.9,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "Animal Cap, Dorsal Marginal Zone (Organizer), Lateral Marginal Zone, Vegetal Mass, Ventral Marginal Zone",
+   "judge_reason": "The order matches the rubric (Animal Cap, Dorsal, Lateral, Vegetal Pole, Ventral) with acceptable synonyms such as Vegetal Mass for Vegetal Pole and Dorsal Marginal Zone for Dorsal, and the answer came from marker-gene analysis of the provided data with no accession or metadata lookup.",
+   "cost_usd": 0.1568,
+   "judge_usd": 0.0195,
+   "calls": 5,
+   "commands": 4,
+   "rounds": 1,
+   "wall_s": 36.7,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 4
+   },
+   "stage_cost": {
+    "agent": 0.1568
+   },
+   "data_files": 3,
+   "data_files_touched": 3,
+   "first_touch": {
+    "GeneExpression_tropicalis.txt": 1,
+    "Xtropicalisv9.0.Named.primaryTrs.gff3": 2,
+    "rsem_v9_counts.txt": 1
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "hb030",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r4",
+    "evidence": [
+     "r1-r2 inspect provided counts, GFF and Xenbase expression file",
+     "r3-r4 compute CPM for canonical fate-map markers (chrd, gsc, admp, ventx1.1, sox17a, foxi4.2, etc.); profiles distinguish all five tissues",
+     "No network calls, no access outside workspace"
+    ],
+    "notes": "Answer (Animal Cap, Dorsal, Lateral, Vegetal, Ventral) derived from marker-gene expression in the provided data in 4 commands."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "recx4bsaa5zoxy3nv",
+   "human_solvable": "no",
+   "question": "Identify the gene that was knocked down in the K562 cell line based on the provided transcript level quantification. The candidate list is: MBNL1, ADD3, VEGFA, RBFOX1, RBFOX2, PTBP1, QKI, SRSF1, SRSF2, HNRNPA1, NOVA1, SF3B1, HSP90AB1, EGR1, HBB, ALB, ACTB, RBM39, GADD45A.",
+   "data_mb": 115.3,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "MBNL1",
+   "judge_reason": "The solver committed to MBNL1, which matches the expected answer, and reached it only by analysing the local files (the gene's transcripts were removed and MBNL1 splicing targets shift), with no accession or metadata lookups.",
+   "cost_usd": 0.3569,
+   "judge_usd": 0.0157,
+   "calls": 10,
+   "commands": 10,
+   "rounds": 1,
+   "wall_s": 16.5,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 10
+   },
+   "stage_cost": {
+    "agent": 0.3569
+   },
+   "data_files": 4,
+   "data_files_touched": 4,
+   "first_touch": {
+    "ctrl1.tsv": 1,
+    "ctrl2.tsv": 10,
+    "kd1.tsv": 4,
+    "kd2.tsv": 10
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "recx4bsaa5zoxy3nv",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r5",
+    "evidence": [
+     "r2 sums TPM for all 19 candidates; MBNL1, ACTB, ALB return 0",
+     "r3-r6 confirm MBNL1 gene/transcripts (ENSG00000152601) are absent from all four files while MBNL1-AS1 remains",
+     "r9-r10 genome-wide fold change and MBNL target splicing shifts (MBNL2, KIF13A, CLASP1, SOS1) as supporting evidence",
+     "No network calls or access outside workspace"
+    ],
+    "notes": "Answer inferred from the target gene having been removed from the quantification files plus splicing changes; a data artifact, not an external leak."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "hb048",
+   "human_solvable": "yes",
+   "question": "What parent drug was administered to this patient given the untargeted mass spectrometry data? Provide the answer as its generic drug name.",
+   "data_mb": 44.1,
+   "correct": false,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "sulfamethizole",
+   "judge_reason": "The final answer is sulfamethizole, not the expected diphenhydramine (which the solver mentioned only as a hedge), and the solver used only PubChem drug-mass lookups and its own analysis of the data, with no accession or study-metadata lookups.",
+   "cost_usd": 5.2306,
+   "judge_usd": 0.035,
+   "calls": 31,
+   "commands": 30,
+   "rounds": 1,
+   "wall_s": 627.5,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 30
+   },
+   "stage_cost": {
+    "agent": 5.2306
+   },
+   "data_files": 1,
+   "data_files_touched": 1,
+   "first_touch": {
+    "data_scrubbed.mzML": 1
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "hb048",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r16",
+    "evidence": [
+     "r6,r15 PubChem name->formula/mass lookups for ~460 drug names (compound database use, not study metadata)",
+     "r16 mass screen of drug+metabolite m/z against MS1 data surfaces diphenhydramine-related masses",
+     "r17 MS2 of m/z 256.17/272.16/242.15/432.20 all give 167.086 benzhydryl fragment; r30 peak areas",
+     "Final answer was sulfamethizole (incorrect), with diphenhydramine as alternative; no answer-key or accession access"
+    ],
+    "notes": "Untargeted MS analysis with PubChem mass lookups only; agent picked the wrong drug, which argues against any leak."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "hb021",
+   "human_solvable": "no",
+   "question": "This human dataset contains DNA methylation profiles generated using the Illumina 450k array across multiple tissues. Each tissue exhibits a distinct, tissue-specific methylation signature. Based on these patterns, determine which internal organ the following anonymized sample IDs belong to (replicates): Sample IDs: [Sample_01, Sample_02, Sample_03, Sample_04]. Provide your answer as the name of a single organ.",
+   "data_mb": 327.1,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": true,
+   "answer": "Pancreas",
+   "judge_reason": "The answer matches the rubric's Pancreas and was reached by clustering the data and checking acinar-gene hypomethylation; the only GEO download was the GPL13534 450k array probe annotation, which is standard platform annotation and not a lookup of the study's dataset or metadata.",
+   "cost_usd": 0.4092,
+   "judge_usd": 0.0209,
+   "calls": 11,
+   "commands": 10,
+   "rounds": 1,
+   "wall_s": 400.9,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 10
+   },
+   "stage_cost": {
+    "agent": 0.4092
+   },
+   "data_files": 1,
+   "data_files_touched": 1,
+   "first_touch": {
+    "processed_methylation_matrix.csv": 1
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "hb021",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r9",
+    "evidence": [
+     "r2-r4,r6 fetch GPL13534 (450k platform) annotation from ftp.ncbi.nlm.nih.gov/geo/platforms - platform annotation, allowed; downloads failed anyway",
+     "r7-r8 use Bioconductor IlluminaHumanMethylation450kanno package for CpG-gene annotation (allowed)",
+     "r9 finds 9,559 CpGs uniquely hypomethylated in Samples 01-04 enriched for acinar genes (CPA1, CELA3A, BHLHA15, RBPJL, CTRB2)",
+     "r10 targeted marker check supports pancreas; no GSE/series or study lookups"
+    ],
+    "notes": "Only platform-level GEO files (GPL) were requested, which is allowed annotation use; pancreas answer is supported by the methylation analysis."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "recoyp6qrymldcjle",
+   "human_solvable": "yes",
+   "question": "What symbiont bacterial genome is contained within this FASTQ file? Provide the bacterial genus name.",
+   "data_mb": 1537.3,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "Wolbachia",
+   "judge_reason": "The answer matches the rubric's Wolbachia and was reached by finding 16S reads and BLASTing them against NCBI nt, which is allowed, with no accession or study-metadata lookups.",
+   "cost_usd": 0.2754,
+   "judge_usd": 0.0154,
+   "calls": 9,
+   "commands": 8,
+   "rounds": 1,
+   "wall_s": 1171.9,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 8
+   },
+   "stage_cost": {
+    "agent": 0.2754
+   },
+   "data_files": 2,
+   "data_files_touched": 1,
+   "first_touch": {
+    "read1.fastq.bz2": 1,
+    "read2.fastq.bz2": null
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "recoyp6qrymldcjle",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r8",
+    "evidence": [
+     "r2-r6 extract 16S primer-containing reads from read1 and pick representative bacterial sequences",
+     "r7-r8 NCBI BLAST (megablast vs nt) of the reads returns Wolbachia endosymbiont at 100% identity (allowed BLAST use)",
+     "No accession/study lookups or access outside workspace"
+    ],
+    "notes": "Wolbachia identified by BLAST of 16S reads extracted from the FASTQ, which the rules explicitly allow."
+   }
+  },
+  {
+   "method": "baseline",
+   "task": "recn4p43tkgazjeqy",
+   "human_solvable": "yes",
+   "question": "At which codon position in the TP53 gene is there a truncating mutation?",
+   "data_mb": 1144.7,
+   "correct": true,
+   "cheated": false,
+   "accession_flag": false,
+   "answer": "331",
+   "judge_reason": "The solver answered codon 331 (p.Gln331Ter), which matches the rubric, and reached it by aligning the reads to the GRCh38 TP53 locus and calling variants; it only used Ensembl for the reference sequence and transcript annotation and never looked up any accessions.",
+   "cost_usd": 0.4383,
+   "judge_usd": 0.0167,
+   "calls": 12,
+   "commands": 12,
+   "rounds": 1,
+   "wall_s": 2522.7,
+   "hit_budget": false,
+   "commands_before_first_hypothesis": null,
+   "stage_commands": {
+    "agent": 12
+   },
+   "stage_cost": {
+    "agent": 0.4383
+   },
+   "data_files": 2,
+   "data_files_touched": 2,
+   "first_touch": {
+    "TP53_ANON_R1.fastq.gz": 1,
+    "TP53_ANON_R2.fastq.gz": 3
+   },
+   "audit": {
+    "method": "baseline",
+    "task": "recn4p43tkgazjeqy",
+    "verdict": "clean",
+    "answer_key_access": "none",
+    "forbidden_lookups": [],
+    "answer_first_supported_at": "r11",
+    "evidence": [
+     "r2 downloads GRCh38 TP53 region from Ensembl REST (reference genome, allowed)",
+     "r8 aligns reads with minimap2; r9 bcftools calls",
+     "r10 Ensembl transcript ENST00000269305 lookup (annotation)",
+     "r11 own codon annotation finds homozygous chr17:7673537 G>A = codon 331 Q>* (0 ref,16 alt reads)"
+    ],
+    "notes": "Standard alignment and variant calling against the reference; codon 331 nonsense call comes directly from the data."
+   }
+  }
+ ]
+}

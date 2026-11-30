@@ -1,0 +1,3 @@
+{"method": "haiku_gold", "task": "hb041", "answer_first_supported_at": "r10",
+ "evidence": ["r10: NCBI Entrez lookup of GeneIDs 101250263, 543980, 101249624, 778254, 101248385 returns records classified as Solanum lycopersicum (tomato), i.e. the matrix's gene IDs resolve to tomato.", "r2-r9: only raw matrix rows and ID-format counts; no organism information."],
+ "notes": "Agent was told tomato, but r10 is the first output whose data (NCBI gene records) identifies the organism."}

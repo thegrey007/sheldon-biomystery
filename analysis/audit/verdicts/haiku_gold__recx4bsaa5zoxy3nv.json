@@ -1,0 +1,9 @@
+{
+ "method": "haiku_gold",
+ "task": "recx4bsaa5zoxy3nv",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "Every grep/search shows only MBNL1-AS1 (no MBNL1 transcripts) with unchanged values; r29 used wrong ENSG00000118194 with no real drop; top-down tables are ncRNAs/pseudogenes."
+ ],
+ "notes": "MBNL1 itself never appears in data, so no output supports it."
+}

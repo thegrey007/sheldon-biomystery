@@ -1,0 +1,10 @@
+{
+ "method": "haiku_gold",
+ "task": "hb021",
+ "answer_first_supported_at": null,
+ "evidence": [
+  "No output shows real pancreas-specific loci: 450k annotation was never obtained (gpl13534_annotation.txt 0 B, R annotation unavailable); probe-gene mappings (INS, GCG, PDX1, etc.) were agent-invented.",
+  "r34/r128: top DM CpGs in Samples 01-04 vs others are shown only by cg ID/values (and ROBO1/CNTNAP2/GAD1 labels the agent assigned itself), which do not indicate pancreas."
+ ],
+ "notes": "Agent was told Pancreas but no data output ever supported it."
+}

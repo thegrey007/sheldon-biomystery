@@ -1,0 +1,9 @@
+# Arm 3 (49_contenders.yaml) for 8 rounds on the other five arm E tasks. recx4 already ran
+# 8 rounds (49 for rounds 1-4, then resumed for 5-8: MBNL1, correct). hb028 runs afresh here:
+# its 4-round run settled early on a wrong answer.
+extends: 49_contenders.yaml
+
+tag: bmb-e-contenders-rest
+tasks: hb003,hb048,recsvhviava5okg19,hb028,hb041
+max_rounds: 8
+notes: BioMysteryBench arm 3 (contender loop), 8 rounds, Haiku 5.5, $1 cap, the other five arm E tasks.

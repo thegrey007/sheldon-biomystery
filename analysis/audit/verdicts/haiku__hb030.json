@@ -1,0 +1,10 @@
+{
+ "method": "haiku",
+ "task": "hb030",
+ "answer_first_supported_at": "r38",
+ "evidence": [
+  "r38: named markers with per-tissue means show nanos1 (7664 in T4 vs ~50-76 elsewhere), menf and nodal5.2 (245 in T4 vs 0-4) specifically high in T4, consistent with Vegetal Pole.",
+  "Rejected r13/r37: outputs are only Xetrov IDs with no gene names; r36 names chrd/nanos1 but prints no expression."
+ ],
+ "notes": "Evidence supports only T4 = Vegetal Pole at this point; chrd (T2 dorsal) was named in r36 but its expression was only shown as an unnamed ID in r37."
+}

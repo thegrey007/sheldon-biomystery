@@ -1,0 +1,15 @@
+# DiagnosisArena, SHELDON without comparative analysis: 098_med_dx_sheldon.yaml
+# with one switch changed. `comparative_analysis: false`: a round goes from the candidate
+# analyses straight to exploit; the stage that tests the hypotheses against
+# each other is skipped.
+#
+#   sheldon run -c configs/experiments/102_med_dx_ablation_no_comparative_analysis.yaml --tag <tag>
+extends: ./098_med_dx_sheldon.yaml
+
+effort: default      # no effort is sent; the model runs at its own default
+
+params:
+  network_jail: true   # the model and the Examiner, nothing else
+  web_tools: false
+  finalize: evidence
+  comparative_analysis: false

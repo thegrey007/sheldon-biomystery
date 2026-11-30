@@ -1,0 +1,13 @@
+# Batched config 2 (orca5_batch_cfg2.yaml) with session_all_tools: every
+# session turn offers all four submit tools, so the tool list -- part of the
+# cached prefix -- stops changing at each stage switch. The only difference
+# from orca5-batch-cfg2-h2-e1-r4, so the pair measures that fix alone.
+extends: ./orca5_batch_cfg2.yaml
+
+tag: orca5-batch-cfg2-alltools
+
+params:
+  session_all_tools: true
+  benchmark_opts:
+    port_base: 30400
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-batch-cfg2-alltools

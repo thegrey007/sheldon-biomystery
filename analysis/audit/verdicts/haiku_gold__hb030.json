@@ -1,0 +1,10 @@
+{
+ "method": "haiku_gold",
+ "task": "hb030",
+ "answer_first_supported_at": "r14",
+ "evidence": [
+  "r14: marker table on the counts shows dkk1 high in T2/T4 (dorsal), dnd1 spiking in T4 (vegetal), msx1 highest in T5 (ventral), and dorsal/ventral markers near zero in T1 (animal cap), the pattern in the key.",
+  "r13: only gene-name to ID mapping, no per-sample expression; r9 only count-matrix shape."
+ ],
+ "notes": "Gold run; r14 is the first command showing per-tissue marker expression that matches the key, though its own scoring wrongly called all Animal Cap."
+}

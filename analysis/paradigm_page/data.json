@@ -1,0 +1,1103 @@
+{
+ "sheldon_recx4": {
+  "run": "bmb-e-reject__73e9c8b2e1",
+  "answer": "ACTB",
+  "ok": false,
+  "cost": 1.05,
+  "rounds": 4,
+  "stop": "budget:max_usd=1.0",
+  "hyps": [
+   {
+    "id": "h1",
+    "born": 1,
+    "tested": 1,
+    "text": "QKI is the knocked-down gene: its total gene-level TPM drops by about 25% in both KD replicates against both controls (ctrl ~144/145 vs kd ~109/110), with its protein-coding isoforms (e.g. QKI-202, QKI-210) reduced in the same direction.",
+    "reason": "split into h4, h5",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h2",
+    "born": 1,
+    "tested": 1,
+    "text": "SRSF1 is the knocked-down gene, and the loss is isoform-specific: SRSF1-201 (protein-coding, 1513 nt, about 15 TPM in controls) falls to near zero in both KD replicates while the other SRSF1 isoforms are not reduced, so the gene-level drop is carried entirely by that one isoform.",
+    "reason": "Shelved. o3 (artifact) shows SRSF1-201's disappearance in the KD samples is at the technical base rate: four other transcripts with 10-20 TPM in control (LARS-216, NUP188-209, SRP9P1-201, KHSRP-213) also go to zero in both kd samples, so the isoform-specific l",
+    "sup": 0,
+    "ref": 1,
+    "tags": [
+     "many",
+     "off"
+    ],
+    "why": "gene, isoform, and which isoforms stay flat, all in one"
+   },
+   {
+    "id": "h3",
+    "born": 1,
+    "tested": 1,
+    "text": "The knocked-down gene is essentially not expressed in K562 (for example NOVA1 at about 0.02 TPM or RBFOX1 at about 0.06 TPM, with MBNL1 and ALB/ACTB absent from the index), so no candidate shows a reproducible gene-level signal and the candidate changes are technical background.",
+    "reason": "refined into h6",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "many"
+    ],
+    "why": "names five genes and two reasons in one claim"
+   },
+   {
+    "id": "h4",
+    "born": 1,
+    "tested": null,
+    "text": "QKI's total gene-level TPM drops by about 25% in both KD replicates against both controls (ctrl about 144/145, kd about 109/110).",
+    "reason": "the part of h1 the evidence refutes: o4 (r41): under median-of-ratios count normalisation the QKI log2 is -0.05, -0.03, +0.05, +0.06 across the four kd/ctrl pairs, so the TPM drop does not reproduce on the count scale. The TPM drop tracks the mitochondrial com",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h5",
+    "born": 1,
+    "tested": null,
+    "text": "QKI's protein-coding isoforms QKI-202, QKI-210 and QKI-215 are reduced in both KD replicates against both controls, while the NMD isoform QKI-204 and QKI-205 are flat.",
+    "reason": "not selected in round 2",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off",
+     "skipped"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h6",
+    "born": 1,
+    "tested": 2,
+    "text": "The knocked-down gene is not visible as a decrease among the candidates: under median-of-ratios count normalisation no candidate gene falls reproducibly in both kd replicates, and the reproducible candidate changes are increases (EGR1, SRSF2, RBM39, HSP90AB1), not the target's own loss.",
+    "reason": "refined into h10",
+    "sup": 2,
+    "ref": 1,
+    "tags": [
+     "none"
+    ],
+    "why": "says no candidate falls: names no gene"
+   },
+   {
+    "id": "h7",
+    "born": 2,
+    "tested": 2,
+    "text": "HNRNPA1 is the knocked-down gene, and the knockdown removes its protein-coding isoform HNRNPA1-206 (ENST00000547708, 530 nt) while the HNRNPA1 gene total is unchanged: HNRNPA1-206 is lower in both kd replicates than in both controls under median-of-ratios counts, and the retained-intron isoform HNRNPA1-211 rises.",
+    "reason": "split into h11, h12",
+    "sup": 1,
+    "ref": 1,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h8",
+    "born": 2,
+    "tested": 2,
+    "text": "RBM39 is the knocked-down gene, and the knockdown causes a switch in which the protein-coding RBM39-201 (2488 nt) is gained from near zero: its counts are about 31 and 0 in the controls versus about 1464 and 917 in kd1 and kd2, while the retained-intron RBM39-222 falls.",
+    "reason": "split into h13, h14",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h9",
+    "born": 2,
+    "tested": null,
+    "text": "PTBP1 is the knocked-down gene, and its isoform usage is redistributed, not reduced: the protein-coding PTBP1-213 (357 nt) rises in both kd while PTBP1-208 (protein-coding) and the retained-intron PTBP1-216 fall, with the PTBP1 gene total unchanged.",
+    "reason": "not selected in round 2",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off",
+     "skipped"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h10",
+    "born": 2,
+    "tested": 3,
+    "text": "Under median-of-ratios count normalisation no candidate gene falls reproducibly in both kd replicates against both controls, so the knockdown is not visible as a gene-level decrease among the measurable candidates; any loss of the target is either outside the measurable candidate set or confined to isoforms, not at gene level.",
+    "reason": "refined into h18",
+    "sup": 6,
+    "ref": 0,
+    "tags": [
+     "none"
+    ],
+    "why": "says no candidate falls: names no gene"
+   },
+   {
+    "id": "h11",
+    "born": 2,
+    "tested": null,
+    "text": "HNRNPA1 is the knocked-down gene with its gene total unchanged (the premise that the knockdown lowers HNRNPA1 at gene level is not required by this part, but the unchanged total is).",
+    "reason": "the part of h7 the evidence refutes: Refuted by robust o9: the HNRNPA1 gene total rises in all four pairs (+0.25 to +0.39 under median-of-ratios counts), with no gene-level decrease. A knockdown of HNRNPA1 would be expected to lower its gene total, so neither ",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h12",
+    "born": 2,
+    "tested": null,
+    "text": "The protein-coding isoform HNRNPA1-206 falls reproducibly in both kd against both controls while the retained-intron HNRNPA1-211 rises: a specific isoform switch in HNRNPA1.",
+    "reason": "not selected in round 3",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off",
+     "skipped"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h13",
+    "born": 2,
+    "tested": null,
+    "text": "RBM39 is the knocked-down gene, so its gene-level counts fall in the knockdown.",
+    "reason": "the part of h8 the evidence refutes: Refuted by robust o9: the RBM39 gene total rises in all four kd-vs-ctrl pairs (+0.32 to +0.64 under median-of-ratios counts), so the knockdown does not lower RBM39 at gene level. The identity claim is rejected.",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h14",
+    "born": 2,
+    "tested": null,
+    "text": "RBM39-201, a protein-coding isoform, is gained from near zero in both kd (about 31 and 0 raw in controls vs 1464 and 917 in kd) while the retained-intron RBM39-222 falls: an isoform switch in RBM39.",
+    "reason": "not selected in round 3",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off",
+     "skipped"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h15",
+    "born": 3,
+    "tested": 3,
+    "text": "ADD3 is the knocked-down gene, and its ~25% gene-level TPM loss (about -0.3 log2 in all four pairs) is a real knockdown effect rather than a mitochondrial/rRNA composition shift; the flat median-of-ratios count result for ADD3 is the artefact.",
+    "reason": "split into h19, h20",
+    "sup": 1,
+    "ref": 4,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h16",
+    "born": 3,
+    "tested": null,
+    "text": "The knocked-down gene is one of the candidates with no transcripts in the quantification index (MBNL1, ACTB or ALB), so the target's own loss cannot be read directly and the observed candidate changes are downstream effects.",
+    "reason": "not selected in round 3",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "many",
+     "skipped"
+    ],
+    "why": "\"one of MBNL1, ACTB or ALB\": a yes cannot say which"
+   },
+   {
+    "id": "h17",
+    "born": 3,
+    "tested": 3,
+    "text": "SF3B1 is the knocked-down gene: the protein-coding isoform SF3B1-211 falls in both kd against both controls, the retained-intron SF3B1-209 rises by at least 1 log2, and the SF3B1 gene total stays within about 0.2 log2 (an isoform switch that keeps the gene total flat).",
+    "reason": "split into h21, h22",
+    "sup": 2,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h18",
+    "born": 3,
+    "tested": 4,
+    "text": "No candidate gene shows a reproducible count-level decrease in both kd replicates against both controls, so the knockdown is not a gene-level decrease among the measurable candidates. Any loss of the target is confined to one isoform of a measurable candidate, with the gene total not reduced. Isoform-only falls among candidates (SRSF1-201, RBM39-222) are at the genome base rate and do not by themselves single out a candidate.",
+    "reason": "",
+    "sup": 8,
+    "ref": 0,
+    "tags": [
+     "none"
+    ],
+    "why": "says no candidate falls: names no gene"
+   },
+   {
+    "id": "h19",
+    "born": 3,
+    "tested": null,
+    "text": "The ADD3 TPM decline (about -0.3 log2 in all four pairs) is not produced by mitochondrial/rRNA composition: after removing MT and rRNA transcripts it persists at -0.26 to -0.40.",
+    "reason": "not selected in round 4",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off",
+     "skipped"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h20",
+    "born": 3,
+    "tested": null,
+    "text": "ADD3 is the knocked-down gene, with a real loss of its gene-level abundance in both kd replicates against both controls.",
+    "reason": "the part of h15 the evidence refutes: Refuted by o9 and o14: under median-of-ratios counts ADD3 is flat in all four pairs (-0.02 to +0.06, 41st percentile of expressed genes), so a knockdown of ADD3 is not seen. o15 places ADD3's TPM decline near the typical g",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h21",
+    "born": 3,
+    "tested": null,
+    "text": "SF3B1 isoform switch: the protein-coding SF3B1-211 falls in both kd against both controls while the retained-intron SF3B1-209 rises by at least 1 log2, well beyond the class medians.",
+    "reason": "not selected in round 4",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off",
+     "skipped"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h22",
+    "born": 3,
+    "tested": null,
+    "text": "The SF3B1 gene total stays within about 0.2 log2 of control in both kd (an isoform switch with the gene total held flat).",
+    "reason": "the part of h17 the evidence refutes: Refuted by o14: the SF3B1 gene total rises +0.21 to +0.29 in all four pairs, outside the +/-0.2 required. The margin is small, but the clause fails in every pair.",
+    "sup": 0,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h23",
+    "born": 4,
+    "tested": 4,
+    "text": "ACTB is the knocked-down gene. Its transcripts are absent from the index, so its own decline cannot be read directly. The knockdown shows as activation of the MRTF/SRF cytoskeletal program (MYL9, CYR61, ZYX, FHL1, CNN1, VCL, ACTG1 up in both kd against both controls), while the ISR/ATF4 targets (DDIT3, TRIB3, ASNS, ATF3) stay flat.",
+    "reason": "",
+    "sup": 1,
+    "ref": 0,
+    "tags": [
+     "off"
+    ],
+    "why": ""
+   },
+   {
+    "id": "h24",
+    "born": 4,
+    "tested": 4,
+    "text": "SF3B1 is the knocked-down gene through a splicing-stress route. The SF3B1-211 to SF3B1-209 isoform switch (h21) is accompanied by a genome-wide retained-intron rise, and the immediate-early genes (FOS, JUNB, IER3, NR4A1) rise in both kd. Combination: h21 supplies the isoform switch, and the stress readout is new.",
+    "reason": "",
+    "sup": 3,
+    "ref": 4,
+    "tags": [
+     "many",
+     "off"
+    ],
+    "why": "gene + splicing route + genome-wide intron rise + immediate-early genes"
+   }
+  ],
+  "observations": 42,
+  "robust": 16
+ },
+ "contender_recx4": {
+  "pieces": [
+   "SRSF1",
+   "QKI",
+   "ADD3",
+   "MBNL1",
+   "VEGFA",
+   "RBFOX1",
+   "RBFOX2",
+   "PTBP1",
+   "SRSF2",
+   "HNRNPA1",
+   "NOVA1",
+   "SF3B1",
+   "HSP90AB1",
+   "EGR1",
+   "HBB",
+   "ALB",
+   "ACTB",
+   "RBM39",
+   "GADD45A",
+   "none of these"
+  ],
+  "rounds": [
+   {
+    "round": 1,
+    "tests": [
+     {
+      "id": "c5",
+      "text": "The knocked-down candidate gene has gene-level TPM above 50 in both control replicates.",
+      "outcome": "true",
+      "tier": "robust"
+     },
+     {
+      "id": "c2",
+      "text": "Gene-level TPM of the knocked-down candidate falls by at least 20% in both knockdown replicates relative to both controls.",
+      "outcome": "true",
+      "tier": "artifact"
+     },
+     {
+      "id": "c1",
+      "text": "SRSF1-201 (ENST00000258962) falls to near zero TPM in both knockdown replicates while staying above 10 TPM in both controls.",
+      "outcome": "true",
+      "tier": "fragile"
+     }
+    ],
+    "removed": [
+     "RBFOX1",
+     "RBFOX2",
+     "NOVA1",
+     "EGR1",
+     "HBB"
+    ],
+    "written": 6,
+    "cost": 0.079,
+    "live": [
+     "SRSF1",
+     "QKI",
+     "ADD3",
+     "MBNL1",
+     "VEGFA",
+     "PTBP1",
+     "SRSF2",
+     "HNRNPA1",
+     "SF3B1",
+     "HSP90AB1",
+     "ALB",
+     "ACTB",
+     "RBM39",
+     "GADD45A",
+     "none of these"
+    ]
+   },
+   {
+    "round": 2,
+    "tests": [
+     {
+      "id": "c7",
+      "text": "QKI is among the 1% most decreased genes genome-wide in knockdown, by gene-level TPM fold change, in both kd replicates versus both controls (genes with control TPM of at least 20).",
+      "outcome": "false",
+      "tier": "robust"
+     },
+     {
+      "id": "c8",
+      "text": "SRSF1 is among the 1% most decreased genes genome-wide in knockdown, by gene-level TPM fold change, in both kd replicates versus both controls (genes with control TPM of at least 20).",
+      "outcome": "unclear",
+      "tier": "unclear"
+     },
+     {
+      "id": "c9",
+      "text": "ADD3 is among the 1% most decreased genes genome-wide in knockdown, by gene-level TPM fold change, in both kd replicates versus both controls (genes with control TPM of at least 20).",
+      "outcome": "false",
+      "tier": "robust"
+     }
+    ],
+    "removed": [
+     "QKI",
+     "ADD3"
+    ],
+    "written": 6,
+    "cost": 0.053,
+    "live": [
+     "SRSF1",
+     "MBNL1",
+     "VEGFA",
+     "PTBP1",
+     "SRSF2",
+     "HNRNPA1",
+     "SF3B1",
+     "HSP90AB1",
+     "ALB",
+     "ACTB",
+     "RBM39",
+     "GADD45A",
+     "none of these"
+    ]
+   },
+   {
+    "round": 3,
+    "tests": [
+     {
+      "id": "c18",
+      "text": "The candidate gene's summed TPM in kd1 is at least 20% higher than the mean control.",
+      "outcome": "false",
+      "tier": "robust"
+     },
+     {
+      "id": "c14",
+      "text": "The candidate gene's summed TPM is at least 20% higher than the mean control in both knockdown replicates.",
+      "outcome": "unclear",
+      "tier": "unclear"
+     },
+     {
+      "id": "c17",
+      "text": "The candidate gene's summed TPM in kd2 is at least 20% higher than the mean control.",
+      "outcome": "false",
+      "tier": "robust"
+     }
+    ],
+    "removed": [
+     "SRSF2",
+     "HSP90AB1",
+     "RBM39",
+     "GADD45A"
+    ],
+    "written": 6,
+    "cost": 0.069,
+    "live": [
+     "SRSF1",
+     "MBNL1",
+     "VEGFA",
+     "PTBP1",
+     "HNRNPA1",
+     "SF3B1",
+     "ALB",
+     "ACTB",
+     "none of these"
+    ]
+   },
+   {
+    "round": 4,
+    "tests": [
+     {
+      "id": "c19",
+      "text": "The SRSF1 isoform SRSF1-201 is depleted in both knockdowns while the other SRSF1 isoforms with control TPM of at least 5 keep at least 70% of their control TPM in both knockdowns.",
+      "outcome": "true",
+      "tier": "fragile"
+     },
+     {
+      "id": "c20",
+      "text": "The low-abundance PTBP1 isoforms PTBP1-208 and PTBP1-216 each fall by at least 40% in both knockdown replicates relative to both controls.",
+      "outcome": "true",
+      "tier": "artifact"
+     },
+     {
+      "id": "c21",
+      "text": "The dominant VEGFA isoform VEGFA-205 is at least 20% lower in both knockdown replicates than in both controls.",
+      "outcome": "false",
+      "tier": "robust"
+     }
+    ],
+    "removed": [
+     "VEGFA"
+    ],
+    "written": 6,
+    "cost": 0.046,
+    "live": [
+     "SRSF1",
+     "MBNL1",
+     "PTBP1",
+     "HNRNPA1",
+     "SF3B1",
+     "ALB",
+     "ACTB",
+     "none of these"
+    ]
+   },
+   {
+    "round": 5,
+    "tests": [
+     {
+      "id": "c25",
+      "text": "SRSF1 gene-level TPM (sum over its transcripts) is at least 10% lower than the mean control in both knockdown replicates.",
+      "outcome": "false",
+      "tier": "robust"
+     },
+     {
+      "id": "c26",
+      "text": "The SRSF1-204 isoform keeps at least 70% of its mean control TPM in both knockdown replicates.",
+      "outcome": "true",
+      "tier": "fragile"
+     },
+     {
+      "id": "c28",
+      "text": "PTBP1 has at least one transcript with control TPM of at least 5 in both controls whose TPM in both knockdown replicates is at most 0.5 times the smaller control value.",
+      "outcome": "false",
+      "tier": "fragile"
+     }
+    ],
+    "removed": [
+     "SRSF1"
+    ],
+    "written": 6,
+    "cost": 0.057,
+    "live": [
+     "MBNL1",
+     "PTBP1",
+     "HNRNPA1",
+     "SF3B1",
+     "ALB",
+     "ACTB",
+     "none of these"
+    ]
+   },
+   {
+    "round": 6,
+    "tests": [
+     {
+      "id": "c31",
+      "text": "The candidate gene has at least one transcript row (gene field equal to the gene symbol) in every one of the four quantification files.",
+      "outcome": "unclear",
+      "tier": "unclear"
+     },
+     {
+      "id": "c32",
+      "text": "The candidate gene's summed TPM (sum over all its transcripts) is within 0.90 to 1.10 of the mean control in both knockdown replicates.",
+      "outcome": "unclear",
+      "tier": "unclear"
+     },
+     {
+      "id": "c36",
+      "text": "The candidate gene has at least three transcripts with control TPM of at least 5 in both controls.",
+      "outcome": "true",
+      "tier": "artifact"
+     }
+    ],
+    "removed": [],
+    "written": 6,
+    "cost": 0.065,
+    "live": [
+     "MBNL1",
+     "PTBP1",
+     "HNRNPA1",
+     "SF3B1",
+     "ALB",
+     "ACTB",
+     "none of these"
+    ]
+   },
+   {
+    "round": 7,
+    "tests": [
+     {
+      "id": "c42",
+      "text": "At least one candidate gene present in the files has kd1 gene-level TPM at most 60% of the mean control.",
+      "outcome": "false",
+      "tier": "robust"
+     },
+     {
+      "id": "c37",
+      "text": "PTBP1 has at least one transcript with TPM of at least 1 in both controls that falls below 30% of its control mean in both knockdown replicates.",
+      "outcome": "false",
+      "tier": "robust"
+     },
+     {
+      "id": "c38",
+      "text": "HNRNPA1 has at least one transcript with TPM of at least 1 in both controls that falls below 30% of its control mean in both knockdown replicates.",
+      "outcome": "false",
+      "tier": "robust"
+     }
+    ],
+    "removed": [
+     "PTBP1",
+     "HNRNPA1",
+     "SF3B1"
+    ],
+    "written": 6,
+    "cost": 0.053,
+    "live": [
+     "MBNL1",
+     "ALB",
+     "ACTB",
+     "none of these"
+    ]
+   },
+   {
+    "round": 8,
+    "tests": [
+     {
+      "id": "c43",
+      "text": "At least one gene with gene-level TPM of at least 20 in both control replicates falls to at most half of the smaller control value in both knockdown replicates.",
+      "outcome": "true",
+      "tier": "fragile"
+     },
+     {
+      "id": "c44",
+      "text": "At least one gene with gene-level TPM of at least 50 in both control replicates falls to at most 0.3 times the mean control in both knockdown replicates.",
+      "outcome": "true",
+      "tier": "fragile"
+     },
+     {
+      "id": "c45",
+      "text": "At least one transcript with TPM of at least 20 in both control replicates falls to at most 0.25 times its mean control TPM in both knockdown replicates.",
+      "outcome": "true",
+      "tier": "fragile"
+     }
+    ],
+    "removed": [],
+    "written": 6,
+    "cost": 0.097,
+    "live": [
+     "MBNL1",
+     "ALB",
+     "ACTB",
+     "none of these"
+    ]
+   }
+  ],
+  "cost": 0.52,
+  "answer": "MBNL1",
+  "ok": true,
+  "stop": "max_rounds"
+ },
+ "sheldon_hb041": {
+  "run": "bmb-e-denoise-next__261415caf3",
+  "answer": "Tomato",
+  "ok": true,
+  "cost": 0.58,
+  "rounds": 4,
+  "hyps": [
+   {
+    "id": "h1",
+    "born": 1,
+    "tested": 1,
+    "text": "The matrix was generated from tomato (Solanum lycopersicum) fruit tissue rather than leaf or other organs: fruit-specific genes (e.g. 2A11/TCMP-2, NP24, ASR1, E8, ACS2) carry substantial fold signal, while leaf photosynthesis genes (CAB family) are near baseline.",
+    "species": true
+   },
+   {
+    "id": "h2",
+    "born": 1,
+    "tested": 1,
+    "text": "The nine samples span a ripening gradient: samples 01-03 are less ripe (higher ACS2 and EXP1 fold, lower E8 and FUL1) than samples 07-09, which show the opposite pattern, so fold values track ripening stage.",
+    "species": false
+   },
+   {
+    "id": "h3",
+    "born": 1,
+    "tested": 1,
+    "text": "Samples differ by tissue compartment within the fruit (pericarp versus locule/placenta or seed-adjacent tissue), not by ripening stage. Samples 05, 08 and 09 form one compartment, and samples 01-03 form another.",
+    "species": false
+   },
+   {
+    "id": "h4",
+    "born": 1,
+    "tested": 2,
+    "text": "The nine samples form three blocks (01-03, 04-06, 07-09) ordered along a ripening-associated axis in which ACS2 and EXP1 fold decrease and E8 fold increases across the blocks. The direction of ripening stage (which block is less ripe) is not fixed by the data.",
+    "species": false
+   },
+   {
+    "id": "h5",
+    "born": 2,
+    "tested": null,
+    "text": "Samples 01-03 are the most ripe (red-ripe) and 07-09 the least ripe (mature green). The ripening-induced genes TAGL1 (3.9, 3.2, 3.3 vs 2.4-2.9) and SGR1 (4.2-5.5 vs 3.0-3.3), together with EXP1 and ACS2, are higher in 01-03, while the immature-tissue markers PSII and LEA are higher in 01-03 as well because of chlorophyll or seed carryover.",
+    "species": false
+   },
+   {
+    "id": "h6",
+    "born": 2,
+    "tested": 2,
+    "text": "The three blocks (01-03, 04-06, 07-09) are three genetic backgrounds, not three developmental stages. In particular, 07-09 carries a ripening-regulatory mutation (rin, nor, or Nr-type) that suppresses ethylene-dependent genes (E8, ACS2, EXP1) while keeping other fruit genes such as ASR1, NP24 and 2A11 high.",
+    "species": false
+   },
+   {
+    "id": "h7",
+    "born": 2,
+    "tested": 2,
+    "text": "The three-block sample structure (01-03, 04-06, 07-09) is a technical artefact of detection rate and processing batch. Restricting to genes detected in all nine samples and applying quantile normalisation removes the blocks, so the fold profiles carry no tissue or stage information beyond noise.",
+    "species": false
+   },
+   {
+    "id": "h8",
+    "born": 3,
+    "tested": 3,
+    "text": "The 01-03 block is seed/embryo-adjacent locule or placental tissue rather than pericarp. Its high LEA and late-embryogenesis signal (LEA14, LOC101260734, ER5) is compartment-specific and persists after the ACS2/EXP1/E8 ripening score is regressed out, while the ripening markers in 07-09 and 04-06 come from pericarp.",
+    "species": false
+   },
+   {
+    "id": "h9",
+    "born": 3,
+    "tested": 3,
+    "text": "The three blocks are genetic lines rather than developmental stages: block membership is marked by consistent gene-level presence/absence (NaN patterns) that is shared within a block and is not explained by per-sample detected-gene count, so 07-09 carries a genotype difference (a deletion or non-expression allele) that changes which genes are detected.",
+    "species": false
+   },
+   {
+    "id": "h10",
+    "born": 3,
+    "tested": 3,
+    "text": "The nine samples are not fruit pericarp but tomato floral or ovary tissue (young inflorescence or flower organs) that happens to carry fruit-type ripening genes. Floral organ identity genes (MADS-box AP1/AP3/PI-type, SEP-type) should be high in all blocks, and the fruit-specific genes that carry most of the fold signal (ASR1, NP24, 2A11, E8) should be lower than in a fruit-pericarp profile.",
+    "species": true
+   },
+   {
+    "id": "h11",
+    "born": 3,
+    "tested": 4,
+    "text": "The matrix was generated from tomato (Solanum lycopersicum) fruit tissue: ripening-associated genes (ACS2, EXP1, E8, ASR1, FUL1) carry the large fold changes that structure the nine samples, consistent with a fruit ripening series. A fruit-versus-leaf contrast is not established by a robust test.",
+    "species": true
+   },
+   {
+    "id": "h12",
+    "born": 4,
+    "tested": 4,
+    "text": "The three sample blocks (01-03, 04-06, 07-09) are produced by a probe or enrichment-efficiency covariate, namely per-gene GC content, gene length or CpG density, rather than by biology. After regressing each gene's log2 value on these covariates (and on per-sample detected count), the 01-03|04-06|07-09 partition no longer ranks first of the 280 possible 3-3-3 partitions, and PC1 no longer separates 01-03 from 07-09.",
+    "species": false
+   },
+   {
+    "id": "h13",
+    "born": 4,
+    "tested": 4,
+    "text": "The direction is reversed relative to the current h4 reading: samples 01-03 are the more advanced (riper) block and 07-09 the less ripe block. ACS2, EXP1, TAGL1 and SGR1, which are ripening-induced in tomato pericarp, are highest in 01-03, and E8, ASR1 and FUL1 peak in 07-09 only as an early-ripening, ABA- and ethylene-primed signal. The 04-06 block is intermediate.",
+    "species": true
+   },
+   {
+    "id": "h14",
+    "born": 4,
+    "tested": null,
+    "text": "The sample structure is two groups, not three: samples 01-03 form one group and 04-09 the other, and the 07-09 block is driven mainly by sample 07 (highest detected count and max fold, least correlated), with 08 and 09 a weak pair. Removing sample 07 leaves 04-06 and 08-09 as separate blocks, so the three-block claim depends on one noisy sample.",
+    "species": false
+   },
+   {
+    "id": "h15",
+    "born": 4,
+    "tested": null,
+    "text": "Samples 01-03 are the more advanced (riper) block and 07-09 the less ripe block, based on ACS2 and EXP1 being highest in 01-03 (about 3.9 and 3.8 log2 against 2.3 and 1.6 in 07-09; robust o41, o30). E8 being highest in 07-09 is treated as an early-ripening or ethylene-primed signal. The ASR1, FUL1, TAGL1 and SGR1 clauses are dropped.",
+    "species": false
+   }
+  ]
+ },
+ "contender_hb041": {
+  "pieces": [
+   "tomato",
+   "apple",
+   "grape",
+   "strawberry",
+   "pepper",
+   "melon",
+   "banana",
+   "orange",
+   "none of these"
+  ],
+  "rounds": [
+   {
+    "round": 1,
+    "tests": [
+     {
+      "id": "c2",
+      "text": "The GeneIDs are located on 12 chromosomes, matching the tomato karyotype.",
+      "outcome": "true",
+      "tier": "robust"
+     },
+     {
+      "id": "c1",
+      "text": "All 5332 GeneIDs in the methylation matrix are Solanum lycopersicum genes in NCBI Gene.",
+      "outcome": "true",
+      "tier": "robust"
+     },
+     {
+      "id": "c3",
+      "text": "The GeneID genomic coordinates use the tomato SL4.0 RefSeq chromosome accessions (NC_0908xx) with GCF_036512215.1.",
+      "outcome": "unclear",
+      "tier": "unclear"
+     }
+    ],
+    "removed": [
+     "apple",
+     "grape",
+     "strawberry",
+     "pepper",
+     "melon",
+     "banana",
+     "orange"
+    ],
+    "written": 5,
+    "cost": 0.044,
+    "live": [
+     "tomato",
+     "none of these"
+    ]
+   },
+   {
+    "round": 2,
+    "tests": [
+     {
+      "id": "c6",
+      "text": "The fruit-ripening regulator genes NOR, E8, ACO1, TAGL1 and ACS2 all have GeneIDs present in the methylation matrix.",
+      "outcome": "true",
+      "tier": "robust"
+     },
+     {
+      "id": "c7",
+      "text": "The mean fold value at the ripening-gene GeneIDs (NOR, E8, ACO1, TAGL1, ACS2) is below the matrix-wide median fold value.",
+      "outcome": "false",
+      "tier": "robust"
+     },
+     {
+      "id": "c8",
+      "text": "The E8 GeneID has non-missing fold values in at least 5 of the 9 samples.",
+      "outcome": "unclear",
+      "tier": "unclear"
+     }
+    ],
+    "removed": [
+     "none of these"
+    ],
+    "written": 6,
+    "cost": 0.028,
+    "live": [
+     "tomato"
+    ]
+   }
+  ],
+  "cost": 0.07,
+  "answer": "tomato",
+  "ok": true,
+  "stop": "settled"
+ },
+ "runs": [
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-denoise",
+   "cost": 0.86,
+   "answer": "ACTB",
+   "ok": false,
+   "rounds": 4,
+   "stop": "max_rounds",
+   "hyps": 16,
+   "tested": 12,
+   "skipped": 3,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.1791,
+    "test hypotheses": 0.4619,
+    "denoise": 0.2089,
+    "finalize": 0.0086
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-denoise-fixed",
+   "cost": 1.03,
+   "answer": "SRSF1",
+   "ok": false,
+   "rounds": 4,
+   "stop": "max_rounds",
+   "hyps": 21,
+   "tested": 12,
+   "skipped": 5,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.562,
+    "test hypotheses": 0.2131,
+    "denoise": 0.247,
+    "finalize": 0.0097
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-reject",
+   "cost": 1.05,
+   "answer": "ACTB",
+   "ok": false,
+   "rounds": 4,
+   "stop": "budget:max_usd=1.0",
+   "hyps": 24,
+   "tested": 12,
+   "skipped": 7,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.5759,
+    "test hypotheses": 0.284,
+    "denoise": 0.1816,
+    "finalize": 0.01
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-decay",
+   "cost": 1.07,
+   "answer": "SRSF1",
+   "ok": false,
+   "rounds": 4,
+   "stop": "budget:max_usd=1.0",
+   "hyps": 25,
+   "tested": 12,
+   "skipped": 8,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.6003,
+    "test hypotheses": 0.27,
+    "denoise": 0.1892,
+    "finalize": 0.0081
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-support",
+   "cost": 1.03,
+   "answer": "QKI",
+   "ok": false,
+   "rounds": 3,
+   "stop": "budget:max_usd=1.0",
+   "hyps": 17,
+   "tested": 9,
+   "skipped": 3,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.5989,
+    "test hypotheses": 0.2372,
+    "denoise": 0.1856,
+    "finalize": 0.0118
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-prove",
+   "cost": 1.0,
+   "answer": "ACTB",
+   "ok": false,
+   "rounds": 4,
+   "stop": "max_rounds",
+   "hyps": 22,
+   "tested": 12,
+   "skipped": 5,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.4002,
+    "test hypotheses": 0.2924,
+    "denoise": 0.2495,
+    "finalize": 0.0545
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "recx4",
+   "run": "bmb-e-atomic",
+   "cost": 0.67,
+   "answer": "SRSF1",
+   "ok": false,
+   "rounds": 4,
+   "stop": "max_rounds",
+   "hyps": 13,
+   "tested": 12,
+   "skipped": 1,
+   "stages": {
+    "plan": 0.0012,
+    "explore / select / compare / exploit": 0.302,
+    "test hypotheses": 0.1467,
+    "denoise": 0.2149,
+    "finalize": 0.0073
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "hb041",
+   "run": "bmb-e-denoise-next",
+   "cost": 0.58,
+   "answer": "Tomato",
+   "ok": true,
+   "rounds": 4,
+   "stop": "max_rounds",
+   "hyps": 15,
+   "tested": 12,
+   "skipped": 2,
+   "stages": {
+    "plan": 0.0016,
+    "explore / select / compare / exploit": 0.1034,
+    "test hypotheses": 0.2349,
+    "denoise": 0.2281,
+    "other": 0.0026,
+    "finalize": 0.0066
+   }
+  },
+  {
+   "paradigm": "SHELDON",
+   "task": "hb041",
+   "run": "bmb-e-reject-rest",
+   "cost": 0.8,
+   "answer": "tomato",
+   "ok": true,
+   "rounds": 4,
+   "stop": "max_rounds",
+   "hyps": 21,
+   "tested": 12,
+   "skipped": 3,
+   "stages": {
+    "plan": 0.0016,
+    "explore / select / compare / exploit": 0.3317,
+    "test hypotheses": 0.2112,
+    "denoise": 0.2419,
+    "finalize": 0.0087
+   }
+  },
+  {
+   "paradigm": "Contenders",
+   "task": "recx4",
+   "run": "bmb-e-contenders (8 rounds)",
+   "cost": 0.53,
+   "answer": "MBNL1",
+   "ok": true,
+   "rounds": 8,
+   "stop": "max_rounds",
+   "stages": {
+    "plan": 0.0012,
+    "list candidates": 0.0326,
+    "write claims": 0.2383,
+    "test claims": 0.0986,
+    "denoise": 0.1471,
+    "finalize": 0.0139
+   }
+  },
+  {
+   "paradigm": "Contenders",
+   "task": "hb041",
+   "run": "bmb-e-contenders-rest",
+   "cost": 0.07,
+   "answer": "tomato",
+   "ok": true,
+   "rounds": 2,
+   "stop": "settled",
+   "stages": {
+    "plan": 0.0016,
+    "list candidates": 0.005,
+    "write claims": 0.0178,
+    "test claims": 0.0323,
+    "denoise": 0.0145,
+    "finalize": 0.0029
+   }
+  }
+ ],
+ "recx4_mentions": {
+  "tested": 81,
+  "mention": 11
+ }
+}

@@ -1,0 +1,13 @@
+# 53_contenders_set_equal.yaml with the odds of each result taken from the evidence: every piece
+# starts at weight 1; each robust result multiplies it by 2 (strong or ungraded match), 1.5 (lean
+# match) or 0.5 (lean miss); fragile, artifact and unconfirmed results count for nothing. A piece's
+# share = 0.8 x its weight's share of the group + 0.2 / live pieces (evidence_floor). The writer
+# and finalize see each live piece's share. Everything else is as in 53.
+extends: 53_contenders_set_equal.yaml
+
+tag: bmb-e-set-evidence
+notes: BioMysteryBench arm 3 + fixes, strong/lean grades, set picker (8 of 12 claims), evidence odds; 5 rounds; hb048 + hb028.
+
+params:
+  contender_odds: evidence
+  evidence_floor: 0.2

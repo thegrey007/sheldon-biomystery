@@ -1,0 +1,9 @@
+# Arm B on hb003 (knocked-out gene) only, with a $3 cap instead of $1.
+# Same prompts and parameters as 12_assumptions.yaml. Cache off, so this is a fresh
+# run rather than a replay of the $1 run's first calls.
+extends: 12_assumptions.yaml
+
+tag: bmb-b-hb003-3usd
+tasks: hb003
+max_usd: 3.0
+cache: false

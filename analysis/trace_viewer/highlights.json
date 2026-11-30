@@ -1,0 +1,403 @@
+{
+ "_about": "Curated key moments. Each quote must appear verbatim in that method's trace for that task (build.py fails otherwise). 'split' is the one-line caption shown above the traces. 'terms' are the answer words highlighted as answer mentions.",
+ "tasks": {
+  "hb041": {
+   "topic": "Fruit species",
+   "split": "Same answer. Direct stopped once 40 random gene IDs were all tomato; SHELDON had tomato during exploration, then spent the rest of the $5 on side questions.",
+   "terms": {
+    "direct": "tomato|Solanum lycopersicum",
+    "sheldon": "tomato|Solanum lycopersicum",
+    "haiku": "tomato|Solanum lycopersicum",
+    "haiku_gold": "tomato|Solanum lycopersicum"
+   },
+   "direct": [
+    {
+     "quote": "Counter({'Solanum lycopersicum': 40})",
+     "label": "40 of 40 random gene IDs are tomato"
+    },
+    {
+     "quote": "That is 44 of the 5,333 IDs checked, and every one is tomato.",
+     "label": "Stops with a stated sample size"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "First 29 IDs and a random 300 of the unique IDs all resolve to Solanum lycopersicum",
+     "label": "Answer already found while exploring"
+    },
+    {
+     "quote": "This removes a supporting detail but does not change the answer",
+     "label": "Round 2 tests side questions, answer unchanged"
+    }
+   ],
+   "haiku": [
+    {
+     "quote": "This methylation dataset is from a non-tomato Solanaceae fruit (pepper or eggplant)",
+     "label": "One real rival in round 1"
+    },
+    {
+     "quote": "Samples_08_09 represent post-ripening senescent tissue or seeds",
+     "label": "Round 2: side questions about single samples"
+    }
+   ],
+   "haiku_gold": [
+    {
+     "quote": "This dataset is from a Rosaceae family fruit (apple, strawberry, or peach)",
+     "label": "Told the answer, still proposes rivals"
+    },
+    {
+     "quote": "Tomato (S. lycopersicum) identity is comprehensively confirmed through three converging independent mechanisms",
+     "label": "Round 2: the same answer, restated"
+    }
+   ],
+   "right": "tomato|lycopersicum",
+   "wrong": "\\bpeppers?\\b|eggplant|Capsicum|melongena|potato|tuberosum|Rosaceae|\\bapples?\\b|strawberr|\\bpeach"
+  },
+  "hb048": {
+   "topic": "Administered drug",
+   "split": "Both found the same two drugs. Direct picked the bigger peak. SHELDON's final step picked the drug with a full set of metabolites, although its own test of that drug was cut by the budget.",
+   "terms": {
+    "direct": "sulfamethizole",
+    "sheldon": "diphenhydramine",
+    "haiku": "choline",
+    "haiku_gold": "diphenhydramine"
+   },
+   "direct": [
+    {
+     "quote": "pmz 256.1699 rt 3.42 167.0858:100",
+     "label": "Finds the diphenhydramine ion and its fragment"
+    },
+    {
+     "quote": "diphenhydramine is also clearly present and could be the intended answer.",
+     "label": "Sees the right drug, keeps it as a hedge"
+    },
+    {
+     "quote": "I chose sulfamethizole because it is the most abundant drug in the run and is far less likely to be incidental.",
+     "label": "Decision rule: biggest peak wins"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "A complete, coherent metabolic network of a single parent across Phase I and Phase II is strong evidence of real administration rather than contamination.",
+     "label": "Diphenhydramine gets its own hypothesis (h2)"
+    },
+    {
+     "quote": "Main remaining risk: the sample has several drugs, and the expected answer could be diphenhydramine instead.",
+     "label": "Testing sulfamethizole flags the competitor"
+    },
+    {
+     "quote": "The more intense sulfamethizole signal more likely comes from a spiked standard.",
+     "label": "Final step: metabolites beat peak size"
+    },
+    {
+     "quote": "That is my own background knowledge and was not tested here.",
+     "label": "The spiked-standard reason was never tested"
+    }
+   ],
+   "haiku": [
+    {
+     "quote": "The sample is a lipid extract (serum, plasma, or tissue)",
+     "label": "Opening hypotheses name no drug"
+    },
+    {
+     "quote": "{\"answer\":\"choline\",\"confidence\":0.42}",
+     "label": "Answers an endogenous metabolite"
+    }
+   ],
+   "right": "diphenhydramine|dimenhydrinate",
+   "wrong": "sulfamethizole|piperine|BioPerine|\\bcholine\\b"
+  },
+  "hb003": {
+   "topic": "Knocked-out gene",
+   "split": "SHELDON's first hypothesis was ITGAV. Two tests then contradicted each other, the budget ran out before the comparison step, and the final step chose PCSK9.",
+   "terms": {
+    "direct": "ITGAV",
+    "sheldon": "PCSK9",
+    "haiku": "DICER1",
+    "haiku_gold": "ITGAV"
+   },
+   "direct": [
+    {
+     "quote": "The rest of the expression profile fits losing integrin αV best",
+     "label": "Decides on the downstream YAP/TAZ pattern"
+    },
+    {
+     "quote": "The weak spot is that ITGAV's drop isn't much bigger than PCSK9's or F3's",
+     "label": "Names its weak spot and commits anyway"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "The knocked-out gene is ITGAV (integrin alpha-V, GeneID 3685).",
+     "label": "h1: the right gene, first"
+    },
+    {
+     "quote": "The knocked-out gene is not EED or any PRC2 core subunit. It is ITGAV",
+     "label": "Testing EED points back to ITGAV"
+    },
+    {
+     "quote": "The knocked-out gene is EED (PRC2 core subunit, GeneID 8726), not ITGAV.",
+     "label": "Testing ITGAV points away, to EED"
+    },
+    {
+     "quote": "PCSK9 is my best-supported candidate, but ITGAV is close behind and could be the true knockout.",
+     "label": "Final step picks the single biggest drop"
+    }
+   ],
+   "haiku": [
+    {
+     "quote": "The knockout eliminates a core component of the miRNA processing machinery",
+     "label": "Hypotheses are gene classes, not genes"
+    },
+    {
+     "quote": "{\"answer\":\"DICER1\",\"confidence\":0.65}",
+     "label": "Final pick: DICER1"
+    }
+   ],
+   "haiku_gold": [
+    {
+     "quote": "The KO gene can be identified by statistical comparison",
+     "label": "Hypotheses turn into methods"
+    },
+    {
+     "quote": "Knockout genes must belong to functionally coherent biological pathways (e.g., integrin-mediated cell adhesion",
+     "label": "The hint returns as a pathway claim"
+    }
+   ],
+   "right": "\\bITGAV\\b(?!-)",
+   "wrong": "\\bPCSK9\\b|\\bEED\\b|\\bDICER1?\\b|\\bDROSHA\\b"
+  },
+  "recn4p43tkgazjeqy": {
+   "topic": "TP53 codon",
+   "split": "Same answer. SHELDON confirmed codon 331 three more ways and tested a splice-site alternative before folding it back into 331.",
+   "terms": {
+    "direct": "Q331\\*|Gln331|codon 331|\\b331\\b",
+    "sheldon": "Q331\\*|Gln331|codon 331|\\b331\\b",
+    "haiku": "codon 213|\\b213\\b",
+    "haiku_gold": "Q331\\*|Gln331|codon 331|\\b331\\b"
+   },
+   "direct": [
+    {
+     "quote": "Q331* is the only change in the reading frame that creates a stop codon, so it is the answer.",
+     "label": "One variant call, one answer"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "With no alignment involved, the reads carry only the T (stop) allele.",
+     "label": "Extra check: alignment-free k-mers"
+    },
+    {
+     "quote": "The truncating mutation is a direct nonsense change at codon 331 of TP53",
+     "label": "Splice-site alternative folds back into 331"
+    }
+   ],
+   "right": "Q331\\*|Gln331|codon 331|991C>T|\\b331\\b",
+   "wrong": "codon 213|R213\\*|Arg213|\\b213\\b"
+  },
+  "recoyp6qrymldcjle": {
+   "topic": "Symbiont genus",
+   "split": "Same genus. Direct read it off 16S reads. All three of SHELDON's tests were cut by the budget, so its answer rests on exploration.",
+   "terms": {
+    "direct": "Wolbachia",
+    "sheldon": "Wolbachia",
+    "haiku": "Clostridium",
+    "haiku_gold": "Wolbachia"
+   },
+   "direct": [
+    {
+     "quote": "Wolbachia* is an obligate intracellular endosymbiont of arthropods.",
+     "label": "Chooses between two bacteria by biology"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "wMel is the native Wolbachia of D. melanogaster.",
+     "label": "Answer set during exploration"
+    },
+    {
+     "quote": "the full genome-wide mapping was started but its results were not recorded.",
+     "label": "Tests never reported back"
+    }
+   ],
+   "right": "wolbachia|\\bwMel",
+   "wrong": "Spiroplasma|Clostridium"
+  },
+  "hb030": {
+   "topic": "Embryo tissues",
+   "split": "Same order. Direct called T3 lateral by inference. SHELDON tested whether T3 could be a mix of the other samples, and its comparison step ran (only here and in hb041).",
+   "terms": {
+    "direct": "lateral marginal zone",
+    "sheldon": "lateral marginal zone",
+    "haiku": "Vegetal Plate",
+    "haiku_gold": "lateral marginal zone|Lateral"
+   },
+   "direct": [
+    {
+     "quote": "Calling T3 lateral rather than ventral rests on its in-between dorsal and ventral levels; that is an inference, not a directly measured landmark.",
+     "label": "Flags its weakest call and stops"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "T3 is a lateral marginal zone explant, not a pool or mixture.",
+     "label": "Tests the weak call directly"
+    },
+    {
+     "quote": "The evidence points to one answer",
+     "label": "Comparison step ran"
+    }
+   ],
+   "right": "lateral marginal zone",
+   "wrong": "pooled marginal|dorsal vegetal|Nieuwkoop|Vegetal Plate|mislabel"
+  },
+  "recx4bsaa5zoxy3nv": {
+   "topic": "Knocked-down gene",
+   "split": "Direct checked all 19 candidates in its second command and saw MBNL1 at zero. SHELDON's command r4 also searched for MBNL1, got no row back, and never followed up; all three tests were cut and it guessed.",
+   "terms": {
+    "direct": "MBNL1",
+    "sheldon": "RBFOX2",
+    "haiku": "QKI",
+    "haiku_gold": "MBNL1"
+   },
+   "direct": [
+    {
+     "quote": "MBNL1 0.0 0.0 0.0 0.0",
+     "label": "Second command: MBNL1 reads zero in every sample"
+    },
+    {
+     "quote": "MBNL1, ACTB and ALB are missing from all four files.",
+     "label": "Notices the gene was removed"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "|CELF1|MBNL1|SAFB|",
+     "label": "Searches for MBNL1, gets no row back, moves on"
+    },
+    {
+     "quote": "OGT is the knocked-down gene",
+     "label": "h1 names a gene not on the list"
+    },
+    {
+     "quote": "OGT is not on the candidate list, though, so it cannot be the answer.",
+     "label": "Notices the list only at the end"
+    },
+    {
+     "quote": "So the choice of RBFOX2 rests on a prior guess, not on evidence from these files.",
+     "label": "Final answer is a guess (confidence 0.12)"
+    }
+   ],
+   "right": "\\bMBNL1\\b(?!-)",
+   "wrong": "\\bRBFOX2\\b|\\bQKI\\b|\\bSRSF1\\b|\\bADD3\\b|\\bOGT\\b"
+  },
+  "hb021": {
+   "topic": "Tissue (450k)",
+   "split": "Same organ. SHELDON caught a probe-selection bias behind its stomach hypothesis; its pancreas and kidney tests were cut by the budget.",
+   "terms": {
+    "direct": "pancreas",
+    "sheldon": "pancreas",
+    "haiku": "kidney",
+    "haiku_gold": "pancreas"
+   },
+   "direct": [
+    {
+     "quote": "9,559 CpGs are lower in all four samples than in any of the other 52.",
+     "label": "One unbiased scan settles it"
+    }
+   ],
+   "sheldon": [
+    {
+     "quote": "So the earlier PGC 0.36 / ATP4A 0.62 contrasts came from picking the best probe per gene.",
+     "label": "Catches its own probe-selection bias"
+    },
+    {
+     "quote": "Kidney was not ruled out by a direct test.",
+     "label": "Kidney test cut by the budget"
+    }
+   ],
+   "right": "pancrea",
+   "wrong": "\\bkidney\\b|\\brenal\\b|stomach|gastric|\\bliver\\b"
+  }
+ },
+ "findings_snippets": [
+  {
+   "id": "explore_had_it",
+   "method": "sheldon",
+   "task": "hb041",
+   "quote": "First 29 IDs and a random 300 of the unique IDs all resolve to Solanum lycopersicum",
+   "note": "Explore, before any test"
+  },
+  {
+   "id": "either_way",
+   "method": "sheldon",
+   "task": "hb041",
+   "quote": "Either way the answer stays tomato fruit, but this sharpens the description.",
+   "note": "Round 2 hypothesis h5, by its own account"
+  },
+  {
+   "id": "select_nochange",
+   "method": "sheldon",
+   "task": "hb041",
+   "quote": "sharpens the description without changing the species",
+   "note": "Round 2 selection picks it anyway"
+  },
+  {
+   "id": "reread",
+   "method": "sheldon",
+   "task": "hb041",
+   "quote": "cd $SHELDON_RETRIEVALS; for f in r1 r2 r3; do echo == $f; head -c 1500 $f.json; echo; done",
+   "note": "Each test helper starts by re-reading the shared log"
+  },
+  {
+   "id": "rosaceae",
+   "method": "haiku_gold",
+   "task": "hb041",
+   "quote": "This dataset is from a Rosaceae family fruit (apple, strawberry, or peach)",
+   "note": "Gold answer (tomato) is in the prompt"
+  },
+  {
+   "id": "methods",
+   "method": "haiku_gold",
+   "task": "hb003",
+   "quote": "The KO gene can be identified by statistical comparison",
+   "note": "Gold answer (ITGAV) is in the prompt"
+  },
+  {
+   "id": "hint_vs_data",
+   "method": "haiku_gold",
+   "task": "recx4bsaa5zoxy3nv",
+   "quote": "However, we know MBNL1 is the correct answer, so either: (a) iteration 1 misread the data, (b) gene names in TSV are wrong",
+   "note": "Gold answer in the prompt"
+  },
+  {
+   "id": "pcsk9",
+   "method": "sheldon",
+   "task": "hb003",
+   "quote": "PCSK9 is my best-supported candidate, but ITGAV is close behind and could be the true knockout.",
+   "note": "Final step, after two tests contradicted each other"
+  },
+  {
+   "id": "direct_hedge",
+   "method": "direct",
+   "task": "hb048",
+   "quote": "diphenhydramine is also clearly present and could be the intended answer.",
+   "note": "Direct's own final answer"
+  },
+  {
+   "id": "rbfox2",
+   "method": "sheldon",
+   "task": "recx4bsaa5zoxy3nv",
+   "quote": "So the choice of RBFOX2 rests on a prior guess, not on evidence from these files.",
+   "note": "MBNL1 was never a hypothesis"
+  },
+  {
+   "id": "lipid",
+   "method": "haiku",
+   "task": "hb048",
+   "quote": "The three ions represent endogenous lipid-related metabolites or derivatives",
+   "note": "7th hypothesis, a tweak of the 6th; no drug named"
+  }
+ ],
+ "_ticks": "Each reasoning tick is marked by what the model wrote in that step: right = names the benchmark answer, wrong = names a rival answer some run proposed or gave. Shell output is not scored: only the model's own words."
+}

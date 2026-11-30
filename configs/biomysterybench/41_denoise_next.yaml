@@ -1,0 +1,12 @@
+# Arm E (denoise) on the next three tasks, launched only if 40_denoise.yaml
+# improved on at least one of hb003, hb048, recx4. Same settings as 40.
+#   recsvhviava5okg19   top SBS signature: pooled vs per-sample analysis flips
+#                       SBS3 / SBS5 (Mete's exp179: SHELDON chose by convention, 0/3)
+#   hb028               shared disease: tissues disagree (soleus discordant),
+#                       weak p-values; tests independent confirmation
+#   hb041               fruit species: every arm solved it; checks denoise does no harm
+extends: 40_denoise.yaml
+
+tag: bmb-e-denoise-next
+tasks: recsvhviava5okg19,hb028,hb041
+notes: BioMysteryBench arm E (denoise), Haiku 5.5 with thinking, $1 cap, recsvh, hb028, hb041.

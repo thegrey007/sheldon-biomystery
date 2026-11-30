@@ -1,0 +1,15 @@
+# ORCA-bench, SHELDON with an explore that does not look: 096_orca_published_sheldon.yaml
+# with one switch changed. `explore_looks: false`: explore is offered no tools,
+# and its prompt drops the line telling it to look at the environment before it
+# proposes. It still maps both spaces and reads the state of earlier rounds.
+#
+#   sheldon run -c configs/experiments/109_orca_ablation_explore_without_tools.yaml --tag <tag>
+extends: ./096_orca_published_sheldon.yaml
+
+effort: default      # no effort is sent; the model runs at its own default
+
+params:
+  network_jail: true   # the task's stack and the model, nothing else
+  web_tools: false
+  finalize: ranked
+  explore_looks: false

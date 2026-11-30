@@ -1,0 +1,29 @@
+# Arm 3 + fixes (51_contenders_fixed.yaml) with the picker rebuilt, on the two tasks where config 52
+# tested nothing (its picker counted only "must" entries and the model wrote none).
+#
+#   expect_grades        now strong / lean (was must / likely): a robust miss on strong removes, on
+#                        lean it is a strike (likely_strikes: 2 from different claims remove). A
+#                        claims form using only one level is sent back once.
+#   contender_set        the writer writes n_claims (12); a piece left out of a claim predicts
+#                        nothing; a live piece no claim covers is sent back once; code picks the set
+#                        of contender_k (8) claims expected to remove the most pieces (greedy, each
+#                        claim credited only for pieces the earlier picks are unlikely to remove).
+#   contender_odds       equal: every live piece is equally likely to be the answer (this run).
+#                        54_contenders_set_evidence.yaml is the same with odds from robust results.
+#   expects_check off    it can only downgrade, which pushed config 52 to all-likely.
+#   denoise_max_findings 12, so 8 results a round fit one check.
+extends: 51_contenders_fixed.yaml
+
+tag: bmb-e-set-equal
+tasks: hb048,hb028
+max_rounds: 5
+concurrency: 2
+notes: BioMysteryBench arm 3 + fixes, strong/lean grades, set picker (8 of 12 claims), equal odds; 5 rounds; hb048 + hb028.
+
+params:
+  contender_set: true
+  contender_odds: equal
+  contender_k: 8
+  n_claims: 12
+  expects_check: false
+  denoise_max_findings: 12

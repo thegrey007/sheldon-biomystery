@@ -1,0 +1,14 @@
+# The ten problems on Haiku 4.5 (base_haiku45.yaml): what arms B/C/D ran on.
+# 10_tasks.yaml is the same set on the current default. The ten problems: Shreya's 8 problems (exp097/098) plus two
+# from Mete's exp179 where SHELDON loses on the decision step, not on tools:
+#   hb028   rejected an answer on some evidence, then ignored the same evidence
+#           against its own pick (SHELDON 1/3, direct 0/14 in exp179)
+#   recsvhviava5okg19   SBS3 vs SBS5; SHELDON 0/3, direct 1/5, and its wrong runs
+#           reached the right hypothesis late
+# One run per problem per arm. The cache stays on: with a single run it only
+# makes a crashed run resume for free.
+extends: base_haiku45.yaml
+
+tasks: >-
+  hb041,hb048,hb003,recn4p43tkgazjeqy,recoyp6qrymldcjle,hb030,
+  recx4bsaa5zoxy3nv,hb021,hb028,recsvhviava5okg19

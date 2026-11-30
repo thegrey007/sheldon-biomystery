@@ -1,0 +1,10 @@
+# Arm D: arm C (observations attached, no verdicts shown) plus assumption tags:
+# each observation sits under its hypothesis with the assumptions its reading
+# rests on, and no verdict -- the 2026-11-20 meeting's version.
+extends: 10_tasks_haiku45.yaml
+
+tag: bmb-d-attached-assumptions
+
+params:
+  observations: attached
+  assumptions: true

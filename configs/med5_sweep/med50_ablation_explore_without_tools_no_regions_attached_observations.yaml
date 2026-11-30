@@ -1,0 +1,16 @@
+# DiagnosisArena ablation on the codex round (med50_codexround_schema_message.yaml,
+# the control: 50 tasks, batched candidate analysis, comparative analysis and
+# exploit in the codex session, explore and select in the harness).
+# All three removals together: explore is offered no tools (and is not told to
+# look before it proposes); no regions or axes, for hypotheses or observations;
+# no separate list of observations, each one filed under the hypothesis it was
+# found for.
+extends: ./med50_codexround_schema_message.yaml
+
+tag: med50-abl-explore-without-tools-no-regions-attached
+
+params:
+  explore_looks: false
+  hypothesis_regions: false
+  observation_regions: false
+  observations: attached

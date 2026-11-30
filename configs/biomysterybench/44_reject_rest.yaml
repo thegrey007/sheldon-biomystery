@@ -1,0 +1,8 @@
+# Fixes 1-4 (43_reject.yaml) on the other five arm E tasks, so arm E with all
+# four fixes has one run on each of the six (recx4 is in 43_reject.yaml).
+# Same params as 43, so the same method; a different tag, so its own folder.
+extends: 43_reject.yaml
+
+tag: bmb-e-reject-rest
+tasks: hb003,hb048,recsvhviava5okg19,hb028,hb041
+notes: BioMysteryBench arm E with fixes 1-4, Haiku 5.5, $1 cap, the five tasks other than recx4.

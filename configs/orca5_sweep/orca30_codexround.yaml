@@ -1,0 +1,42 @@
+# The codex round (orca5_codexround.yaml: batched config 2, session_all_tools,
+# round_in_codex) on the 30 ORCA tasks of 095. Scenario clock working.
+extends: ./orca5_codexround.yaml
+
+tag: orca30-codexround
+
+tasks: >-
+  38b393f4b9fee541,
+  d6-big-productcatalogfailure-on-05-easy_ttd1440m_day_same-day,
+  d1-i2-adfailure-on-03-easy_ttd480m_period_same-period,
+  d5-d4dep-cartfailure-on-03-easy_ttd480m_period_same-period,
+  d4-d3dep-productcatalogfailure-on-11-easy_ttd15m_at_off+10m,
+  d2-d1dep-cartfailure-on-05-easy_ttd60m_at_off+10m,
+  d2-cc1-admanualgc-on-03-easy_ttd480m_range30m_off+60m,
+  d5-ic2-adfailure-on-04-easy_ttd480m_range30m_off+60m,
+  d1-i2-adfailure-on-univ00-universal_ttd480m_period_same-period,
+  d5-ic2-imageslowload-on-univ00-universal_ttd480m_period_previous-period,
+  d2-d1dep-paymentfailure-50-univ00-universal_ttd480m_period_same-period,
+  d3-d2dep-productcatalogfailure-on-univ00-universal_ttd480m_at_off+10m,
+  d2-cc1-adfailure-on-univ00-universal_ttd480m_at_off+10m,
+  d3-d2dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d5-d4dep-paymentunreachable-on-univ00-universal_ttd15m_at_off+10m,
+  d5-d4dep-paymentfailure-10-univ00-universal_ttd480m_range30m_off+10m,
+  d1-n1-loadgeneratorfloodhomepage-on-univ00-universal_ttd60m_range30m_off+10m,
+  d6-big-cartfailure-on-univ00-universal_ttd480m_range30m_off+60m,
+  d4-d3dep-paymentfailure-50-univ00-universal_ttd60m_range30m_off+10m,
+  d4-d3dep-paymentfailure-10-01-hard_ttd1440m_day_same-day,
+  d2-cc1-adfailure-on-01-hard_ttd1440m_day_same-day,
+  d2-d1dep-cartfailure-on-00-hard_ttd480m_period_same-period,
+  d2-d1dep-paymentfailure-50-01-hard_ttd1440m_day_same-day,
+  d6-big-paymentfailure-50-01-hard_ttd480m_period_same-period,
+  d6-big-productcatalogfailure-on-01-hard_ttd15m_at_off+10m,
+  d1-c1-admanualgc-on-00-hard_ttd60m_at_off+10m,
+  23c5cb27fee69d1e,
+  d4-d3dep-paymentfailure-50-02-hard_ttd60m_range30m_off+10m,
+  d3-d2dep-productcatalogfailure-on-00-hard_ttd480m_range30m_off+10m,
+  d5-d4dep-paymentunreachable-on-00-hard_ttd480m_range30m_off+60m
+
+params:
+  benchmark_opts:
+    port_base: 30700
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-30-codexround

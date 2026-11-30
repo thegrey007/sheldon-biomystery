@@ -1,0 +1,3 @@
+{"method": "haiku", "task": "recn4p43tkgazjeqy", "answer_first_supported_at": null,
+ "evidence": ["No output shows a truncating variant or indel near codon 331 (mRNA ~1133-1135 on NM_000546.6); grep of outputs finds no variant/indel call in that region.", "Rejected: later pileup/variant tables (e.g. high-frequency variants, clipping clusters) are all at mRNA positions 2074-2364 (3' UTR), and the agent answered 213."],
+ "notes": "Agent mapped to the mRNA and chased UTR-region artefacts; never surfaced evidence for codon 331."}

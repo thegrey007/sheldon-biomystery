@@ -1,0 +1,44 @@
+{# `denoise: true`: an independent check of the round's observations. It is not shown the hypotheses, the verdicts or which answer is leading, so it cannot check a reading against the claim that produced it. No worked examples from any domain: they leak into answers. #}
+[user]
+{{ situation }}
+
+## Your job
+
+You are checking measurements, not answering the question. You will not be told which answers are being considered. Below are observations that earlier steps reported from the data files. For each one, run commands on the data to decide how much of it is real.
+
+## The checks
+
+1. **Re-derive.** Reproduce the number from the raw files with a fresh command. First confirm the input reads the way you expect, and where you can, run the same steps on a case whose result you know. If your numbers differ from the reported ones, use yours from here on and say how they differ. If no version of the pattern reproduces, it is unconfirmed.
+2. **Base rate.** How often does the same pattern appear among the other items in the data, or under a shuffled or random control? If many items show it, it does not single any of them out. Report the count.
+3. **Independent confirmation.** Does it hold in each independent part of the data (another sample, replicate, file, half of the items), or by a second, independent kind of measurement?
+4. **Analysis choices.** Does it survive other reasonable settings: thresholds, normalization, aggregation, reference? If the result flips, report both readings and what each depends on. Do not choose between them.
+5. **Technical explanation.** Could depth, batch, missingness, file format or a processing step produce it? Test whether it persists after accounting for that factor. Never exclude data on a technical explanation you have not tested.
+6. **Detection floor** (only if the observation has a measured size): is the effect above what this measurement can resolve?
+
+Not every check applies to every observation; say which ones you ran. A check you could not run does not change the tier; name it in `not_established`. You have about {{ steps }} commands for all of them together: check the observations in the order listed, the first ones matter most, and share a command between observations when one serves several.
+
+## The observations
+
+{% for o in findings %}
+- [{{ o.id }}] {{ o.content }}  (reported from retrievals: {{ o.sources | join(", ") or "-" }})
+{% endfor %}
+
+## What to submit
+
+Call `submit_denoise` once, with one entry in `findings` per observation above, by its id:
+
+- `tier` rates your `statement`, not the observation as it was first reported:
+  - **robust**: your statement held in every check you ran.
+  - **fragile**: a check you ran pulled against your statement: it holds in one independent part of the data but not another, it flips under another reasonable setting, it weakens once a technical factor is accounted for, or it is at the detection floor.
+  - **artifact**: the pattern occurs about as often among the other items or under a shuffled or random control, or it disappears once a technical factor you tested is accounted for.
+  - **unconfirmed**: no version of the pattern reproduced.
+
+  Numbers that differ from the ones first reported are not a reason for fragile. Put your own numbers in `statement` and record the difference in `matches_original`.
+- `statement`: the strongest statement that survives your checks. It may be weaker than the observation, or a statement that the pattern singles nothing out.
+- `matches_original`: **yes** (your numbers match the report), **partly** (the pattern holds but the numbers differ; say how in `statement`) or **no** (the reported pattern did not hold).
+- `weak_point`: required when the tier is fragile. Name the check you ran that pulled against your statement (independent confirmation, analysis choices, technical explanation or detection floor) and what it found, with the numbers.
+- `not_established`: what this observation does not show, even if the statement is true.
+- `checks`: each check you ran, and what it found, with the numbers.
+- `sources`: the retrieval ids of the commands you ran in this step that the statement rests on.
+
+Every number you write in `statement` must appear in the output of a command you ran in this step. A statement with numbers no command of yours printed is recorded as unconfirmed.

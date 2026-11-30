@@ -1,0 +1,24 @@
+# Arm 3 (contender loop, 8 rounds) with the fixes for its two failure patterns, on hb048 and
+# hb028 (where they hit) and recx4 (MBNL1 must still survive).
+#
+#   contender_kinds: 4    every piece names its kind (family, class or mechanism); each group must
+#                         span at least 4 kinds with none over half (hb048 listed 20 sulfonamides).
+#   contender_widen       a group down to one named piece plus "none of these", or hit by a robust
+#                         result against every piece, is reopened for pieces of new kinds.
+#   expect_grades         expectations are must / likely; a robust miss on must removes at once,
+#                         on likely it is a strike, and likely_strikes (2) from different claims
+#                         remove (hb028's diabetes was removed twice on one guessed expectation).
+#   expects_check         a no-tools call before any test downgrades must entries a piece does not
+#                         require to likely.
+extends: 50_contenders_rest.yaml
+
+tag: bmb-e-contenders-fixed
+tasks: hb048,hb028,recx4bsaa5zoxy3nv
+notes: BioMysteryBench arm 3 + kinds, widen, graded expectations, expects check; 8 rounds, Haiku 5.5, $1 cap, hb048 + hb028 + recx4.
+
+params:
+  contender_kinds: 4
+  contender_widen: true
+  expect_grades: true
+  expects_check: true
+  likely_strikes: 2

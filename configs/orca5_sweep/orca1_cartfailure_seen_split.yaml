@@ -1,0 +1,15 @@
+# orca5hard_codexround_all_h5_seen_split.yaml on one task: the hard
+# cartfailure task (7 gold rubrics), where the run before it saw the
+# paymentFailure evaluations during explore and recorded nothing.
+extends: ./orca5hard_codexround_all_h5_seen_split.yaml
+
+tag: orca1-cartfailure-seen-split
+concurrency: 1
+
+tasks: d6-big-cartfailure-on-univ00-universal_ttd480m_range30m_off+60m
+
+params:
+  benchmark_opts:
+    max_stacks: 1
+    port_base: 31500
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-1-cartfailure-seen-split

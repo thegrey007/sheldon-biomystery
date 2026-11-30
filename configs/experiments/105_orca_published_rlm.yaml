@@ -1,0 +1,28 @@
+# ORCA-bench in the setting the paper reports, with a Recursive Language Model
+# as the agent: the same thirty tasks, instruction, stacks, clock and grading
+# as 095_orca_published_codex.yaml, which this extends.
+#
+# The engine is `rlm_tools`: RLM's REPL is given the task's shell as a
+# function, so the model investigates by writing code that calls it. It runs
+# in the task's sandbox under the network jail, in a python that has the
+# `rlms` package -- this one, or `engine_params.rlm_python`.
+#
+# Five dollars and an hour per task, like the other arms; RLM's own limits
+# are its defaults. `system_note: mechanism` appends one sentence to RLM's
+# system prompt saying that actions are written as ```repl``` blocks: without
+# it a model used to function calling plans, or says it has no tools, and
+# never writes one.
+extends: ./095_orca_published_codex.yaml
+engine: rlm_tools
+# No reasoning effort is asked for; the model runs at its default.
+effort: default
+max_usd: 5.0
+params:
+  # The agent's commands reach the task's services and the model, nothing else.
+  # This engine does not run without it.
+  network_jail: true
+  engine_params:
+    max_iterations: 30
+    max_depth: 1
+    max_concurrent_subcalls: 4
+    system_note: mechanism

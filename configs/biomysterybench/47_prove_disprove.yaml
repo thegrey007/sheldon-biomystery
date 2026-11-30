@@ -1,0 +1,23 @@
+# Arm 1: every hypothesis carries a proving and a disproving test, on recx4 (gold MBNL1) and hb028,
+# on top of fixes 1-4 (43_reject.yaml) and fix 5's shelf and denoise-order changes:
+#
+#   prove_disprove: true      each hypothesis is proposed with a prover (a test and the result that
+#                             would show it right) and a disprover (a test and the result that would
+#                             show it wrong); candidate analysis must run both for every hypothesis it
+#                             tests, and each result is filed as an observation (tiered, judged).
+#   predictions: false        the tests replace the if/then predictions of fixes 1-3.
+#   set_aside_cooldown: 0     a shelved hypothesis can be revived the next round.
+#   denoise_after_comparative the round's denoise check runs after comparative analysis.
+#
+# 48_atomic.yaml is the same with atomic: true (arm 2).
+extends: 43_reject.yaml
+
+tag: bmb-e-prove
+tasks: recx4bsaa5zoxy3nv,hb028
+notes: BioMysteryBench arm E, fixes 1-4 + prover/disprover tests on every hypothesis, no shelf cooldown, denoise after comparative; Haiku 5.5, $1 cap, recx4 + hb028.
+
+params:
+  prove_disprove: true
+  predictions: false
+  set_aside_cooldown: 0
+  denoise_after_comparative: true

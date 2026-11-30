@@ -1,0 +1,14 @@
+# orca5hard_codexround_all_h5.yaml with explore_sources: from round 2 the
+# explore message ends by naming where the round's hypotheses come from --
+# newer observations no current hypothesis covers, new or untested regions,
+# and combinations of hypotheses -- in place of the least-explored-region and
+# must-combine lines. The only difference from that run.
+extends: ./orca5hard_codexround_all_h5.yaml
+
+tag: orca5hard-codexround-all-h5-sources
+
+params:
+  explore_sources: true
+  benchmark_opts:
+    port_base: 31200
+    stack_workroot: /tmp/harshitj/sheldon-orca-stacks-hard-all-h5-sources
