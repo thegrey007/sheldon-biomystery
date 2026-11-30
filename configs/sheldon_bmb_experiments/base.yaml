@@ -36,8 +36,12 @@ max_rounds: null
 max_calls: null
 max_usd: 10
 max_seconds: 14400
-# Ten tasks; a handful of alignments at once is what a laptop's Docker VM holds.
-concurrency: 4
+# One task at a time, so no trial's alignments compete with another's for the
+# Docker VM's cores and memory and every wall-clock figure is comparable.
+concurrency: 1
+# Off so a repeated trial samples the model again instead of replaying the first
+# one's responses. Repeat a trial under a new tag: `run -c ... --tag exp097-t2`.
+cache: false
 
 tag: exp095
 notes: >-
@@ -58,6 +62,16 @@ params:
   probes: []
   benchmark_opts:
     isolate: true
-    proxy: http://127.0.0.1:8888
+    # The shell's only network is a per-task proxy that lets through the task's
+    # allowed_domains (plus PACKAGE_HOSTS) and logs every URL for the judge.
+    egress: true
+    package_hosts: true
+    # hb010's question with examples that are not its answer, in place of
+    # upstream's (16S, 18S, ITS), which are. `meta.question_replaced` marks it.
+    questions:
+      hb010: >-
+        What amplicon sequencing primer(s) was/were used to characterize the microbial
+        community of this dataset? List the target marker gene region(s) (e.g., 12S,
+        trnL, rbcL) used for amplicon sequencing.
     judge_model: claude-opus-5.5
     shell_timeout: 1800

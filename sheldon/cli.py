@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -418,6 +419,37 @@ def cmd_log(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_spend(args: argparse.Namespace) -> int:
+    """What this machine has spent on each provider key, from the spend ledger."""
+    from sheldon.core import spend  # noqa: PLC0415
+    from sheldon.core.io import runs_root  # noqa: PLC0415
+
+    if args.import_runs:
+        api_key = os.environ.get("OPENAI_API_KEY")
+        base_url = os.environ.get("OPENAI_BASE_URL")
+        for run_dir in sorted(p for p in runs_root().iterdir() if (p / "traces").is_dir()):
+            written = spend.import_run_spend(run_dir, api_key, base_url)
+            print(f"{run_dir.name}: {written} rows" if written else f"{run_dir.name}: already in the ledger")
+    summary = spend.summarize_spend(since=args.since)
+    if not summary["by_key"]:
+        print(f"no spend recorded in {spend.ledger_path()}")
+        return 0
+    current = spend.key_fingerprint(os.environ.get("OPENAI_API_KEY"))
+    for key, total in sorted(summary["by_key"].items()):
+        label = " (OPENAI_API_KEY)" if key.startswith(current + "@") else ""
+        print(f"key {key}{label}: ${total:.2f} over {summary['calls'][key]} calls")
+        if args.cap_usd is not None:
+            print(f"  {100 * total / args.cap_usd:.1f}% of the ${args.cap_usd:.2f} cap; other users of the key are not counted")
+        for (k, model), cost in sorted(summary["by_model"].items()):
+            if k == key:
+                print(f"  {model:30s} ${cost:8.2f}")
+        for (k, day), cost in sorted(summary["by_day"].items()):
+            if k == key:
+                print(f"  {day:30s} ${cost:8.2f}")
+    print(f"ledger: {spend.ledger_path()}")
+    return 0
+
+
 def cmd_failures(args: argparse.Namespace) -> int:
     for row in report_mod.failures(args.run_id, limit=args.limit):
         print(json.dumps(row, indent=2, default=str))
@@ -460,8 +492,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--seed", type=int, default=None)
     s.add_argument("--model", default=None)
     s.add_argument("--effort", default=None, choices=["low", "medium", "high", "xhigh", "max"])
-    s.add_argument("-e", "--engine", default=None, help="toolloop | simple | react | codex")
-    s.add_argument("--provider", default=None, choices=["auto", "anthropic", "openai"])
+    s.add_argument("-e", "--engine", default=None, help="toolloop | simple | react | codex | claude-cli")
+    s.add_argument("--provider", default=None, choices=["auto", "anthropic", "openai", "openai-responses", "claude-cli"])
     s.add_argument("--rounds", type=int, default=None, help="max loop rounds per task")
     s.add_argument("--max-usd", type=float, default=None, dest="max_usd", help="budget per task")
     s.add_argument("--max-calls", type=int, default=None, dest="max_calls",
@@ -513,6 +545,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--serve", type=int, nargs="?", const=8001, metavar="PORT",
                    help="serve it on localhost:PORT (default 8001); required to read bodies")
     s.set_defaults(fn=cmd_log)
+
+    s = sub.add_parser("spend", help="what this machine spent on each provider key")
+    s.add_argument("--since", help="ISO date (UTC); leave out earlier calls")
+    s.add_argument("--cap-usd", type=float, help="the key's cap, to show this machine's share of it")
+    s.add_argument("--import-runs", action="store_true",
+                   help="add the runs that finished before the ledger existed, charged to OPENAI_API_KEY")
+    s.set_defaults(fn=cmd_spend)
 
     s = sub.add_parser("failures", help="worst-scoring tasks in a run, with trace paths")
     s.add_argument("run_id")

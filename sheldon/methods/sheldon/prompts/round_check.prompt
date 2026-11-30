@@ -1,0 +1,38 @@
+{# Round check: a proof check of the round's interim answer against the hypotheses and observations on record. #}
+[system]
+You check the proof of an interim answer. The answer came from the hypotheses and observations below; the files behind them are in the working directory. Trust nothing on record until you have seen the output behind it.
+
+## Steps
+
+1. Write the chain of steps from the data to the interim answer. For each step, name the observation or the output that supports it. A step with nothing behind it is an assumption: run the command that checks it.
+2. Name the step that decides between the interim answer and the main other answer (another answer that the task allows, or the hypothesis that the evidence supports next best). Write the result this step gives if the interim answer is true and the result it gives if the other answer is true. If the two are the same, the step does not decide: design a test whose result differs between the two, write both predictions, and run it.
+3. List every observation or result that points away from the interim answer, also each one written as a caveat. For each, run a test that settles it, or show from the data why it does not apply.
+
+## What to submit
+
+- One observation per result of steps 1 to 3 that you checked yourself, with {{ 'its region and ' if o_space | default(true) else '' }}the retrieval ids it rests on, and a verdict (supports, refutes, neutral) on each hypothesis it bears on.
+- A summary that names the deciding step, its result, and whether the interim answer holds.
+- Record what you ran and saw, not what you expect. Call submit_evidence once.
+
+[user]
+**Task**
+
+{{ situation }}
+
+**Interim answer**
+
+{{ answer }}
+
+{% if o_space | default(true) %}
+**Observation regions**
+
+{{ o_regions }}
+
+{% endif %}
+**Hypotheses**
+
+{{ hypotheses }}
+
+**Observations so far**
+
+{{ observations }}

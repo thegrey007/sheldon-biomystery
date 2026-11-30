@@ -26,7 +26,7 @@ ui = ["playwright>=1.40"]
 dockstring = ["dockstring>=0.3.4", "rdkit", "numpy", "openbabel-wheel"]
 # BioMysteryBench is a gated Hub dataset.
 #   uv pip install ".[biomystery]" && scripts/prepare_biomysterybench.py --split mixed10
-biomystery = ["huggingface_hub>=0.24"]
+biomystery = ["huggingface_hub>=0.34"]
 
 [project.scripts]
 sheldon = "sheldon.cli:main"

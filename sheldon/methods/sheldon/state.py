@@ -23,10 +23,19 @@ from typing import Any
 
 PENDING, TESTED, SHELVED = "pending", "tested", "shelved"
 RELATIONS = ("supports", "refutes", "neutral")
+#: what a stage is shown in place of the shared list under `observations: attached`
+ATTACHED_NOTE = "(each hypothesis lists its own evidence above; there is no shared list)"
 
 
 def _key(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
+
+
+def render_prediction(pred: dict[str, Any]) -> str:
+    """A prediction of a measured test as one phrase, for example `< -1` or `between 0.2 and 0.5`."""
+    if pred.get("op") == "between":
+        return f"between {pred.get('value', '')} and {pred.get('high', '')}"
+    return f"{pred.get('op', '')} {pred.get('value', '')}"
 
 
 @dataclass
@@ -100,6 +109,17 @@ class State:
         self.seed_score: float | None = None
         #: round -> ids of the hypotheses whose local test ended in it
         self.tested_by_round: dict[int, list[str]] = {}
+        #: every measured test, in order (`measured_tests.py`): keys, predictions, values, outcomes
+        self.measured: list[dict[str, Any]] = []
+        #: `observations: attached`: no shared list and no evidence map. Every observation is filed on exactly
+        #: one hypothesis and shown only under it, as content and sources: no id, region, verdict, reason or
+        #: support/refute count reaches a stage, and the ranking does not use them. One judged against k
+        #: hypotheses is filed as k copies. The verdict is still recorded: it is what files an observation
+        #: on a hypothesis. Set by the method from its param, after any resume.
+        self.attached: bool = False
+        #: `observation_regions: false`, or `observations: attached`: no observation map. Observations are
+        #: filed without a region.
+        self.o_space: bool = True
 
     # -- regions ---------------------------------------------------------------
 
@@ -258,10 +278,11 @@ class State:
         return [h for h in self.of(SHELVED) if stagnating or round_i - h.touched >= cooldown]
 
     def ranked(self) -> list[Hypothesis]:
-        """Every hypothesis ever tested, best first: score, then evidence."""
-        def key(h: Hypothesis) -> tuple[float, int]:
-            sup, ref = self.counts(h.id)
-            return (h.best if h.best is not None else float("-inf"), sup - ref)
+        """Every hypothesis ever tested, best first: score, then the measured-test score, then evidence --
+        which is nothing under `attached`, where there is no evidence map to count."""
+        def key(h: Hypothesis) -> tuple[float, float, int]:
+            sup, ref = (0, 0) if self.attached else self.counts(h.id)
+            return (h.best if h.best is not None else float("-inf"), self.measured_score(h.id), sup - ref)
         tested = [h for h in self.hypotheses.values() if h.status != PENDING or h.scores]
         return sorted(tested, key=key, reverse=True)
 
@@ -310,7 +331,7 @@ class State:
         if o is None:
             o = Observation(
                 id=self._next("o", self.observations), content=content.strip(),
-                region=self.place("o", region, round_i), round=round_i, origin=origin,
+                region=self.place("o", region, round_i) if self.o_space else "", round=round_i, origin=origin,
             )
             self.observations[o.id] = o
         o.sources = list(dict.fromkeys([*o.sources, *sources]))
@@ -319,6 +340,117 @@ class State:
             if hid in self.hypotheses and rel in RELATIONS:
                 o.verdicts[hid] = {"relation": rel, "why": v.get("why", "")}
         return o
+
+    def observe_all(
+        self, content: str, region: str, sources: list[str], round_i: int, origin: str,
+        verdicts: list[dict[str, str]] | None = None, owner: str = "",
+    ) -> tuple[list[Observation], int]:
+        """File what a stage found, as the run keeps observations. Returns the observations filed and how
+        many extra copies a split made.
+
+        Shared (the default): one observation, as `observe` files it.
+        Attached: one observation per hypothesis it has a verdict on, each holding only that verdict, so no
+        observation is shown under two hypotheses. A finding with no verdict goes to `owner` (the hypothesis
+        whose candidate analysis filed it) as neutral; with no owner it is dropped."""
+        if not self.attached:
+            o = self.observe(content, region, sources, round_i, origin, verdicts)
+            return ([o] if o is not None else []), 0
+        valid = [v for v in (verdicts or [])
+                 if v.get("hypothesis", "") in self.hypotheses and v.get("relation", "") in RELATIONS]
+        valid = list({v["hypothesis"]: v for v in valid}.values())
+        if not valid and owner in self.hypotheses:
+            valid = [{"hypothesis": owner, "relation": "neutral", "why": ""}]
+        filed = [o for v in valid
+                 if (o := self._observe_attached(content, region, sources, round_i, origin, v)) is not None]
+        return filed, max(0, len(filed) - 1)
+
+    def _observe_attached(self, content: str, region: str, sources: list[str], round_i: int,
+                          origin: str, verdict: dict[str, str]) -> Observation | None:
+        """One hypothesis's copy of a finding. A repeat on the same hypothesis folds into it; on another
+        hypothesis it does not."""
+        if not content.strip():
+            return None
+        hid, k = verdict["hypothesis"], _key(content)
+        o = next((x for x in self.observations.values() if _key(x.content) == k and hid in x.verdicts), None)
+        if o is None:
+            o = Observation(
+                id=self._next("o", self.observations), content=content.strip(),
+                region=self.place("o", region, round_i) if self.o_space else "", round=round_i, origin=origin,
+            )
+            self.observations[o.id] = o
+        o.sources = list(dict.fromkeys([*o.sources, *sources]))
+        o.verdicts = {hid: {"relation": verdict["relation"], "why": verdict.get("why", "")}}
+        return o
+
+    def attached_to(self, hid: str) -> list[Observation]:
+        """The observations filed on `hid`."""
+        return [o for o in self.observations.values() if hid in o.verdicts]
+
+    def measured_counts(self, hid: str) -> tuple[int, int]:
+        """Predictions of `hid` that held and that did not, among those that count (measured_tests.scored), in
+        measured tests whose verdicts count."""
+        held = failed = 0
+        for test in self.measured:
+            if not test.get("counted"):
+                continue
+            for ok in (test.get("scored") or {}).get(hid, {}).values():
+                held += bool(ok)
+                failed += not ok
+        return held, failed
+
+    def measured_score(self, hid: str) -> float:
+        """(held + 1) / (held + failed + 2): 0.5 for a hypothesis that no measured test has decided."""
+        held, failed = self.measured_counts(hid)
+        return (held + 1) / (held + failed + 2)
+
+    def measured_order(self, last_test_only: bool = False) -> list[Hypothesis]:
+        """The hypotheses whose counted predictions held more often than not, best first: by the measured-test
+        score, then by the number that held. With `last_test_only`, only those that the last counted test asked
+        for predictions, so that no score that stopped at an earlier test ranks against later ones."""
+        def key(h: Hypothesis) -> tuple[float, int]:
+            return (self.measured_score(h.id), self.measured_counts(h.id)[0])
+        better = [h for h in self.hypotheses.values() if self.measured_score(h.id) > 0.5]
+        if last_test_only:
+            last = next((t for t in reversed(self.measured) if t.get("counted")), {})
+            better = [h for h in better if h.id in (last.get("predictions") or {})]
+        return sorted(better, key=key, reverse=True)
+
+    def measured_leaders(self) -> list[Hypothesis]:
+        """The first of `measured_order`, with any that tie with it on score and held count."""
+        order = self.measured_order()
+        if not order:
+            return []
+        top = (self.measured_score(order[0].id), self.measured_counts(order[0].id)[0])
+        return [h for h in order if (self.measured_score(h.id), self.measured_counts(h.id)[0]) == top]
+
+    def render_measured(self) -> str:
+        """Each measured test: its keys and values, every prediction and whether it held, then the scores."""
+        if not self.measured:
+            return ""
+        lines = []
+        for test in self.measured:
+            gate = "" if test.get("counted") else f" (verdicts not counted: {test.get('why_not_counted', '')})"
+            lines.append(f"- Test of round {test['round']}{gate}")
+            for key in test.get("keys", []):
+                name = key["name"]
+                value = test.get("values", {}).get(name, "(not measured)")
+                tag = "decides" if name in test.get("deciding", []) else "decides nothing"
+                lines.append(f"  - {name} = {value}  ({tag}; {key.get('definition', '')[:200]})")
+                for hid, preds in (test.get("predictions") or {}).items():
+                    for pred in preds:
+                        if pred.get("key") != name:
+                            continue
+                        ok = (test.get("outcome") or {}).get(hid, {}).get(name)
+                        mark = "held" if ok else "did not hold" if ok is False else "not decided"
+                        lines.append(f"    - {hid} predicted {render_prediction(pred)}: {mark}")
+        scored = sorted({hid for t in self.measured for hid in (t.get("predictions") or {})},
+                        key=lambda hid: -self.measured_score(hid))
+        lines.append("- Measured-test score, (held + 1) / (held + failed + 2):")
+        for hid in scored:
+            held, failed = self.measured_counts(hid)
+            statement = self.hypotheses[hid].statement[:160] if hid in self.hypotheses else ""
+            lines.append(f"  - {hid} {self.measured_score(hid):.2f} ({held} held, {failed} did not): {statement}")
+        return "\n".join(lines)
 
     def counts(self, hid: str) -> tuple[int, int]:
         sup = sum(1 for o in self.observations.values() if o.verdicts.get(hid, {}).get("relation") == "supports")
@@ -398,8 +530,11 @@ class State:
             lines.append(f"  - refines {h.parent}")
         if h.scores:
             lines.append(f"  - scores: {', '.join(f'{s:.4g}' for s in h.scores)} (best {h.best:.4g})")
-        if sup or ref:
+        if (sup or ref) and not self.attached:
             lines.append(f"  - evidence: {sup} supporting, {ref} refuting")
+        if self.attached:
+            for o in self.attached_to(h.id):
+                lines.append(f"  - {o.content}  [sources {', '.join(o.sources) or '-'}]")
         if h.metrics:
             shown = ", ".join(f"{k}={v:.4g}" for k, v in sorted(h.metrics.items()))
             lines.append(f"  - metrics of its best artifact: {shown}")
@@ -438,15 +573,18 @@ class State:
         return "\n".join(self.render_hypothesis(h) for h in hs) or "(none)"
 
     def render_observation(self, o: Observation) -> str:
-        where = f"region `{o.region}`" if o.region else "unplaced"
-        lines = [f"- [{o.id}] {o.content}  [{where}, sources {', '.join(o.sources) or '-'}]"]
+        where = (f"region `{o.region}`, " if o.region else "unplaced, ") if self.o_space else ""
+        lines = [f"- [{o.id}] {o.content}  [{where}sources {', '.join(o.sources) or '-'}]"]
         for hid, v in o.verdicts.items():
             lines.append(f"  - {v['relation']} {hid}: {v['why']}")
         return "\n".join(lines)
 
     def render_evidence(self, hids: list[str]) -> str:
         """For each hypothesis, the observations that support or refute it,
-        each with the verdict's reason and the observation itself."""
+        each with the verdict's reason and the observation itself. Attached: each hypothesis already carries
+        its evidence, so this says where it is."""
+        if self.attached:
+            return ATTACHED_NOTE
         blocks = []
         for hid in hids:
             h = self.hypotheses.get(hid)
@@ -466,7 +604,14 @@ class State:
         return "\n".join(blocks) or "(none)"
 
     def render_observations(self) -> str:
+        if self.attached:
+            return ATTACHED_NOTE
         return "\n".join(self.render_observation(o) for o in self.observations.values()) or "(none yet)"
+
+    def render_attached_plain(self, h: Hypothesis) -> str:
+        """A hypothesis and what was filed on it, content only: no status, counts or verdicts, as
+        `finalize: evidence` shows hypotheses."""
+        return "\n".join([f"- {h.statement.strip()}", *(f"  - {o.content}" for o in self.attached_to(h.id))])
 
     # -- persistence -----------------------------------------------------------
 
@@ -486,6 +631,7 @@ class State:
             # would come back empty and a resumed run would open blind to the
             # round it is answering.
             "tested_by_round": {str(k): v for k, v in self.tested_by_round.items()},
+            "measured": self.measured,
         }
 
     @classmethod
@@ -516,4 +662,5 @@ class State:
         s.best_by_round = list(snap.get("best_by_round") or [])
         s.obs_by_round = list(snap.get("obs_by_round") or [])
         s.tested_by_round = {int(k): list(v) for k, v in (snap.get("tested_by_round") or {}).items()}
+        s.measured = [dict(t) for t in (snap.get("measured") or [])]
         return s

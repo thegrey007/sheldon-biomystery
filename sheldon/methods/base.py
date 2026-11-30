@@ -98,6 +98,25 @@ async def ask(
     return result.text, result.usage
 
 
+async def ask_with_notes(
+    ctx: RunContext,
+    prompt: str,
+    *,
+    system: str | None = None,
+    tag: str = "",
+    max_tool_calls: int | None = None,
+) -> tuple[str, Usage, str]:
+    """As `ask`, and also the step's work log (`EngineResult.notes`) for a later checking step."""
+    result = await ctx.get_engine().run(
+        ctx,
+        prompt,
+        system=system,
+        max_steps=max_tool_calls,
+        tag=tag,
+    )
+    return result.text, result.usage, result.notes
+
+
 def answer_from_text(ctx: RunContext, task: Task, text: str) -> Any:
     """Turn a model's final text into an answer.
 

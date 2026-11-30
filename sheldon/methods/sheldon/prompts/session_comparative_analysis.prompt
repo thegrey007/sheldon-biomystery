@@ -7,13 +7,22 @@ Next stage: global test. {{ tested | join(", ") }} are tested; the local results
 - Scores and support/refute counts come from experiments that can themselves be flawed: a bug, a bad measurement, a narrow check.
 - Look at the artifacts and the evidence behind each result before trusting it.
 - Where two hypotheses predict different things, find out which happened. Compare their metrics part by part: a claim that loses overall can win somewhere.
+{% if named_tool_rule | default('') %}
+- {{ named_tool_rule }}
+{% endif %}
 
 ## What to submit
 
-- New observations, each with its observation region and the retrieval ids it rests on.
+- New observations, each with {{ 'its observation region and ' if o_space | default(true) else '' }}the retrieval ids it rests on.
 - For each, a verdict (supports, refutes, neutral) on every hypothesis it bears on, with one line why.
 - Call submit_evidence once.
 
+{% if workspace_files | default('') %}
+## Files that earlier sessions of this run left in the shared workspace
+
+{{ workspace_files }}
+
+{% endif %}
 ## New since your last message
 
 **Hypotheses**

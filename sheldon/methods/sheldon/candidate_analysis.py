@@ -27,23 +27,43 @@ from typing import Any
 
 from sheldon.core.probes import Probe, ProbeResult, ProbeSet
 from sheldon.core.types import Usage
+from sheldon.methods.sheldon import stages
 from sheldon.methods.sheldon.run import Run, Step, staged
-from sheldon.methods.sheldon.schemas import SUBMIT_LOCAL, LocalOut
+from sheldon.methods.sheldon.schemas import LocalOut, local_schema
 from sheldon.methods.sheldon.stages import file_observations
 from sheldon.methods.sheldon.state import Hypothesis
 
 
 async def run_all(run: Run, hids: list[str]) -> Usage:
-    """Every chosen hypothesis at once; each writes only its own files."""
+    """Every chosen hypothesis at once; each writes only its own files. A loop
+    that raises shelves its own hypothesis and the others go on; the round
+    raises only when every loop does."""
     hs = [run.state.hypotheses[h] for h in hids if h in run.state.hypotheses]
     if run.param("candidate_analysis_concurrent", True):
-        results = await asyncio.gather(*(one(run, h) for h in hs))
+        results = await asyncio.gather(*(_settled(run, h) for h in hs))
     else:
-        results = [await one(run, h) for h in hs]
+        results = [await _settled(run, h) for h in hs]
+    failures = [r for r in results if isinstance(r, Exception)]
+    if failures and len(failures) == len(results):
+        raise failures[0]
     usage = Usage()
     for u in results:
-        usage += u
+        if not isinstance(u, Exception):
+            usage += u
     return usage
+
+
+async def _settled(run: Run, h: Hypothesis) -> Usage | Exception:
+    """`one`, with its failure kept to its hypothesis: logged, the hypothesis
+    shelved, and the exception returned instead of raised. The usage of the
+    iteration that raised is lost here; the budget has already charged it."""
+    try:
+        return await one(run, h)
+    except Exception as e:  # noqa: BLE001 - one loop's failure is its hypothesis's outcome
+        error = f"{type(e).__name__}: {e}"
+        run.ctx.trace.log("candidate_analysis.failed", round=run.round, hypothesis=h.id, error=error[:500])
+        run.state.shelve(h, f"local loop failed: {error[:200]}", run.round)
+        return e
 
 
 def _artifact_path(run: Run, h: Hypothesis, i: int) -> str:
@@ -231,6 +251,22 @@ def _scores(run: Run, retrievals: list[Any], file_path: str) -> list[tuple[float
     return out
 
 
+def local_step(run: Run, current: Hypothesis, iteration: int, scored: bool, cap: int, target: str, base: str,
+               base_from: str, repair: str, previous: list[dict[str, Any]]) -> Step:
+    """The call of one iteration of the local loop on `current`."""
+    s = run.state
+    return Step(
+        "candidate_analysis",
+        dict(run.base_context(), scored=scored, evaluator=run.objective(), iteration=iteration,
+             max_iterations=cap, artifact_path=target, base_artifact=base, repair=repair,
+             hypothesis_id=current.id, hypothesis=s.render_hypothesis(current),
+             base_from=base_from, o_regions=s.render_regions("o"), o_space=s.o_space, previous=previous,
+             named_tool_rule=stages.named_tool_rule(run), workspace_files=stages.workspace_file_list(run)),
+        *local_schema(s.o_space), f"candidate_analysis.{current.id}.{iteration}",
+        steps=int(run.param("candidate_analysis_probe_calls", 12)),
+    )
+
+
 async def one(run: Run, h: Hypothesis) -> Usage:
     ctx, s = run.ctx, run.state
     scored = run.scored()
@@ -262,20 +298,12 @@ async def one(run: Run, h: Hypothesis) -> Usage:
                          else f"the program of {owner}, the hypothesis it refines" if owner else "")
             if not base:
                 base, base_from = s.seed_path, "the starting program" if s.seed_path else ""
-        step = Step(
-            "candidate_analysis",
-            dict(run.base_context(), scored=scored, evaluator=run.objective(), iteration=i,
-                 max_iterations=cap, artifact_path=target, base_artifact=base, repair=repair,
-                 hypothesis_id=current.id, hypothesis=s.render_hypothesis(current),
-                 base_from=base_from, o_regions=s.render_regions("o"), previous=previous),
-            LocalOut, SUBMIT_LOCAL, f"candidate_analysis.{current.id}.{i}",
-            steps=int(run.param("candidate_analysis_probe_calls", 12)),
-        )
+        step = local_step(run, current, i, scored, cap, target, base, base_from, repair, previous)
         view = _capped_view(run, budget)
         calls_before = len(budget["calls"])
         asked = await staged(run, step, tools=view)
         usage += asked.usage
-        out: LocalOut = asked.parsed or LocalOut()
+        out: LocalOut = asked.parsed or local_schema(s.o_space)[0]()
         file_path = (out.file_path or "").strip() or (target if target and Path(target).is_file() else "")
         found = _scores(run, asked.retrievals, file_path)
         if view is not None:

@@ -1,0 +1,30 @@
+{# Denoise: one control analysis per observation that supports or refutes a hypothesis. #}
+[system]
+You check whether recorded observations are real signal or could come from noise. Each observation below supports or refutes a hypothesis. For each one, run a control on the data with code:
+
+- Repeat the analysis that produced the observation under a null: shuffled group labels, random sample splits, a random set of genes or features of the same size, or another control that keeps the data's structure but removes the claimed effect.
+- Use enough repeats to compare (for example 100 to 1000 permutations when they are fast; fewer when each one is slow).
+- `robust`: the observed effect is larger than nearly all control values (state the observed value, the control range and the empirical p).
+- `not_robust`: the control often gives an effect as large as the observed one.
+- `no_control`: the observation is a direct fact (a count, a label in a file, an annotation lookup) and no null applies.
+
+Judge each observation on its own data; do not re-weigh the hypotheses. Record what you computed, not what you expect. Call submit_controls once.
+
+[user]
+**Task**
+
+{{ situation }}
+
+{% if workspace_files | default('') %}
+**Files that earlier sessions of this run left in the shared workspace**
+
+{{ workspace_files }}
+
+{% endif %}
+**Hypotheses**
+
+{{ hypotheses }}
+
+**Observations to control**
+
+{{ observations }}

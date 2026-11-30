@@ -20,8 +20,11 @@ point, and re-running after a flaky one costs only the tasks that broke.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import math
+import shutil
 import statistics
+import sys
 import time
 import traceback
 from collections import defaultdict
@@ -33,15 +36,19 @@ from sheldon.benchmarks import get as get_benchmark
 from sheldon.core.budget import Budget
 from sheldon.core.cache import DiskCache
 from sheldon.core.config import Config
+from sheldon.core.egress import proxy_environment
 from sheldon.core.io import (
     append_jsonl,
+    delete_rebuildable_files,
     git_dirty,
     git_sha,
     read_jsonl,
     rewrite_jsonl,
     runs_root,
+    workspaces_root,
     write_json,
 )
+from sheldon.core.isolation import Sandbox
 from sheldon.core.llm import LLM
 from sheldon.core.probes import ProbeSet, ShellProbe, build_probes
 from sheldon.core.trace import Trace
@@ -180,6 +187,9 @@ async def run_experiment(
         if missing:
             raise RuntimeError(f"{cfg.benchmark}: no such task(s): {missing}")
         tasks = [by_id[w] for w in wanted]
+    problems = bench.check_tasks(tasks)
+    if problems:
+        raise RuntimeError(f"{cfg.benchmark} is not ready: " + "; ".join(problems))
 
     out = run_dir(cfg)
     (out / "traces").mkdir(parents=True, exist_ok=True)
@@ -248,7 +258,15 @@ async def run_experiment(
     lock = asyncio.Lock()
 
     async def one(task: Task) -> None:
-        async with sem:
+        async with sem, contextlib.AsyncExitStack() as cleanup:
+            # A task needs disk space for its workspace; with too little, the run stops
+            # here and the task stays undone, so a resume picks it up later.
+            free_disk_gb = shutil.disk_usage(out).free / 1e9
+            min_free_disk_gb = float(cfg.params.get("min_free_disk_gb", MIN_FREE_DISK_GB))
+            if free_disk_gb < min_free_disk_gb:
+                print(f"[sheldon] {task.id} not started: {free_disk_gb:.0f} GB free on the run disk, "
+                      f"{min_free_disk_gb:.0f} GB needed", file=sys.stderr, flush=True)
+                return
             trace = Trace(
                 task.id, out / "traces" / f"{_safe(task.id)}.jsonl", echo=echo,
                 # A task resumed from a round keeps the rounds it already ran.
@@ -276,6 +294,19 @@ async def run_experiment(
             # see unless it is handed the declaration as well, which is how an
             # isolated run comes to read the very files isolation is for.
             sandbox = bench.sandbox(blind)
+            # The egress proxy goes on before any probe is handed the sandbox,
+            # because the sandbox it locks is the one those probes carry.
+            egress = bench.egress(blind, out / "egress" / _safe(task.id))
+            if egress is not None:
+                if sandbox is None:
+                    raise RuntimeError(f"{bench.name}: an egress proxy needs a sandbox to lock")
+                if engine.brings_own_tools:
+                    raise RuntimeError(f"{engine.name} reaches its model from inside the sandbox; "
+                                       "a network-locked sandbox would cut it off")
+                await asyncio.to_thread(egress.start)
+                cleanup.callback(egress.stop)
+                sandbox = sandbox.merged(Sandbox.of(env=proxy_environment(), egress_socket=egress.socket))
+            workspace: Path | None = None
             offer = cfg.params.get("offer_tools")
             if offer is None:
                 offer = bench.probes_essential
@@ -294,12 +325,13 @@ async def run_experiment(
                 # already found, and `grep -l` over the directory beats reading
                 # an entry back by an id you had to know in advance.
                 tools.record_dir = out / "retrievals" / _safe(task.id)
+                tools.record_text = bool(cfg.params.get("retrieval_text", False))
                 # One working directory per task, seeded by the benchmark, and
                 # the directory every shell opens in. A shell with no cwd runs
                 # in the repository root, which is both the wrong place to work
                 # and a place that holds other runs, other tasks and -- on some
                 # benchmarks -- the answer.
-                workspace = out / "workspace" / _safe(task.id)
+                workspace = workspaces_root(out) / _safe(task.id)
                 workspace.mkdir(parents=True, exist_ok=True)
                 bench.workspace(blind, workspace)
                 for probe in tools.probes.values():
@@ -318,13 +350,16 @@ async def run_experiment(
                         if not probe.record_dir:
                             probe.record_dir = str(tools.record_dir)
                             probe.env.setdefault("SHELDON_RETRIEVALS", probe.record_dir)
+                        probe.record_text = tools.record_text
             trace.log("tools", available=sorted(tools.probes))
             # Whatever the engine is offered, it is held to the benchmark's
             # isolation: codex gets no probes above, and the sandbox is the one
             # thing standing between its shell and the answer key on disk.
             if sandbox is not None:
                 trace.log("sandbox", read_only=list(sandbox.read_only),
-                          writable=list(sandbox.writable))
+                          writable=list(sandbox.writable),
+                          network_locked=bool(sandbox.egress_socket),
+                          allowed_hosts=egress.allowed_hosts if egress is not None else None)
             ctx = RunContext(
                 llm=llm,
                 budget=template.fresh(),
@@ -334,6 +369,7 @@ async def run_experiment(
                 engine=engine,
                 params=cfg.params,
                 sandbox=sandbox,
+                egress=egress,
                 # Beside the trace and the retrievals, so a task interrupted
                 # mid-run can be picked up where it stopped instead of being
                 # re-paid in full. `runs/` resume is per task and cannot.
@@ -355,6 +391,13 @@ async def run_experiment(
             # and a slow failure is exactly the one worth seeing in the table.
             if not pred.wall_s:
                 pred.wall_s = time.perf_counter() - t0
+            # A shell command that still runs after the method returned cannot change
+            # the answer, and the run would wait for it until its timeout.
+            for probe in tools.probes.values():
+                if isinstance(probe, ShellProbe):
+                    stopped = probe.stop_running()
+                    if stopped:
+                        trace.log("shell.stopped_after_task", commands=stopped)
             try:
                 score = await bench.score(task, pred, ctx)
             except Exception as e:
@@ -366,6 +409,11 @@ async def run_experiment(
                 append_jsonl(out / "scores.jsonl", score.to_dict())
             if on_task:
                 on_task(task, pred, score)
+            # Each task's workspace stays after the task for later reading; the files
+            # that can be rebuilt from the task data are deleted, because they fill the disk.
+            if workspace is not None and not cfg.params.get("keep_rebuildable_files", False):
+                files_deleted, bytes_deleted = await asyncio.to_thread(delete_rebuildable_files, workspace)
+                trace.log("workspace.rebuildable_files_deleted", files=files_deleted, bytes=bytes_deleted)
 
     if todo:
         await asyncio.gather(*(one(t) for t in todo))
@@ -376,6 +424,10 @@ async def run_experiment(
         await llm.aclose()
         llm.cache.close()
     return summary
+
+
+#: The free space on the run disk below which a task is not started.
+MIN_FREE_DISK_GB = 50.0
 
 
 def _drop(out: Path, task_ids: set[str]) -> None:

@@ -236,6 +236,8 @@ class RunContext:
     #: `Benchmark.sandbox`. On the context, not on a probe, because an engine
     #: that brings its own shell is offered no probes and must still honour it.
     sandbox: Any = None
+    #: `TaskEgress` or None: the task's proxy, whose log the benchmark's grader reads.
+    egress: Any = None
     #: Where this task's per-round checkpoints go, or None to write none. A
     #: method that can be interrupted mid-task saves its state here after each
     #: round and picks it up from here, which `runs/` resume cannot do: that

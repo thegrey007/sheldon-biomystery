@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,54 @@ def runs_root() -> Path:
     return Path(os.environ.get("SHELDON_RUNS", REPO_ROOT / "runs"))
 
 
+def workspaces_root(run_dir: Path) -> Path:
+    """The folder that holds a run's task workspaces: `$SHELDON_WORKSPACES/<run id>` when the
+    variable is set, else `<run dir>/workspace`."""
+    root = os.environ.get("SHELDON_WORKSPACES")
+    return Path(root) / run_dir.name if root else run_dir / "workspace"
+
+
+#: Workspace files that the agent can rebuild from the task's data or download again:
+#: read copies, alignments, pileups, reference sequences, indexes, databases and package
+#: installs. Result tables, scripts, notes and matrices do not match.
+REBUILDABLE_FILE_PATTERN = re.compile(
+    r"\.(fq|fastq|sam|bam|bai|cram|crai|mpileup|fa|fasta|fna|faa|ffn|2bit|gtf|gff|gff3)(\.gz)?$"
+    r"|\.(tdct|dmnd|bt2|bt2l|ht2|mmi|nsq|nin|nhr|nsd|nsi|nog|nos|not|ntf|nto|ndb|njs"
+    r"|psq|pin|phr|psd|psi|pog|pos|pot|ptf|pto|pdb|pjs|btd|bti)$"
+    r"|(^|/|\.)m?pileup\.txt$|\.part\.[0-9]+\.txt$|\.vcf(\.gz)?\.(txt|tsv)$|\.gt(\.gz)?$"
+    r"|/(ch|chunks)/[^/]+$"
+    r"|/\.home/\.(conda|cache)/|/rlib/|/site-packages/|/pkgs/"
+    r"|/(db|refdb)/[^/]+\.(tar\.gz|sqlite3)$"
+)
+
+
+def delete_rebuildable_files(workspace: Path) -> tuple[int, int]:
+    """Delete the files in `workspace` that match REBUILDABLE_FILE_PATTERN, and every file
+    of a conda environment (a folder that holds `conda-meta`).
+
+    Returns (files deleted, bytes deleted). A file that cannot be deleted is left.
+    """
+    files_deleted = bytes_deleted = 0
+    if not workspace.is_dir():
+        return files_deleted, bytes_deleted
+    environment_roots = {p.parent for p in workspace.rglob("conda-meta") if p.is_dir()}
+    for path in workspace.rglob("*"):
+        relative = "/" + path.relative_to(workspace).as_posix().lower()
+        in_environment = any(root in path.parents for root in environment_roots)
+        if not in_environment and not REBUILDABLE_FILE_PATTERN.search(relative):
+            continue
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            size = path.stat().st_size
+            path.unlink()
+        except OSError:
+            continue
+        files_deleted += 1
+        bytes_deleted += size
+    return files_deleted, bytes_deleted
+
+
 def read_jsonl(path: str | Path) -> Iterator[dict[str, Any]]:
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -29,11 +79,28 @@ def read_jsonl(path: str | Path) -> Iterator[dict[str, Any]]:
                 yield json.loads(line)
 
 
-def append_jsonl(path: str | Path, record: dict[str, Any]) -> None:
+#: Waits before each repeat of an append that failed with an OSError. A bind-mounted
+#: host folder can fail a write for a moment (EIO) while the host holds the file.
+APPEND_RETRY_SECONDS = (0.5, 2.0, 5.0)
+
+
+def append_line(path: str | Path, line: str) -> None:
+    """Append one line to `path`, repeating the write after an OSError; the last one is raised."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+    for wait in (*APPEND_RETRY_SECONDS, None):
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+            return
+        except OSError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def append_jsonl(path: str | Path, record: dict[str, Any]) -> None:
+    append_line(path, json.dumps(record, ensure_ascii=False, default=str))
 
 
 def rewrite_jsonl(path: str | Path, records: list[dict[str, Any]]) -> None:

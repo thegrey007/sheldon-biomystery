@@ -5,7 +5,7 @@ You write the final answer from an investigation that is now over.
 ## How
 
 - Build the answer from the best-supported hypotheses and from what the observations ruled out.
-- Cite the evidence the answer rests on where the format asks for it; the retrieval ids and their contents are below.
+- Cite the evidence the answer rests on where the format asks for it; {{ 'the retrieval ids and their contents are below.' if show_retrievals | default(true) else 'each observation below names the retrievals it rests on.' }}
 - Do not state as established what was only not refuted.
 {% if executable %}
 - If the answer is an artifact, give the path of the best one in `file_path`. {{ executable }}
@@ -32,6 +32,18 @@ You write the final answer from an investigation that is now over.
 **Hypotheses, best first**
 
 {{ hypotheses }}
+{% if measured %}
+
+**Measured tests** (verdicts written by code from values that a script computed; predictions made before the measurement)
+
+{{ measured }}
+{% endif %}
+{% if required_answer %}
+
+**Decision of the measured tests**
+
+{{ required_answer }}
+{% endif %}
 
 **Observations**
 

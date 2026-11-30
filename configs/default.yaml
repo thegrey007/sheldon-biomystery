@@ -50,6 +50,8 @@ params:
   n_initial: 3               # hypotheses explore is asked to open with
   n_explore: 3               # ...and in each later round
   select_k: 5                # local tests per round; kept hypotheses take no slot
+  select_from_round: 2       # first round in which select chooses; 1 lets round 1 test only select_k
+  explore_rules_round1: []   # extra rule lines for the round-1 explore prompt, one list item per line
   candidate_analysis_max_evals: 3         # evaluator runs per hypothesis per round
   candidate_analysis_concurrent: true     # run the round's local loops at once
   # The implementor: each local iteration is one engine call. Unset, it is the

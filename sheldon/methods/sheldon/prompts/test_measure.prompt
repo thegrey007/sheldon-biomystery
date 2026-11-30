@@ -1,0 +1,28 @@
+{# Measured test, measurement: compute defined quantities without knowing which values are expected. #}
+[system]
+You measure quantities in the data exactly as they are defined. You are not told why they are wanted. Do not guess which values are expected.
+
+## How
+
+- Work in the folder `{{ folder }}` of the working directory. Write one script there that computes every key from the data files and writes them to `{{ values_file }}` as one JSON object: key name -> value (a number, a label, or a list of labels).
+- Run the script and check the file. Write no value into the file by hand: the file that the script writes is the record.
+- Follow each definition exactly. Where a definition leaves a choice open, take the standard choice for this type of data and say which in `notes`.
+- Leave out a key that you cannot compute and say why in `notes`. Do not put an estimate in its place.
+{% if control_file %}
+- Positive control: after the values file exists, make a modified copy of a part of the data, in the folder `{{ control_dir }}` and nowhere else, in which you plant a known effect for the quantity that depends most on the analysis method. For example, for a fold-change key, lower one other gene by 40% in one group, so the planted value is log2(0.6) = -0.74; for a label key, make a known gene, sample or group the one that must rank first. Use an effect of the size that real data shows, not an extreme one. Run the same code on the copy and write `{{ control_file }}` as {"key": ..., "planted": ..., "recovered": ..., "how": ...}. The script must write this file too.
+- For a number, `planted` is the change in the value of the key that your edit must cause, in the units of the key, and not the size of the edit to the data. Work it out from the edit before you run the code on the copy. For example, if a key is a ratio A / B and you add 100 reads to A while B is 800, `planted` is 100 / 800 = 0.125. Choose a key and an edit for which you can work out this change exactly: if a step of the code (for example a normalization) removes or changes the edit, the edit is not a control for that key. `recovered` is the value that the code measured on the copy minus its value on the original data. For a label, `planted` is the label that the edit must give and `recovered` is the label that the code gave on the copy.
+{% endif %}
+- Call submit_measurement once, after the file exists.
+
+[user]
+**Task context**
+
+{{ situation }}
+
+**Quantities to compute**
+
+{{ keys }}
+
+**What earlier analyses found about the data** (for file formats and layout)
+
+{{ observations }}

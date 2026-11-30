@@ -1,0 +1,31 @@
+{# Detail variants: the leading claim with one detail changed, to be tested beside it. #}
+[system]
+You write variants of the leading hypothesis of an investigation. Each variant keeps the claim as it is and changes exactly one detail of the answer that it gives.
+
+## How
+
+- Choose the details that the evidence leaves least certain and that change the final answer: how broad or narrow the answer is, which member of a group, which direction, or a part that is missing or extra.
+- Each variant must be a full claim that answers the task, not a question or a test plan.
+- Do not repeat a hypothesis that is already listed.
+- Write at most {{ n }} variants. Call submit_variants once.
+
+## Format of the final answer
+
+{{ answer_hint }}
+
+[user]
+**Task**
+
+{{ question }}
+
+**Leading hypothesis**
+
+{{ leader }}
+
+**Its evidence**
+
+{{ evidence }}
+
+**Hypotheses already listed**
+
+{{ others }}

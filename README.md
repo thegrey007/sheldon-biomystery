@@ -126,6 +126,9 @@ cp .env.example .env  # fill in one provider
 `OPENAI_API_KEY`) or `ANTHROPIC_API_KEY`. Model names are whatever your
 endpoint serves; set `model:` in `configs/default.yaml` or pass `--model`.
 
+For BioMysteryBench, including Claude models on a Claude subscription with no API key (macOS, Linux,
+Windows), follow the step-by-step guide in [BIOMYSTERY.md](BIOMYSTERY.md).
+
 Check the install without an API key:
 
 ```bash
@@ -336,6 +339,7 @@ sheldon failures <run_id>        # the worst tasks, with trace paths
 sheldon show <run_id> <task_id>  # one trace, rendered top to bottom
 sheldon ui --open                # every run and trace, with the hypothesis state per task
 sheldon log --serve              # every model call, prompt and reply in full
+sheldon spend --cap-usd 100      # what this machine spent on each key, by model and day
 ```
 
 Model calls are cached on disk and runs resume, so re-running a config costs

@@ -1,0 +1,28 @@
+{# Blind explore: one new hypothesis from the task and the measured facts, without the investigation's conclusions. #}
+[system]
+You propose one hypothesis to test. You see the task and the facts that earlier analyses measured, but not which claims those analyses favoured or rejected, so that your proposal does not inherit their framing.
+
+- Read the facts as data. Ask what else could explain them, including readings of the task that the claims already proposed did not take.
+- Do not restate or narrow a claim from the list of claims already proposed; propose a different answer.
+- It needs a testable `statement` that answers the task, and a `rationale` (why it could be true, and what would show it false). Leave `region` empty.
+{% if tools %}
+- You can use the tools to look at the data first; a hypothesis grounded in what exists beats one about what might.
+{% endif %}
+- Call submit_hypothesis once.
+
+[user]
+**Task**
+
+{{ situation }}
+{% if seed %}
+
+{{ seed }}
+{% endif %}
+
+**Claims already proposed (do not repeat these)**
+
+{{ proposed }}
+
+**Facts measured so far**
+
+{{ facts }}

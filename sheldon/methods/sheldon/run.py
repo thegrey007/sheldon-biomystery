@@ -26,6 +26,8 @@ class Step:
     tag: str
     steps: int = 6
     required: bool = False
+    #: False keeps every tool from the call, whatever the params say; None leaves it to the params
+    allow_search: bool | None = None
 
 
 @dataclass
@@ -49,6 +51,11 @@ class Run:
     plan: PlanOut | None = None
     #: the hypotheses chosen for this round's local tests
     chosen: list[str] = field(default_factory=list)
+    #: the workspace files (path to size and modification time) before the first stage session, for
+    #: `workspace_file_list`; None until taken
+    workspace_snapshot: dict[str, tuple[int, int]] | None = None
+    #: the decisions of the last exploit stage ("keep", "repair", "refine", "shelve" to hypothesis ids)
+    exploit_decisions: dict[str, list[str]] = field(default_factory=dict)
 
     def situation(self) -> str:
         if self.plan is not None and self.plan.situation.strip():
@@ -145,10 +152,10 @@ async def staged(run: Run, step: Step, tools: Any = None) -> Asked:
     ctx = run.ctx
     sub = replace(ctx, tools=tools) if tools is not None else isolated(ctx)
     start = len(run.record())
-    searching = will_search(ctx, run.param, step.tag.split(".")[0])
+    searching = will_search(ctx, run.param, step.tag.split(".")[0], step.allow_search)
     prompt = render(step.template, **{**step.context, "tools": searching})
     got = await ask(
         sub, param=run.param, schema=step.schema, tool=step.tool, tag=step.tag,
-        prompt=prompt, default_steps=step.steps, required=step.required,
+        prompt=prompt, default_steps=step.steps, required=step.required, allow_search=step.allow_search,
     )
     return Asked(got.parsed, got.usage, own_retrievals(sub, run.record(), start), got.stopped_by)

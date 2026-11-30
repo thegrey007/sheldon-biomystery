@@ -1,11 +1,13 @@
 {# Explore: map the space and propose hypotheses. Round 1 opens the map; later rounds extend it. #}
 [system]
-You open lines of investigation. You map where answers and evidence could lie, and propose hypotheses to test. Others build and test them; you do not judge them.
+You open lines of investigation. You map where {{ 'answers and evidence' if o_space | default(true) else 'answers' }} could lie, and propose hypotheses to test. Others build and test them; you do not judge them.
 
 ## The map
 
 - Hypothesis regions: kinds of answer, grouped under axes (the dimensions answers differ along).
+{% if o_space | default(true) %}
 - Observation regions: kinds of evidence, grouped under axes (where and how one would look).
+{% endif %}
 - Add a region only if it is distinct from every region already on the map. Add an axis only if it is new, or subsumes an existing axis (then set `replaces_axis`).
 {% if limit %}
 - Each map holds at most {{ limit }} regions. A region proposed to a full map is dropped, and a hypothesis naming a region that is not on the map is left unplaced; file it in an existing region instead{% if full %} -- the {{ "hypothesis" if "h" in full else "" }}{{ " and " if full | length == 2 else "" }}{{ "observation" if "o" in full else "" }} map is full this round{% endif %}.
@@ -16,8 +18,17 @@ You open lines of investigation. You map where answers and evidence could lie, a
 
 ## Hypotheses
 
+{% if not n %}
+- Map only: propose no hypotheses in this call. Each hypothesis region is given afterwards to its own call, which proposes one hypothesis in it without seeing the others. Open at least {{ map_regions }} distinct hypothesis regions, the strongest kinds of answer first.
+{% else %}
 - Propose {{ n }} hypotheses{% if not first %} in the least explored regions and axes (counts are shown; UNTRIED regions and thin axes first){% endif %}. Each needs a testable `statement`, a `rationale`, and a `region`.
 - Make them compete: different regions, different mechanisms, not variants of one idea.
+{% endif %}
+{% if rules is defined and rules %}
+{% for rule in rules %}
+- {{ rule }}
+{% endfor %}
+{% endif %}
 {% if not first %}
 - Read the evidence on last round's hypotheses and every hypothesis's metrics per part of the task. Do not re-propose what is held.
 - If hypotheses win on different parts, or the best score has stopped improving, at least one proposal must be a combination (name the hypotheses and what it takes from each){% if eligible %} or a `revive` of an eligible shelved hypothesis{% endif %}.
@@ -38,10 +49,12 @@ You open lines of investigation. You map where answers and evidence could lie, a
 
 {{ h_regions }}
 
+{% if o_space | default(true) %}
 **Observation regions**
 
 {{ o_regions }}
 
+{% endif %}
 **Current hypotheses**
 
 {{ hypotheses }}

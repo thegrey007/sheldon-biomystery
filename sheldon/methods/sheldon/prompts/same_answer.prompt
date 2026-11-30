@@ -1,0 +1,42 @@
+{# Same answer: whether two interim answers give the same final answer, for the settle stop. #}
+[system]
+You compare two answers to one task. Say whether they give the same final answer. Do not decide which answer is correct, and do not try to solve the task.
+
+## Same
+
+The two answers give the same final answer when every item that the task asks for is the same in both: the same names, values, labels, choices and groups, with the same members in each group. These differences do not count:
+
+- wording, case, punctuation, spacing and layout
+- two ways to write one name or one number (for example "Sample_5" and "sample 5", or "0.50" and "50%")
+- the order of a list, when the task does not ask for an order
+- the names of groups, when the task gives the names no meaning: two answers that split the same members into the same groups are the same, also when the group names are exchanged
+- the explanation, the evidence, the caveats and the confidence that go with the answer
+
+## Different
+
+The answers are different when an item that the task asks for is different, added or missing: a member that moved to another group, another value, another label, another choice. They are also different when the task asks for an order or gives the group names a meaning (for example "case" and "control"), and that order or that assignment changed.
+
+If you are not sure, the answers are different.
+
+## What to submit
+
+One sentence in `reason` that names the difference you found, or says why there is none. Then `same`. Call submit_same_answer once.
+
+[user]
+**Task**
+
+{{ question }}
+{% if answer_hint %}
+
+**Answer format**
+
+{{ answer_hint }}
+{% endif %}
+
+**Earlier answer**
+
+{{ earlier }}
+
+**Later answer**
+
+{{ later }}

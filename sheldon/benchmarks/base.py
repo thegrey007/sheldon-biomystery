@@ -20,6 +20,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, ClassVar
 
+from sheldon.core.egress import TaskEgress
 from sheldon.core.io import data_root
 from sheldon.core.isolation import Sandbox
 from sheldon.core.probes import Probe, PythonProbe, VerifierProbe
@@ -127,6 +128,12 @@ class Benchmark(ABC):
         """
         return task.question
 
+    def kept_passages(self, task: Task) -> list[str]:
+        """Passages of `task.question` that every stage must see word for word,
+        such as the rules of what the agent may look up. A plan whose situation
+        drops one is rejected, so the whole question stands. Defaults to none."""
+        return []
+
     def deliverable(self, task: Task) -> str:
         """The full specification of the final artifact, for the stage that
         writes it. Defaults to the one-line `answer_format`, which is all most
@@ -186,6 +193,15 @@ class Benchmark(ABC):
         """
         return None
 
+    def egress(self, task: Task, directory: Path) -> TaskEgress | None:
+        """This task's egress proxy, not yet started, or None for the sandbox's default network.
+
+        Needs a `sandbox`: the runner starts the proxy, locks the sandbox's
+        network to it, and stops it after scoring. `directory` holds its log.
+        See `sheldon.core.egress`.
+        """
+        return None
+
     def oracle_probes(self, task: Task) -> list[Probe]:
         """The verifier, as a decisive probe. Off unless `benchmark_opts.oracle`.
 
@@ -241,6 +257,11 @@ class Benchmark(ABC):
         """Problems that would stop a run. Empty list means good to go."""
         if not self.root.exists():
             return [f"data directory not found: {self.root}"]
+        return []
+
+    def check_tasks(self, tasks: list[Task]) -> list[str]:
+        """Problems that would stop a run of these tasks, such as a task whose
+        data is missing. Empty list means good to go."""
         return []
 
     def describe(self) -> str:

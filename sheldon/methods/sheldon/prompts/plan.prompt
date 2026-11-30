@@ -7,7 +7,8 @@ You read a task statement and separate it into parts. You are not solving it. Co
 - `situation`: the problem, the system, and what can be used to investigate it.
 - `deliverable`: the required form of the final answer (sections, formats, where to write it). Empty if none is given.
 - `requirements`: what a finished answer must contain, one short concrete line each, taken from the deliverable.
-- Every part of the statement goes in exactly one of `situation` and `deliverable`.
+- The question itself always goes in `situation`, word for word, also when it states the form of the answer. The stages that investigate see only `situation`.
+- Every other part of the statement goes in `situation` or `deliverable`. A statement of the answer form may go in both.
 
 [user]
 ---

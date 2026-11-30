@@ -30,32 +30,33 @@ from sheldon.methods.sheldon import candidate_analysis, stages
 from sheldon.methods.sheldon.prompts import render
 from sheldon.methods.sheldon.run import Asked, Run, Step, staged
 from sheldon.methods.sheldon.schemas import (
-    SUBMIT_EVIDENCE,
-    SUBMIT_EXPLORATION,
     SUBMIT_REVISION,
     SUBMIT_SELECTION,
-    EvidenceOut,
     ReviseOut,
     SelectOut,
+    evidence_schema,
+    explore_schema,
 )
 from sheldon.methods.sheldon.state import PENDING, TESTED
 from sheldon.methods.stage import from_call, isolated, own_retrievals
 
-#: Every submit tool a session turn can end with, by name. Under
-#: `session_all_tools` each turn offers all of them, so the tool list -- part
-#: of the prompt prefix the provider caches -- is the same on every turn. With
-#: one submit tool per stage the list changed at every stage switch and the
-#: whole conversation was billed uncached.
-SESSION_SUBMIT_TOOLS = sorted(
-    [SUBMIT_EXPLORATION, SUBMIT_SELECTION, SUBMIT_EVIDENCE, SUBMIT_REVISION], key=lambda t: t["name"]
-)
+
+def session_submit_tools(o_space: bool = True) -> list[dict[str, Any]]:
+    """Every submit tool a session turn can end with, by name. Under
+    `session_all_tools` each turn offers all of them, so the tool list -- part
+    of the prompt prefix the provider caches -- is the same on every turn. With
+    one submit tool per stage the list changed at every stage switch and the
+    whole conversation was billed uncached. Without an observation map the
+    explore and evidence tools are the ones that carry no region."""
+    tools = [explore_schema(o_space)[1], SUBMIT_SELECTION, evidence_schema(o_space)[1], SUBMIT_REVISION]
+    return sorted(tools, key=lambda t: t["name"])
 
 
 class Session:
     def __init__(self, run: Run) -> None:
         self.run = run
         self.messages: list[dict[str, Any]] = []
-        self.system = render("session", round=run.round, first=run.round == 1).system
+        self.system = render("session", round=run.round, first=run.round == 1, o_space=run.state.o_space).system
         self.turns = 0
         #: what the conversation holds of each item, as last rendered into it
         self.shown_h: dict[str, str] = {}
@@ -77,7 +78,7 @@ class Session:
             if self.shown_h.get(h.id) != text:
                 out["hypotheses"].append(text)
                 self.shown_h[h.id] = text
-        for o in st.observations.values():
+        for o in ([] if st.attached else st.observations.values()):
             text = st.render_observation(o)
             if self.shown_o.get(o.id) != text:
                 out["observations"].append(text)
@@ -95,14 +96,16 @@ class Session:
 
     def comparative_analysis_step(self) -> Step:
         run = self.run
-        ctx = dict(tested=[h.id for h in run.state.of(TESTED)], **self.delta())
-        return Step("session_comparative_analysis", ctx, EvidenceOut, SUBMIT_EVIDENCE, "comparative_analysis",
+        ctx = dict(tested=[h.id for h in run.state.of(TESTED)], o_space=run.state.o_space,
+                   named_tool_rule=stages.named_tool_rule(run), workspace_files=stages.workspace_file_list(run),
+                   **self.delta())
+        return Step("session_comparative_analysis", ctx, *evidence_schema(run.state.o_space), "comparative_analysis",
                     steps=int(run.param("comparative_analysis_probe_calls", 10)))
 
     def exploit_step(self) -> Step:
         run = self.run
         tested = [h.id for h in run.state.of(TESTED)]
-        ctx = dict(tested=tested, executable=run.executable(),
+        ctx = dict(tested=tested, executable=run.executable(), attached=run.state.attached,
                    evidence=run.state.render_evidence(tested), **self.delta())
         return Step("session_exploit", ctx, ReviseOut, SUBMIT_REVISION, "exploit",
                     steps=int(run.param("exploit_probe_calls", 4)))
@@ -120,8 +123,8 @@ class Session:
         steps = int(run.param(f"{step.tag}_probe_calls", step.steps))
         submit, execute = [step.tool], _executor(sub, steps)
         if run.param("session_all_tools", False):
-            submit = SESSION_SUBMIT_TOOLS
-            others = {t["name"] for t in SESSION_SUBMIT_TOOLS} - {step.tool["name"]}
+            submit = session_submit_tools(run.state.o_space)
+            others = {t["name"] for t in submit} - {step.tool["name"]}
             base_execute = execute
 
             async def execute(name: str, arguments: dict[str, Any]) -> str:

@@ -36,7 +36,7 @@ class Config:
 
     # model
     engine: str = "toolloop"        # how one reasoning step runs; `sheldon ls` lists them
-    provider: str = "auto"          # auto | anthropic | openai
+    provider: str = "auto"          # auto | anthropic | openai | openai-responses | claude-cli
     base_url: str | None = None     # OpenAI-compatible endpoint; defaults to $OPENAI_BASE_URL
     model: str = "gpt-5.6-terra"
     effort: str = "high"

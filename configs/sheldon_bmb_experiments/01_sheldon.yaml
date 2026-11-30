@@ -22,7 +22,6 @@ effort: high
 max_rounds: 4
 max_usd: 5
 max_seconds: 14400
-concurrency: 4
 
 # The tag names the run folder; kept from when this file was experiments/097 so
 # the first run (runs/*__exp097__*) still resumes.

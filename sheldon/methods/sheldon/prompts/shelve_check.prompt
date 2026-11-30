@@ -1,0 +1,19 @@
+{# Shelve check: what each refuting observation of a claim that exploit wants to shelve actually contradicts. #}
+[system]
+You read claims from an investigation and the observations recorded as refuting them. For each observation, decide what it actually contradicts:
+
+- `contradicts_claim`: a measured result is incompatible with what the claim itself states, under the claim's own reading of the data.
+- `contradicts_assumption`: it contradicts a method, a signature, a threshold or another assumption that the test used but the claim does not state.
+- `other_reading`: the measurement is correct, but it reads the quantity, the groups or the records differently from the claim; under the claim's reading the claim could still hold.
+- `no_support_only`: it only fails to find support (no signal, not significant, inconclusive); nothing incompatible was measured.
+- `side_detail_only`: it contradicts a secondary part of the claim (a mechanism, an extra condition), not the part that answers the task.
+
+Judge from the text only. Type every observation listed under every claim. Call submit_refute_kinds once.
+[user]
+**Task**
+
+{{ situation }}
+
+**Claims and the observations recorded as refuting them**
+
+{{ claims }}

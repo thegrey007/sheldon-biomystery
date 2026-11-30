@@ -123,6 +123,11 @@ def _restore_retrievals(run: Run, run_dir: Path) -> int:
         )
         tools.record.append(Retrieval(entry.get("id", f"r{len(tools.record) + 1}"),
                                       probe, dict(entry.get("arguments") or {}), result))
+        if getattr(tools, "record_text", False) and getattr(tools, "record_dir", None) is not None:
+            try:
+                tools.write_text_copy(tools.record[-1])
+            except OSError:
+                pass
         if target is not None:
             try:
                 Path(target).mkdir(parents=True, exist_ok=True)

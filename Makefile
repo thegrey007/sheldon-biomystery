@@ -5,9 +5,9 @@ CLI := .venv/bin/sheldon
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
 
-setup:  ## create .venv and install the package (editable)
+setup:  ## create .venv and install the package (editable), with the BioMysteryBench download tools
 	uv venv --python 3.12
-	uv pip install -e ".[dev]"
+	uv pip install -e ".[dev,biomystery]"
 
 smoke:  ## full pipeline offline against FakeLLM, ~1s, no API key
 	$(CLI) smoke

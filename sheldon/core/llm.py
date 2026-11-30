@@ -4,11 +4,13 @@ Deliberately thin. Methods should not import a provider SDK directly —
 everything goes through `LLM.complete` / `LLM.converse` so that every call is
 cached, budgeted, traced, and swappable for `FakeLLM` in tests.
 
-Two backends sit behind that interface:
+The backends behind that interface:
 
-  anthropic   the Anthropic SDK, direct
-  openai      any OpenAI-compatible endpoint, which is how a LiteLLM proxy is
-              reached (`OPENAI_BASE_URL` + `OPENAI_API_KEY`)
+  anthropic         the Anthropic SDK, direct
+  openai            any OpenAI-compatible endpoint, which is how a LiteLLM proxy is
+                    reached (`OPENAI_BASE_URL` + `OPENAI_API_KEY`)
+  openai-responses  the same endpoint through its Responses API, for reasoning
+                    models that take function tools with reasoning only there
 
 Requests are built in Anthropic shape because that is what the rest of this repo
 speaks; the OpenAI backend translates on the way out and back. `provider: auto`
@@ -35,6 +37,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from sheldon.core.cache import DiskCache, cache_key
+from sheldon.core.spend import record_spend
 from sheldon.core.trace import current_trace
 from sheldon.core.types import Usage
 
@@ -81,6 +84,7 @@ PRICING: dict[str, tuple[float, float]] = {
     "gpt-5.4-mini": (0.75, 4.50),
     "gpt-5.4-nano": (0.20, 1.25),
     # Direct Anthropic. Opus 5.5 under both its API id and the proxy's alias.
+    "claude-sonnet-5-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
     "claude-opus-5.5": (4.00, 20.00),
     "claude-opus-5": (5.00, 25.00),
@@ -96,6 +100,8 @@ DEFAULT_MODEL = "gpt-5.6-terra"
 # Models where thinking is adaptive and sampling params are rejected.
 # Everything current falls here; kept explicit so an older model still works.
 _ADAPTIVE_THINKING = {
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
     "claude-opus-5-5",
     "claude-opus-5.5",
     "claude-opus-5",
@@ -106,6 +112,13 @@ _ADAPTIVE_THINKING = {
     "claude-sonnet-4-6",
     "claude-fable-5",
 }
+
+
+def _priced_model(resp: Any, requested_model: str) -> str:
+    """The name to price a reply by: the served model's, if the table knows it,
+    else the requested one's. A gateway can answer with a dated or prefixed name."""
+    served = getattr(resp, "model", "") or ""
+    return served if served in PRICING or not requested_model else requested_model
 
 
 def estimate_cost(model: str, usage: Usage) -> float:
@@ -473,7 +486,7 @@ class OpenAIBackend(Backend):
 
         return LLMResult(
             text=text,
-            usage=self._usage(resp),
+            usage=self._usage(resp, req["model"]),
             model=getattr(resp, "model", req["model"]),
             parsed=parsed,
             stop_reason=self._STOP_REASONS.get(choice.finish_reason, choice.finish_reason),
@@ -482,7 +495,7 @@ class OpenAIBackend(Backend):
         )
 
     @staticmethod
-    def _usage(resp: Any) -> Usage:
+    def _usage(resp: Any, requested_model: str = "") -> Usage:
         u = getattr(resp, "usage", None)
         prompt = getattr(u, "prompt_tokens", 0) or 0
         completion = getattr(u, "completion_tokens", 0) or 0
@@ -500,7 +513,7 @@ class OpenAIBackend(Backend):
         hidden = getattr(resp, "_hidden_params", None) or {}
         cost = hidden.get("response_cost") if isinstance(hidden, dict) else None
         usage.cost_usd = (
-            float(cost) if cost is not None else estimate_cost(getattr(resp, "model", ""), usage)
+            float(cost) if cost is not None else estimate_cost(_priced_model(resp, requested_model), usage)
         )
         return usage
 
@@ -572,6 +585,191 @@ def _parse_json_into(schema: type[BaseModel], text: str) -> BaseModel | None:
     return None
 
 
+def _tool_result_text(content: Any) -> str:
+    """A tool result's content as one string; Anthropic shape allows a list of blocks."""
+    if isinstance(content, list):
+        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    return str(content or "")
+
+
+class OpenAIResponsesBackend(OpenAIBackend):
+    """The Responses API (`/v1/responses`) of an OpenAI-compatible endpoint.
+
+    Some reasoning models refuse function tools with reasoning on chat
+    completions and accept them here. The effort (`output_config.effort`, set
+    by `LLM._request` for this provider) goes as `reasoning.effort`. Calls are
+    not stored at the endpoint, so each reasoning item comes back with its
+    encrypted content as a `reasoning` block, and goes out again in the next
+    turn of a tool loop.
+    """
+
+    name = "openai-responses"
+
+    def _input(self, req: dict[str, Any]) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        for message in req["messages"]:
+            role, content = message.get("role"), message.get("content")
+            if isinstance(content, str):
+                items.append({"role": role, "content": content})
+                continue
+            texts = []
+            for block in content or []:
+                kind = block.get("type")
+                if kind == "text" and block.get("text"):
+                    if role == "assistant":
+                        items.append({"role": "assistant", "content": block["text"]})
+                    else:
+                        texts.append(block["text"])
+                elif kind == "tool_use":
+                    items.append({"type": "function_call", "call_id": block.get("id"), "name": block.get("name"),
+                                  "arguments": json.dumps(block.get("input") or {})})
+                elif kind == "reasoning":
+                    items.append(block["item"])
+                elif kind == "tool_result":
+                    items.append({"type": "function_call_output", "call_id": block.get("tool_use_id"),
+                                  "output": _tool_result_text(block.get("content"))})
+            if texts:
+                items.append({"role": "user", "content": "\n".join(texts)})
+        return items
+
+    def _params(self, req: dict[str, Any], schema: type[BaseModel] | None) -> dict[str, Any]:
+        params: dict[str, Any] = {
+            "model": req["model"],
+            "input": self._input(req),
+            # Reasoning tokens count against this cap.
+            "max_output_tokens": req["max_tokens"],
+            "store": False,
+            "include": ["reasoning.encrypted_content"],
+        }
+        if req.get("system"):
+            params["instructions"] = req["system"]
+        effort = (req.get("output_config") or {}).get("effort")
+        if effort:
+            params["reasoning"] = {"effort": effort}
+        tools = [{"type": "function", **tool["function"]} for tool in self._tools(req.get("tools"))]
+        if tools:
+            params["tools"] = tools
+            if (req.get("tool_choice") or {}).get("type") == "none":
+                params["tool_choice"] = "none"
+        if schema is not None:
+            params["text"] = {"format": {"type": "json_schema", "name": schema.__name__,
+                                         "schema": schema.model_json_schema(), "strict": False}}
+        return params
+
+    async def call(self, req: dict[str, Any], schema: type[BaseModel] | None) -> LLMResult:
+        resp = await self.client.responses.create(**self._params(req, schema))
+        content: list[dict[str, Any]] = []
+        texts: list[str] = []
+        for item in resp.output or []:
+            if item.type == "reasoning":
+                content.append({"type": "reasoning", "item": item.model_dump(exclude_none=True)})
+            elif item.type == "message":
+                text = "".join(part.text for part in item.content or [] if part.type == "output_text")
+                if text:
+                    texts.append(text)
+                    content.append({"type": "text", "text": text})
+            elif item.type == "function_call":
+                try:
+                    arguments = json.loads(item.arguments or "{}")
+                except json.JSONDecodeError:
+                    arguments = {}
+                content.append({"type": "tool_use", "id": item.call_id, "name": item.name, "input": arguments})
+        text = "\n".join(texts)
+        if any(block["type"] == "tool_use" for block in content):
+            stop_reason = "tool_use"
+        elif resp.status == "incomplete":
+            reason = getattr(resp.incomplete_details, "reason", None)
+            stop_reason = "max_tokens" if reason == "max_output_tokens" else (reason or "incomplete")
+        else:
+            stop_reason = "end_turn"
+        return LLMResult(
+            text=text,
+            usage=self._usage(resp, req["model"]),
+            model=getattr(resp, "model", None) or req["model"],
+            parsed=_parse_json_into(schema, text) if schema is not None and text else None,
+            stop_reason=stop_reason,
+            refusal="content_filter" if stop_reason == "content_filter" else None,
+            content=content,
+        )
+
+    @staticmethod
+    def _usage(resp: Any, requested_model: str = "") -> Usage:
+        u = getattr(resp, "usage", None)
+        prompt = getattr(u, "input_tokens", 0) or 0
+        cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
+        usage = Usage(
+            calls=1,
+            input_tokens=max(0, prompt - cached),
+            output_tokens=getattr(u, "output_tokens", 0) or 0,
+            cache_read_tokens=cached,
+        )
+        hidden = getattr(resp, "_hidden_params", None) or {}
+        cost = hidden.get("response_cost") if isinstance(hidden, dict) else None
+        if cost is None:
+            cost = getattr(u, "cost", None)
+        usage.cost_usd = float(cost) if cost is not None else estimate_cost(_priced_model(resp, requested_model), usage)
+        return usage
+
+
+
+class ClaudeCliBackend(Backend):
+    """Plain calls through the Claude Code CLI and its subscription login.
+
+    One `claude -p` process per call, with no tools and the request's system
+    prompt in place of Claude Code's own, so the call is a completion like the
+    API one. A request with tools is refused: tool steps go through the
+    `claude-cli` engine. Cost is the CLI's `total_cost_usd`, a list-price
+    figure on a subscription, not a bill.
+    """
+
+    name = "claude-cli"
+    supports_server_tools = False
+    #: The ledger's account for these calls; see `sheldon.core.spend`.
+    spend_account = "claude-subscription"
+
+    def __init__(self, timeout_seconds: float = 1800.0) -> None:
+        from sheldon.core.io import REPO_ROOT  # noqa: PLC0415
+
+        self.timeout_seconds = timeout_seconds
+        # A neutral folder for the process to start in; these calls read no files.
+        self.cwd = REPO_ROOT / ".cache" / "claude-cli"
+
+    async def call(self, req: dict[str, Any], schema: type[BaseModel] | None) -> LLMResult:
+        from sheldon.core import claude_cli  # noqa: PLC0415
+
+        if req.get("tools"):
+            raise NotImplementedError("the claude-cli provider serves plain calls; use engine: claude-cli for tool steps")
+        messages = req["messages"]
+        if len(messages) != 1:
+            raise NotImplementedError("the claude-cli provider serves single-turn calls")
+        effort = (req.get("output_config") or {}).get("effort")
+        argv = claude_cli.base_argv(req["model"], effort) + ["--system-prompt", str(req.get("system") or "")]
+        if schema is not None:
+            argv += ["--json-schema", json.dumps(claude_cli.strict_schema(schema.model_json_schema()))]
+        await claude_cli.ensure_folder(self.cwd)
+        res = await claude_cli.run(argv, _last_user_text(messages), cwd=self.cwd,
+                                   env=claude_cli.environment(), timeout_seconds=self.timeout_seconds)
+        if res.is_error or res.exit_code != 0:
+            raise RuntimeError(f"claude CLI call failed ({res.subtype or 'exit ' + str(res.exit_code)}): "
+                               f"{(res.text or res.stderr)[-400:]}")
+        parsed = None
+        text = res.text
+        if schema is not None:
+            if res.structured is not None:
+                parsed = schema.model_validate(res.structured)
+                text = json.dumps(res.structured)
+            else:
+                parsed = _parse_json_into(schema, text)
+        return LLMResult(
+            text=text,
+            usage=res.usage,
+            model=res.model or req["model"],
+            parsed=parsed,
+            stop_reason="end_turn",
+            content=[{"type": "text", "text": text}],
+        )
+
+
 def make_backend(
     provider: str = "auto", base_url: str | None = None, api_key: str | None = None
 ) -> Backend:
@@ -580,9 +778,14 @@ def make_backend(
         provider = "openai" if (base_url or os.environ.get("OPENAI_BASE_URL")) else "anthropic"
     if provider == "openai":
         return OpenAIBackend(base_url, api_key)
+    if provider == "openai-responses":
+        return OpenAIResponsesBackend(base_url, api_key)
     if provider == "anthropic":
         return AnthropicBackend(api_key)
-    raise ValueError(f"unknown provider {provider!r}; expected auto, anthropic, or openai")
+    if provider == "claude-cli":
+        return ClaudeCliBackend()
+    raise ValueError(
+        f"unknown provider {provider!r}; expected auto, anthropic, openai, openai-responses, or claude-cli")
 
 
 
@@ -604,6 +807,9 @@ def _transient(e: Exception) -> bool:
 
 class LLM:
     """One shared instance per run; safe to call from many asyncio tasks."""
+
+    #: Whether a billed call writes a row to the spend ledger.
+    records_spend = True
 
     def __init__(
         self,
@@ -674,6 +880,8 @@ class LLM:
             # models; thinking depth is controlled by effort instead.
             if thinking:
                 req["thinking"] = {"type": "adaptive"}
+            req["output_config"] = {"effort": effort}
+        elif self.provider == "openai-responses":
             req["output_config"] = {"effort": effort}
         if cache_prompt:
             # Auto-caches the longest stable prefix. Put anything volatile
@@ -951,6 +1159,8 @@ class LLM:
 
         async with self._sem:
             result = await self._api_call(req, schema)
+        if self.records_spend:
+            self._record_spend(req, result, tag)
         self._trace_call(req, result, key, tag)
 
         self.total += result.usage
@@ -1044,6 +1254,17 @@ class LLM:
                 await asyncio.sleep(delay)
                 delay *= 2
 
+    def _record_spend(self, req: dict[str, Any], result: LLMResult, tag: str) -> None:
+        """One ledger row for a billed call; see `sheldon.core.spend`."""
+        backend = self._backend()
+        client = getattr(backend, "client", None)
+        trace = current_trace()
+        record_spend(
+            model=result.model or req["model"], usage=result.usage, tag=tag,
+            api_key=getattr(client, "api_key", None), base_url=getattr(client, "base_url", None),
+            task_id=trace.task_id if trace else None, account=getattr(backend, "spend_account", None),
+        )
+
     async def aclose(self) -> None:
         """Close the provider connection, if one was ever opened."""
         if self._backend_impl is not None:
@@ -1074,6 +1295,8 @@ class FakeLLM(LLM):
       `tool_script` is a fixed sequence of calls, popped one per turn. Precise,
       but order-dependent — use it only in single-task tests.
     """
+
+    records_spend = False
 
     def __init__(
         self,

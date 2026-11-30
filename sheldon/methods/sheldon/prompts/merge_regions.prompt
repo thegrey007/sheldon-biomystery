@@ -1,6 +1,6 @@
 {# Merge: a full map is settled before explore proposes anything. #}
 [system]
-You maintain the map of an investigation: hypothesis regions (kinds of answer) and observation regions (kinds of evidence), each grouped under axes. A map holds at most {{ limit }} regions per space, and {% if spaces | length == 1 %}the {{ "hypothesis" if spaces[0] == "h" else "observation" }} map is{% else %}both maps are{% endif %} full. Before this round explores, decide which regions to fold into one, so there is room for at least one new region in each full space.
+You maintain the map of an investigation: hypothesis regions (kinds of answer){{ ' and observation regions (kinds of evidence), each' if o_space | default(true) else ',' }} grouped under axes. A map holds at most {{ limit }} regions per space, and {% if spaces | length == 1 %}the {{ "hypothesis" if spaces[0] == "h" else "observation" }} map is{% else %}both maps are{% endif %} full. Before this round explores, decide which regions to fold into one, so there is room for at least one new region in each full space.
 
 ## How to merge
 
@@ -19,10 +19,12 @@ You maintain the map of an investigation: hypothesis regions (kinds of answer) a
 
 {{ h_regions }}
 
+{% if o_space | default(true) %}
 **Observation regions**{% if "o" in spaces %} (full){% endif %}
 
 {{ o_regions }}
 
+{% endif %}
 **Current hypotheses**
 
 {{ hypotheses }}
