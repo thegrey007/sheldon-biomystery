@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import math
 import re
 from typing import Any
 
@@ -692,6 +693,8 @@ def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: l
                 s.reopen_now.add(g)
                 run.ctx.trace.log("contenders.reopen", round=run.round, source=src, group=g,
                                   why="last named piece" if len(named) == 1 else "none of these")
+    if soft(run):
+        return _soft_apply(run, src, text, o, firm, lean)
     gone = list(firm)
     for pid in lean:
         h = s.hypotheses[pid]
@@ -716,6 +719,61 @@ def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: l
             s.reject(h, [o.id], f"removed by {src} ({text[:160]}): {reason}", run.round)
             removed.append(pid)
     return removed
+
+
+#: `contender_soft` log-weight steps per robust result: rule_out (strong) x1/4, weaken (lean) x2/3. A piece is
+#: dormant while its weight is under 1/10 of its group's leader: two rule_outs from different tests, or one and
+#: three weakens. Being kept by a result adds nothing, so a dormant piece returns when the leader falls.
+SOFT_STEP = {"firm": math.log(1 / 4), "lean": math.log(2 / 3)}
+SOFT_GAP = math.log(10)
+
+
+def soft(run: Any) -> bool:
+    return bool(run.param("contender_soft", False))
+
+
+def _soft_apply(run: Any, src: str, text: str, o: Any, firm: list[str], lean: list[str]) -> list[str]:
+    """`contender_soft`: one robust result moves log weights in place of removing pieces, then every group it
+    touched is re-split into live and dormant pieces by the gap to its leader (`soft_balance`). A dormant piece is
+    shelved with the result as its mark; a later result that lifts it back within the gap makes it live again.
+    The leader is never dormant, so a group never empties. Returns the pieces that went dormant."""
+    s = run.state
+    moved = {}
+    for kind, ids in (("firm", firm), ("lean", lean)):
+        for pid in ids:
+            s.hypotheses[pid].log_weight += SOFT_STEP[kind]
+            moved[pid] = builtins.round(s.hypotheses[pid].log_weight, 3)
+    run.ctx.trace.log("contenders.soft", round=run.round, source=src, weights=moved)
+    out = []
+    for g in dict.fromkeys(s.hypotheses[p].group for p in moved):
+        out += soft_balance(run, g, src, text, o)
+    return out
+
+
+def soft_balance(run: Any, group: str, src: str, text: str, o: Any) -> list[str]:
+    """Shelve the group's pieces more than `SOFT_GAP` under its leader and revive the dormant ones back within
+    it. Returns the pieces shelved."""
+    from sheldon.methods.sheldon.state import TESTED  # noqa: PLC0415
+
+    s = run.state
+    pieces = s.pieces(group)
+    if not pieces:
+        return []
+    top = max(h.log_weight for h in pieces)
+    shelved, revived = [], []
+    for h in pieces:
+        far = h.log_weight < top - SOFT_GAP
+        if far and h.status != SHELVED:
+            s.reject(h, [o.id], f"dormant after {src} ({text[:160]}): weight {math.exp(h.log_weight - top):.2f} "
+                                f"of the group leader", run.round)
+            shelved.append(h.id)
+        elif not far and h.status == SHELVED and h.rejected:
+            h.status, h.rejected, h.reason, h.touched = TESTED, [], "", run.round
+            revived.append(h.id)
+    if shelved or revived:
+        run.ctx.trace.log("contenders.dormant", round=run.round, source=src, group=group, dormant=shelved,
+                          revived=revived)
+    return shelved
 
 
 def settled(run: Any) -> bool:

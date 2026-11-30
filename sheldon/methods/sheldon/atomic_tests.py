@@ -50,6 +50,35 @@ def _similar(a: set[str], b: set[str]) -> bool:
     return bool(a and b) and len(a & b) / len(a | b) >= REPEAT
 
 
+_TOKEN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*")
+
+
+def _entity_words(t: Any) -> set[str]:
+    """The normalized words of the tokens in a test's question and method that name a thing: a token with a digit,
+    an underscore, a hyphen or a capital after its first letter, an all-capital token, or a capitalized token that
+    does not open its field."""
+    out: set[str] = set()
+    for text in (t.question, t.method):
+        for i, tok in enumerate(_TOKEN.findall(str(text or ""))):
+            named = (any(c.isdigit() or c in "_-" for c in tok) or any(c.isupper() for c in tok[1:])
+                     or (len(tok) > 1 and tok.isupper()) or (i > 0 and tok[0].isupper()))
+            if named:
+                out.update(ct._norm(tok).split())
+    return out
+
+
+def _repeat(run: Any, t: Any, x: Any) -> bool:
+    """Whether test `t` repeats test `x`: word overlap of at least `REPEAT`; with `atest_repeat_entities`, not when
+    a word that differs between them names a thing (`_entity_words`), so one template over different entities is
+    kept."""
+    a, b = _words(t), _words(x)
+    if not _similar(a, b):
+        return False
+    if not run.param("atest_repeat_entities", False):
+        return True
+    return not ((a ^ b) & (_entity_words(t) | _entity_words(x)))
+
+
 def _ran(run: Any) -> list[Any]:
     return [t for t in run.state.atests.values() if t.status not in ("proposed", "dropped")]
 
@@ -177,8 +206,7 @@ def _need_tests(run: Any) -> Any:
                                    "measurement."), tests=len(out.tests), n=n)
             if problem:
                 return problem
-        ran = [(t, _words(t)) for t in _ran(run)]
-        repeats = [(i, old.id) for i, t in enumerate(out.tests, 1) for old, w in ran if _similar(_words(t), w)]
+        repeats = [(i, old.id) for i, t in enumerate(out.tests, 1) for old in _ran(run) if _repeat(run, t, old)]
         if repeats:
             problem = soft("repeat", (
                 "these tests repeat ones already run: " + ", ".join(f"test {i} (like {o})" for i, o in repeats)
@@ -295,14 +323,14 @@ def removal(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
 
 def pick(run: Any, k: int) -> list[Any]:
     s = run.state
-    ran = [_words(t) for t in _ran(run)]
-    pool = [t for t in s.atests.values() if t.status == "proposed" and not any(_similar(_words(t), w) for w in ran)]
+    ran = _ran(run)
+    pool = [t for t in s.atests.values() if t.status == "proposed" and not any(_repeat(run, t, x) for x in ran)]
     skipped = [t.id for t in s.atests.values() if t.status == "proposed" and t not in pool]
     sh = ct.shares(run)
     rem = {t.id: removal(run, t, sh) for t in pool}
     chosen, gains = ct.greedy(pool, rem, k, lambda t, ch: any(
         ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
-        or _similar(_words(t), _words(x)) for x in ch))
+        or _repeat(run, t, x) for x in ch))
     for t in chosen:
         t.status = "picked"
     if len(chosen) < k:

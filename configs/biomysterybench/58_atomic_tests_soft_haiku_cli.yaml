@@ -1,0 +1,9 @@
+# Config 57 with capped, reversible removal (contender_soft: a robust rule_out multiplies a piece's weight by
+# 1/4, a weaken by 2/3; dormant under 1/10 of the group leader, live again above it) and the entity-aware
+# repeat check (atest_repeat_entities). Same 22 problems and environment as 57.
+extends: 57_atomic_tests_equal_haiku_cli.yaml
+tag: exp243
+notes: contender loop with atomic tests, equal odds, soft removal and entity-aware repeat check; claude-cli Haiku; 22 problems; 5 rounds.
+params:
+  contender_soft: true
+  atest_repeat_entities: true

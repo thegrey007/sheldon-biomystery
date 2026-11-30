@@ -89,6 +89,9 @@ class Hypothesis:
     #: expectation of this piece (strikes; enough of them remove it)
     kind: str = ""
     strikes: list[str] = field(default_factory=list)
+    #: `contender_soft`: the piece's log weight from robust results; it is dormant (shelved, revivable)
+    #: while it is far enough under its group's leader
+    log_weight: float = 0.0
 
     @property
     def best(self) -> float | None:

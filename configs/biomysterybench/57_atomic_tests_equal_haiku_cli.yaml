@@ -13,7 +13,7 @@ max_calls: null
 # The CLI reports list-price cost (total_cost_usd). At Haiku 5.5's list price the 5-round
 # contender loop and the 4-round baseline cost well under $1 per task, so this cap only stops
 # a run that goes wrong; it does not end a normal run before round 5.
-max_usd: 2.0
+max_usd: 5.0
 max_seconds: 14400
 concurrency: 2
 cache: false
