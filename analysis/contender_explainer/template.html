@@ -52,6 +52,13 @@ button{font:inherit}
 .btn:disabled{opacity:.4;cursor:default}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px}
+.ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:12px}
+.ptab{font:600 14px var(--f-head);background:none;border:0;border-bottom:2.5px solid transparent;color:var(--mut);padding:8px 14px;cursor:pointer;margin-bottom:-1px}
+.ptab:hover{color:var(--fg)}
+.ptab.on{color:var(--fg);border-bottom-color:var(--new)}
+.chip.new{box-shadow:0 0 0 2px var(--new) inset}
+[hidden]{display:none!important}
+.chip.out{background:var(--bad);color:#fff;border-color:var(--bad);text-decoration:line-through}
 /* panel parts */
 .lead{font-size:15.5px;max-width:75ch}
 .where{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mut)}
@@ -113,17 +120,18 @@ input[type=range]{accent-color:var(--acc);width:180px}
 <div class="wrap">
   <header>
     <h1>Contender Loop Design</h1>
-    <p class="sub">How the loop finds an answer: list every candidate, test yes/no claims, cross candidates off. Click a step to see what it does on a real run.</p>
+    <p class="sub" id="sub">How the loop finds an answer: list every candidate, test yes/no claims, cross candidates off. Click a step to see what it does on a real run.</p>
+    <nav class="ptabs" role="tablist"><button class="ptab" role="tab" id="tHow">How it works</button><button class="ptab" role="tab" id="tRes">Results</button></nav>
   </header>
 
-  <section class="panel" style="gap:6px">
+  <section class="panel" style="gap:6px" id="howbar">
     <div class="bar"><div class="steps" id="steps"></div></div>
     <div class="threads"><span class="cap">Ideas used across steps:</span><span id="threads" style="display:contents"></span></div>
   </section>
 
   <section class="panel" id="panel" aria-live="polite"></section>
 
-  <div class="nav"><button class="btn" id="prev">← Previous</button><button class="btn" id="next">Next →</button></div>
+  <div class="nav" id="hownav"><button class="btn" id="prev">← Previous</button><button class="btn" id="next">Next →</button></div>
 </div>
 
 <script id="data" type="application/json">__DATA__</script>
@@ -150,7 +158,8 @@ const THREADS=[
   {id:"odds",label:"Odds of each result",uses:["pick"]},
   {id:"settings",label:"Settings of the current config",uses:[]},
 ];
-const IDS=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)];
+const HOW=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)], IDS=[...HOW,"results"];
+let lastHow="blanks";
 let cur="blanks";
 
 function drawBar(){
@@ -158,7 +167,7 @@ function drawBar(){
   $("#steps").innerHTML=STEPS.map((s,i)=>`${i?'<span class="arrow" aria-hidden="true">→</span>':""}<button class="node${s.id===cur?" on":""}${th&&th.uses.includes(s.id)?" used":""}" data-go="${s.id}"><span class="who ${s.who}">${s.w}</span><b>${s.label}</b><span class="d">${s.d}</span></button>`).join("");
   $("#threads").innerHTML=THREADS.map(t=>`<button class="thread${t.id===cur?" on":""}" data-go="${t.id}">${t.label}</button>`).join("");
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
-  const i=IDS.indexOf(cur);$("#prev").disabled=i===0;$("#next").disabled=i===IDS.length-1;
+  const i=HOW.indexOf(cur);$("#prev").disabled=i<=0;$("#next").disabled=i===HOW.length-1;
 }
 function where(hits){return `<div class="where">Where it happens:${STEPS.map(s=>`<i class="${hits.includes(s.id)?"hit":""}">${s.label}</i>`).join("")}</div>`}
 function pool(state){ // state: {gone:[], cut:[], tag:{piece:cls}}
@@ -463,18 +472,78 @@ function pSettings(){
   <div class="tbl"><table><thead><tr><th>Setting</th><th>Value</th><th>Name in config</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mono">${r[2]}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
-const PANELS={blanks:pBlanks,list:pList,claims:pClaims,grades:pGrades,odds:pOdds,pick:pPick,test:pTest,denoise:pDenoise,whittle:pWhittle,stop:pStop,settings:pSettings};
+
+/* ---------- RESULTS ---------- */
+let resArm=null, resTask=null, resRound=1;
+function candRound(cur,N){
+  const ps=cur.pieces.filter(p=>(p.added_round||0)<=N);
+  const st=p=>p.out_round!=null&&p.out_round<N?"gone":p.out_round===N?"out":"live";
+  const n={gone:0,out:0,live:0}; ps.forEach(p=>n[st(p)]++);
+  const nw=ps.filter(p=>p.added_round===N&&N>0).length;
+  const order={out:0,live:1,gone:2};
+  const chips=[...ps].sort((a,b)=>order[st(a)]-order[st(b)]).map(p=>{const s=st(p);
+    const tip=`${p.kind||""}${s==="out"||s==="gone"?" · crossed off in round "+p.out_round+(p.out_by?" by "+p.out_by:""):""}${p.added_round>0?" · added in round "+p.added_round:""}`;
+    return `<span class="chip${s==="live"?"":" "+s}${p.added_round===N&&N>0?" new":""}" title="${esc(tip)}">${esc(cut(p.name,32))}</span>`}).join("");
+  return `<h3>Candidates after round ${N}</h3>
+    <p class="cap">${ps.length} candidates · <b style="color:var(--bad)">${n.out} crossed off this round</b> · ${n.gone} crossed off earlier · ${n.live} live${nw?` · ${nw} new this round (outlined)`:""}</p>
+    <div class="grid">${chips}</div>`;
+}
+function pResults(){
+  const R=D.results||[];
+  if(!R.length)return `<h2>Results</h2><p class="lead">The two runs (equal odds, evidence odds) have not finished yet.</p>`;
+  const arms=[...new Set(R.map(r=>r.arm))], tasks=[...new Set(R.map(r=>r.task))];
+  if(!resArm||!arms.includes(resArm))resArm=arms[0]; if(!resTask||!tasks.includes(resTask))resTask=tasks[0];
+  const cur=R.find(r=>r.arm===resArm&&r.task===resTask)||R[0];
+  if(resRound>cur.rounds.length)resRound=1;
+  const rr=cur.rounds[resRound-1]||{tests:[],removed:[]};
+  const ok=v=>v===true||v===1?'<span class="ok">✓</span>':v===false||v===0?'<span class="no">✗</span>':'–';
+  const W=640,Hh=200,L=40,B=26,maxR=Math.max(...R.map(r=>r.rounds.length),1);
+  const maxL=Math.max(...R.flatMap(r=>[(r.rounds[0]||{}).live_start||0,...r.rounds.map(x=>x.live_end)]),1);
+  const X=i=>L+(W-L-20)*i/maxR, Y=v=>10+(Hh-B-10)*(1-v/maxL);
+  const col={"equal odds":"var(--acc)","evidence odds":"var(--new)"}, dash={hb048:"",hb028:"5 4"};
+  const lines=R.map(r=>{
+    const pts=[[0,(r.rounds[0]||{}).live_start||0],...r.rounds.map((x,i)=>[i+1,x.live_end])];
+    const c=col[r.arm]||"var(--mut)", wd=(r===cur)?3:1.6;
+    return `<polyline fill="none" stroke="${c}" stroke-width="${wd}" stroke-dasharray="${dash[r.task]||""}" points="${pts.map(([i,v])=>X(i)+","+Y(v)).join(" ")}"><title>${esc(r.arm)} · ${esc(r.task)}</title></polyline>`
+      +pts.map(([i,v])=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${c}"><title>${esc(r.arm)} · ${esc(r.task)} · ${i?"round "+i:"listed"}: ${v} live</title></circle>`).join("");
+  }).join("");
+  const ticks=Array.from({length:maxR+1},(_,i)=>`<text x="${X(i)}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="var(--mut)">${i?"r"+i:"listed"}</text>`).join("")
+    +[0,Math.round(maxL/2),maxL].map(v=>`<line x1="${L}" x2="${W-20}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}</text>`).join("");
+  const runRows=R.map(r=>{const last=r.rounds.length?r.rounds[r.rounds.length-1].live_end:"–";
+    return `<tr class="click${r===cur?" sel":""}" data-rs="${esc(r.arm)}|${esc(r.task)}"><td>${esc(r.arm)}</td><td class="mono">${r.task}</td><td>${esc(cut(r.answer,70))}</td><td>${esc(r.gold)}</td><td>${ok(r.correct)}</td><td class="mono">${esc(r.stop)}</td><td class="n">${r.rounds.length}</td><td class="n">${last}</td><td class="n">$${r.cost.toFixed(2)}</td></tr>`}).join("");
+  const roundRows=cur.rounds.map(x=>{const re=x.reopened.length?("yes"+(x.added?" (+"+x.added+")":"")):(x.added?"+"+x.added:"");
+    return `<tr class="click${x.round===resRound?" sel":""}" data-rr="${x.round}"><td class="n">${x.round}</td><td class="n">${x.live_start} → ${x.live_end}</td><td class="n">${x.written}</td><td class="n">${x.which}</td><td class="n">${x.tests.length}</td><td class="n">${x.tests.filter(t=>t.tier==="robust").length}</td><td class="n">${x.removed.length}</td><td>${re}</td><td class="n">$${x.cost.toFixed(3)}</td></tr>`}).join("");
+  const testRows=rr.tests.map(t=>`<tr><td><b class="mono">${t.id}</b>${t.which?' <span class="tag real">which</span>':""} ${esc(cut(t.question,120))}</td><td>${esc(cut(t.answer,60))||"–"}</td><td>${esc(cut(t.rule,60))||(t.status==="unclear"?"unclear":"none")}</td><td class="${t.tier==="robust"?"ok":""}">${t.tier||"–"}</td><td class="n">${(+t.expected).toFixed(1)}</td><td>${t.out.map(x=>`<span class="chip f">${esc(cut(x,24))}</span>`).join(" ")} ${t.weak.map(x=>`<span class="chip f lean">${esc(cut(x,24))}</span>`).join(" ")}</td></tr>`).join("")||'<tr><td colspan="6" class="cap">No tests run this round.</td></tr>';
+  return `<h2>Results: atomic tests, two arms</h2>
+  <p class="cap">hb048 + hb028, 5 rounds, Haiku 5.5. The two arms differ only in the odds. Click a run, then a round.</p>
+  <div class="tbl"><table><thead><tr><th>Arm</th><th>Task</th><th>Answer</th><th>Right answer</th><th></th><th>Stop</th><th>Rounds</th><th>Live at end</th><th>Cost</th></tr></thead><tbody>${runRows}</tbody></table></div>
+  <div class="box"><h3>Live candidates per round</h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${Hh}" width="100%" style="min-width:420px">${ticks}${lines}</svg></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut)"><span><b style="color:var(--acc)">—</b> equal odds</span><span><b style="color:var(--new)">—</b> evidence odds</span><span>solid hb048 · dashed hb028</span></div></div>
+  <div class="box real">${realTag}<h3>${esc(cur.arm)} · ${cur.task}: round by round</h3>
+    <div class="tbl"><table><thead><tr><th>Round</th><th>Live</th><th>Tests written</th><th>Which-tests</th><th>Run</th><th>Robust</th><th>Crossed off</th><th>Reopened</th><th>Cost</th></tr></thead><tbody>${roundRows}</tbody></table></div>
+    <h3>Round ${resRound}: tests run</h3>
+    <div class="tbl"><table><thead><tr><th>Test</th><th>Answer</th><th>Rule fired</th><th>Tier</th><th>Expected</th><th>Rules out / weakens</th></tr></thead><tbody>${testRows}</tbody></table></div>
+    ${candRound(cur,resRound)}</div>`;
+}
+
+const PANELS={blanks:pBlanks,list:pList,claims:pClaims,grades:pGrades,odds:pOdds,pick:pPick,test:pTest,denoise:pDenoise,whittle:pWhittle,stop:pStop,settings:pSettings,results:pResults};
 function render(){
+  const res=cur==="results"; if(!res)lastHow=cur;
+  $("#howbar").hidden=res; $("#hownav").hidden=res; $("#sub").hidden=res;
+  $("#tHow").classList.toggle("on",!res); $("#tRes").classList.toggle("on",res);
+  $("#tHow").setAttribute("aria-selected",!res); $("#tRes").setAttribute("aria-selected",res);
   drawBar();$("#panel").innerHTML=PANELS[cur]();
   const on=(attr,fn)=>document.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>{fn(b.dataset[attr]);render()});
   on("bl",v=>blankSel=v); on("bt",v=>{blankTask=v;blankSel="one"}); on("ls",v=>listSel=v); on("kd",v=>kindSel=v);
   on("cl",v=>claimSel=v); on("ct",v=>claimTab=v); on("gd",v=>{gradeDemo=v;gradeHits=0}); on("gh",()=>gradeHits=gradeHits?0:1);
   on("om",v=>oddsMode=v); on("ps",v=>pickStep=Math.max(0,pickStep+ +v)); on("dn",v=>dnSel=v); on("wr",v=>wr=+v);
+  on("rs",v=>{[resArm,resTask]=v.split("|");resRound=1}); on("rr",v=>resRound=+v);
   const fl=$("#floor");if(fl)fl.onchange=e=>{floorV=+e.target.value;render();$("#floor")&&$("#floor").focus()};
 }
 function go(id){cur=id;try{history.replaceState(null,"","#"+id)}catch(e){location.hash=id}render()}
-$("#prev").onclick=()=>go(IDS[Math.max(0,IDS.indexOf(cur)-1)]);
-$("#next").onclick=()=>go(IDS[Math.min(IDS.length-1,IDS.indexOf(cur)+1)]);
+$("#prev").onclick=()=>go(HOW[Math.max(0,HOW.indexOf(cur)-1)]);
+$("#next").onclick=()=>go(HOW[Math.min(HOW.length-1,HOW.indexOf(cur)+1)]);
+$("#tHow").onclick=()=>go(lastHow); $("#tRes").onclick=()=>go("results");
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(IDS.includes(h)&&h!==cur){cur=h;render()}});
 {const h=location.hash.slice(1);if(IDS.includes(h))cur=h}
 render();

@@ -74,9 +74,23 @@ def configure(run: Any) -> None:
         clash.append("denoise off (pieces are removed only on robust results)")
     if run.param("expects_check", False) and not grades(run):
         clash.append("expects_check without expect_grades")
+    if run.param("atomic_tests", False):
+        if not set_mode(run):
+            clash.append("atomic_tests without contender_set")
+        if run.param("expects_check", False):
+            clash.append("atomic_tests with expects_check")
     if clash:
         raise ValueError(f"sheldon: contenders cannot run with {', '.join(clash)}")
     run.ctx.trace.log("contenders.on")
+
+
+def widen_mode(run: Any) -> str:
+    """`contender_widen`: "" (off), "small" (true: reopen a group down to one named piece, and
+    after a conflict) or "evidence" (reopen only when the results go against the list)."""
+    v = run.param("contender_widen", False)
+    if not v:
+        return ""
+    return "evidence" if str(v).lower() == "evidence" else "small"
 
 
 def kinds(run: Any) -> int:
@@ -167,14 +181,16 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
     """Groups whose only live piece is "none of these", and live ranges not yet
     fine enough: what a later contenders turn is asked to fix."""
     s, groups, ranges = run.state, [], []
-    widen = bool(run.param("contender_widen", False))
+    widen = widen_mode(run)
     for g in s.groups:
         live = _live(run, g)
         named = [h for h in live if h.form != NONE_FORM]
         if live and not named:
             groups.append(g)
-        elif widen and (g in s.reopen_now or (len(named) <= 1 and len(live) > len(named)
-                                              and run.round - s.reopened.get(g, -9) > 2)):
+        elif widen == "evidence" and g in s.reopen_now:
+            groups.append(g)
+        elif widen == "small" and (g in s.reopen_now or (len(named) <= 1 and len(live) > len(named)
+                                                         and run.round - s.reopened.get(g, -9) > 2)):
             groups.append(g)
         for h in live:
             if h.form == "range" and not h.precise:
@@ -248,7 +264,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
     ctx = dict(situation=run.situation(), later=later, pieces=render_pieces(run),
                observations=s.render_observations(), groups=", ".join(groups) or "none",
                ranges=", ".join(ranges) or "none", kinds=kinds(run),
-               widen=bool(run.param("contender_widen", False)))
+               widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)))
     schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
     return Step("contenders", ctx, schema, tool, "contenders",
                 steps=int(run.param("contenders_probe_calls", 15)), require=_need_contenders(run, later))
@@ -420,6 +436,9 @@ def weights(run: Any) -> dict[str, float]:
                 w[pid] *= 1.5 if lean else 2.0
             elif lean:
                 w[pid] *= 0.5
+    from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
+
+    atomic_tests.weigh(run, w)
     return w
 
 
@@ -509,19 +528,17 @@ def pick(run: Any, k: int) -> list[Any]:
     return chosen
 
 
-def _pick_set(run: Any, k: int, pool: list[Any]) -> list[Any]:
-    """Greedy: take the claim with the largest expected removal among pieces not yet likely
-    removed by the claims already taken (gain = sum of survival x removal chance), then lower
-    those pieces' survival, k times. Stops early only when no claim adds anything."""
-    sh = shares(run)
-    rem = {c.id: removal(run, c, sh) for c in pool}
+def greedy(pool: list[Any], rem: dict[str, dict[str, float]], k: int, clash: Any) -> tuple[list[Any], dict]:
+    """Take the item with the largest expected removal among pieces not yet likely removed by the
+    items already taken (gain = sum of survival x removal chance), then lower those pieces'
+    survival, k times. `clash(item, chosen)` skips an item that repeats one already taken. Stops
+    early only when no item adds anything."""
     surv: dict[str, float] = {}
     chosen, gains, left = [], {}, list(pool)
     while len(chosen) < k:
-        taken = {_norm(x.test) for x in chosen}
         best, best_gain = None, 1e-9
         for c in left:
-            if _norm(c.test) in taken:
+            if clash(c, chosen):
                 continue
             g = sum(surv.get(p, 1.0) * r for p, r in rem[c.id].items())
             if g > best_gain:
@@ -531,9 +548,18 @@ def _pick_set(run: Any, k: int, pool: list[Any]) -> list[Any]:
         chosen.append(best)
         left.remove(best)
         gains[best.id] = builtins.round(best_gain, 3)
-        best.status = "picked"
         for p, r in rem[best.id].items():
             surv[p] = surv.get(p, 1.0) * (1 - r)
+    return chosen, gains
+
+
+def _pick_set(run: Any, k: int, pool: list[Any]) -> list[Any]:
+    """The greedy set of k claims expected to remove the most pieces (`greedy`)."""
+    sh = shares(run)
+    rem = {c.id: removal(run, c, sh) for c in pool}
+    chosen, gains = greedy(pool, rem, k, lambda c, ch: _norm(c.test) in {_norm(x.test) for x in ch})
+    for c in chosen:
+        c.status = "picked"
     if len(chosen) < k:
         run.ctx.trace.log("contenders.pick_short", round=run.round, picked=len(chosen), k=k, pool=len(pool))
     run.ctx.trace.log("contenders.pick", round=run.round, picked=[c.id for c in chosen], gains=gains,
@@ -635,35 +661,60 @@ def whittle(run: Any) -> list[str]:
             continue
         hit = [pid for pid, v in o.verdicts.items() if v.get("relation") == "refutes"
                and pid in s.hypotheses and s.hypotheses[pid].status != SHELVED]
-        need = max(1, int(run.param("likely_strikes", 2)))
-        gone = []
-        for pid in hit:
-            h, e = s.hypotheses[pid], c.expects.get(pid, "")
-            if _firm(e):
-                gone.append(pid)
-                continue
-            if c.id not in h.strikes:
-                h.strikes.append(c.id)
-                run.ctx.trace.log("contenders.strike", round=run.round, claim=c.id, piece=pid,
-                                  strikes=list(h.strikes))
-            if len(h.strikes) >= need:
-                gone.append(pid)
-        for g in dict.fromkeys(s.hypotheses[p].group for p in gone):
-            live = _live(run, g)
-            out = [p for p in gone if s.hypotheses[p].group == g]
-            if len(out) >= len(live):
-                run.ctx.trace.log("contenders.conflict", round=run.round, claim=c.id, group=g, pieces=out)
-                if run.param("contender_widen", False):  # a conflict reopens the list
-                    s.reopen_now.add(g)
-                continue
-            for pid in out:
-                h, e = s.hypotheses[pid], c.expects.get(pid, "")
-                why = (f"the test came out {c.status}, this piece expected {e}" if _firm(e) else
-                       f"{len(h.strikes)} strikes on lean expectations ({', '.join(h.strikes)})")
-                s.reject(h, [o.id], f"removed by {c.id} ({c.text[:160]}): {why}", run.round)
-                removed.append(pid)
+        firm = [p for p in hit if _firm(c.expects.get(p, ""))]
+        lean = [p for p in hit if p not in firm]
+        removed += apply_result(run, c.id, c.text, o, firm, lean,
+                                lambda p, c=c: f"the test came out {c.status}, this piece expected {c.expects.get(p, '')}")
+    from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
+
+    removed += atomic_tests.whittle(run)
     if removed:
         run.ctx.trace.log("contenders.whittle", round=run.round, removed=removed)
+    return removed
+
+
+def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: list[str], why: Any) -> list[str]:
+    """One robust result applied: the `firm` pieces are removed, the `lean` ones struck (enough
+    strikes from different sources remove them), never emptying a group (logged as a conflict).
+    With `contender_widen: evidence` a group is marked to reopen when the result went against its
+    last named piece (a conflict or a strike) or "none of these" survived it while every live
+    named piece went down. Returns the pieces removed."""
+    s = run.state
+    need = max(1, int(run.param("likely_strikes", 2)))
+    widen = widen_mode(run)
+    if widen == "evidence":
+        for g in dict.fromkeys(s.hypotheses[p].group for p in firm + lean):
+            named = [h.id for h in _live(run, g) if h.form != NONE_FORM]
+            against = [p for p in named if p in firm or p in lean]
+            nones = [h.id for h in _live(run, g) if h.form == NONE_FORM]
+            backs_none = any(o.verdicts.get(n, {}).get("relation") == "supports" for n in nones)
+            if (len(named) == 1 and against) or (backs_none and named and len(against) == len(named)):
+                s.reopen_now.add(g)
+                run.ctx.trace.log("contenders.reopen", round=run.round, source=src, group=g,
+                                  why="last named piece" if len(named) == 1 else "none of these")
+    gone = list(firm)
+    for pid in lean:
+        h = s.hypotheses[pid]
+        if src not in h.strikes:
+            h.strikes.append(src)
+            run.ctx.trace.log("contenders.strike", round=run.round, claim=src, piece=pid, strikes=list(h.strikes))
+        if len(h.strikes) >= need:
+            gone.append(pid)
+    removed = []
+    for g in dict.fromkeys(s.hypotheses[p].group for p in gone):
+        live = _live(run, g)
+        out = [p for p in gone if s.hypotheses[p].group == g]
+        if len(out) >= len(live):
+            run.ctx.trace.log("contenders.conflict", round=run.round, claim=src, group=g, pieces=out)
+            if widen:  # a conflict reopens the list
+                s.reopen_now.add(g)
+            continue
+        for pid in out:
+            h = s.hypotheses[pid]
+            reason = why(pid) if pid in firm else \
+                f"{len(h.strikes)} strikes on lean expectations ({', '.join(h.strikes)})"
+            s.reject(h, [o.id], f"removed by {src} ({text[:160]}): {reason}", run.round)
+            removed.append(pid)
     return removed
 
 
@@ -673,6 +724,8 @@ def settled(run: Any) -> bool:
         return False
     for g in s.groups:
         live = _live(run, g)
+        if widen_mode(run) == "evidence" and g in s.reopen_now:  # the results went against its list
+            return False
         if len(live) != 1 or live[0].form == NONE_FORM or (live[0].form == "range" and not live[0].precise):
             return False
     return True
@@ -695,6 +748,15 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
             s.reopened[g] = run.round
             s.reopen_now.discard(g)
     if settled(run) or not run.ctx.budget.ok():
+        return usage, True
+    if run.param("atomic_tests", False):
+        from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
+
+        usage += await atomic_tests.round(run)
+        run.ctx.trace.log("contenders.round", round=run.round, picked=[t.id for t in s.atests.values()
+                                                                        if t.round == run.round and t.status != "dropped"
+                                                                        and t.status != "proposed"],
+                          live={g: [h.id for h in _live(run, g)] for g in s.groups})
         return usage, True
     asked = await staged(run, claims_step(run))
     usage += asked.usage
@@ -734,7 +796,8 @@ _FINALIZE = (
 def block(run: Any, tag: str) -> str:
     if tag.split(".")[0] != "finalize":
         return ""
-    return f"{_FINALIZE}\n\n**Groups and pieces**\n\n{render_pieces(run)}"
+    extra = f"\n\n**Tests run**\n\n{run.state.render_atests()}" if run.state.atests else ""
+    return f"{_FINALIZE}\n\n**Groups and pieces**\n\n{render_pieces(run)}{extra}"
 
 
 def extend(run: Any, tag: str, prompt: Prompt) -> Prompt:

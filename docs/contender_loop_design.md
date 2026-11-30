@@ -248,9 +248,16 @@ docker/biomystery/run.sh run -c configs/biomysterybench/54_contenders_set_eviden
 
 ---
 
+## 9b. Atomic tests and widening on evidence (built 2026-11-29, configs 55/56, not yet run)
+- **Atomic tests replace claims** (`atomic_tests: true`). Each test is one question about the data whose answer can be a name, number, share or count, plus decision rules: `when` (a condition on the answer alone), `rule_out` (strong), `weaken` (lean), optional `then` (a hint for next round). 12 different tests are written and 8 are picked.
+- **Which-tests** (`names_candidate`): the answer names the piece that fills a group. Code writes one rule per live piece plus "not on the list". recsvh round 7 as one which-test: expected removal 62.0 against 1.97 for each of the six "SBSx is top" claims.
+- **Picker:** each piece's share is spread over the rules that keep it, giving P(rule). Removal chance = Σ P(rule) × (1 rule_out, ½ weaken). Then the same greedy set.
+- **The runner stays blind:** it sees the conditions r1…rn, not the pieces, and reports the answer and the rule.
+- **Widen `evidence`:** reopen a group only when a robust result went against its last named piece, or "none of these" survived while every named piece went down. A reopened group is not settled.
+
 ## 10. Known open problems (for the next plan)
 
-1. **The same test is split into many one-vs-rest claims.** In recsvh rounds 7–8, the writer produced 6–7 claims of the form "SBSx has the largest exposure in the pooled NNLS fit", all with the same test word for word. The duplicate-test rule lets only one of them be tested, even with k = 8, and a "no" removes only one piece. One run of that test would answer all of them, since it prints which signature comes out on top. Fix ideas:
+1. **(Addressed by atomic tests, §9b.) The same test is split into many one-vs-rest claims.** In recsvh rounds 7–8, the writer produced 6–7 claims of the form "SBSx has the largest exposure in the pooled NNLS fit", all with the same test word for word. The duplicate-test rule lets only one of them be tested, even with k = 8, and a "no" removes only one piece. One run of that test would answer all of them, since it prints which signature comes out on top. Fix ideas:
    - Run a shared test once and apply its result to every claim that shares it.
    - Allow "which one" claims, where every piece that predicted a different top loses.
    - Catch the same measurement across rounds, not just identical wording.

@@ -1,4 +1,2955 @@
 {
+ "results": [
+  {
+   "arm": "equal odds",
+   "run": "bmb-e-atests-equal__7da66e1dcd",
+   "task": "hb028",
+   "gold": "type 2 diabetes (diabetic cardiomyopathy)",
+   "answer": "Hypertension-induced cardiac hypertrophy (hypertensive heart disease, with skeletal muscle lipid changes)",
+   "correct": 0.0,
+   "stop": "max_rounds",
+   "cost": 0.329,
+   "rounds": [
+    {
+     "round": 1,
+     "live_start": 16,
+     "live_end": 11,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 3,
+      "lean": 55
+     },
+     "tests": [
+      {
+       "id": "t9",
+       "question": "In the heart enrichment table, is the Class_CL (total cardiolipin) set significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Heart sheet, find Class_CL, check enrichment score sign and padj.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "robust",
+       "expected": 2.203,
+       "rule": "yes (significantly down)",
+       "out": [],
+       "weak": [
+        "Duchenne muscular dystrophy",
+        "Limb-girdle muscular dystrophy",
+        "Type 2 diabetes",
+        "Obesity",
+        "Diabetic cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t5",
+       "question": "How many lipid sets reach padj < 0.05 in each tissue, and which tissue has the most?",
+       "method": "For each sheet (Gastrocnemius, Soleus, Heart) count rows with padj < 0.05 and report the tissue with the largest count.",
+       "which": false,
+       "answer": "Heart",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.734,
+       "rule": "heart has the most significant sets",
+       "out": [],
+       "weak": [
+        "Duchenne muscular dystrophy",
+        "Limb-girdle muscular dystrophy",
+        "Cancer cachexia",
+        "Sarcopenia"
+       ]
+      },
+      {
+       "id": "t11",
+       "question": "In the heart enrichment table, which direction is the Class_TG (triacylglycerol) set?",
+       "method": "Open the Heart sheet, find Class_TG, read enrichment score sign and padj.",
+       "which": false,
+       "answer": "up",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 1.75,
+       "rule": "up (positive enrichment score)",
+       "out": [],
+       "weak": [
+        "Cancer cachexia",
+        "Sepsis",
+        "Duchenne muscular dystrophy"
+       ]
+      },
+      {
+       "id": "t2",
+       "question": "In the gastrocnemius enrichment table, which direction is the Class_CAR (acylcarnitine) set?",
+       "method": "Open the Gastrocnemius sheet, find Class_CAR, read the enrichment score sign and padj.",
+       "which": false,
+       "answer": "Class_CAR: enrichment score -0.670369, padj 0.007172 (pval 0.000229, size 29), so direction is down",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.234,
+       "rule": "down (negative enrichment score)",
+       "out": [],
+       "weak": [
+        "Mitochondrial myopathy",
+        "Cancer cachexia",
+        "Sepsis"
+       ]
+      },
+      {
+       "id": "t10",
+       "question": "In the heart enrichment table, is the Class_Cer (ceramide) set significantly up (padj < 0.05, positive enrichment score)?",
+       "method": "Open the Heart sheet, find Class_Cer, check enrichment score sign and padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.0,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Type 2 diabetes",
+        "Diabetic cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t3",
+       "question": "In the soleus enrichment table, which direction is the Class_HexCer set (hexosylceramides)?",
+       "method": "Open the Soleus sheet, find Class_HexCer, read enrichment score sign and padj.",
+       "which": false,
+       "answer": "Down (Class_HexCer enrichment score -0.837452144859198, padj 0.00123774566267501)",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.0,
+       "rule": "down (negative enrichment score)",
+       "out": [],
+       "weak": [
+        "Type 2 diabetes",
+        "Diabetic cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t1",
+       "question": "In the heart enrichment table, which direction is the Class_MLCL set (monolysocardiolipin)?",
+       "method": "Open the Heart sheet, find Class_MLCL, read the enrichment score sign (up = positive, down = negative) and padj.",
+       "which": false,
+       "answer": "down (Class_MLCL enrichment score -0.736178; pval 0.031368; padj 0.089277)",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.438,
+       "rule": "down (negative enrichment score)",
+       "out": [],
+       "weak": [
+        "Barth syndrome",
+        "Tafazzin-deficiency cardiomyopathy"
+       ]
+      }
+     ],
+     "removed": [
+      "Cancer cachexia",
+      "Duchenne muscular dystrophy",
+      "Limb-girdle muscular dystrophy",
+      "Type 2 diabetes",
+      "Diabetic cardiomyopathy"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0477
+    },
+    {
+     "round": 2,
+     "live_start": 11,
+     "live_end": 10,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 3,
+      "lean": 14
+     },
+     "tests": [
+      {
+       "id": "t13",
+       "question": "In the Heart enrichment table, is Class_PG (phosphatidylglycerol) significantly changed (padj < 0.05), and in which direction?",
+       "method": "Open the Heart sheet, find Class_PG, read padj and the enrichment score sign.",
+       "which": false,
+       "answer": "Significantly down: Class_PG padj = 2.49e-05 (pval 8.97e-07), enrichment score = -0.655, size 41",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.614,
+       "rule": "significantly down (padj < 0.05, negative enrichment score)",
+       "out": [
+        "Barth syndrome"
+       ],
+       "weak": [
+        "Tafazzin-deficiency cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t15",
+       "question": "In the Soleus enrichment table, is Class_TG (triacylglycerol) significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Soleus sheet, find Class_TG, check padj and enrichment score sign.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.614,
+       "rule": "yes",
+       "out": [
+        "Obesity"
+       ],
+       "weak": [
+        "Dilated cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t24",
+       "question": "In the Heart enrichment table, is Class_BMP (bis(monoacylglycero)phosphate) significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Heart sheet, find Class_BMP, check padj and enrichment score sign.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.614,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t21",
+       "question": "In the Gastrocnemius enrichment table, is Class_PS (phosphatidylserine) significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Gastrocnemius sheet, find Class_PS, check padj and enrichment score sign.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.409,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t19",
+       "question": "In the Heart enrichment table, is Class_CE (cholesteryl ester) significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Heart sheet, find Class_CE, check padj and enrichment score sign.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.409,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t20",
+       "question": "In the Heart enrichment table, is Class_SM (sphingomyelin) significantly changed (padj < 0.05)?",
+       "method": "Open the Heart sheet, find Class_SM, check padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.227,
+       "rule": "no",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t23",
+       "question": "In the Gastrocnemius enrichment table, is Class_TG (triacylglycerol) significantly up (padj < 0.05, positive enrichment score)?",
+       "method": "Open the Gastrocnemius sheet, find Class_TG, check padj and enrichment score sign.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.227,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "Barth syndrome"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.043
+    },
+    {
+     "round": 3,
+     "live_start": 10,
+     "live_end": 7,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 40
+     },
+     "tests": [
+      {
+       "id": "t25",
+       "question": "In the Heart enrichment table, which Class_ set (not total_cl) has the most negative enrichment score?",
+       "method": "Open the Heart sheet, take rows whose set starts with Class_, sort by enrichment score ascending, read the first set name.",
+       "which": false,
+       "answer": "Class_CE",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 1.1,
+       "rule": "any other class (for example Class_CE, Class_LPC, Class_LPEO, Class_FA)",
+       "out": [],
+       "weak": [
+        "Tafazzin-deficiency cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t26",
+       "question": "How many Class_ sets (not total_cl) in the Soleus enrichment table have padj < 0.05?",
+       "method": "Open the Soleus sheet, count rows with set starting Class_ and padj < 0.05.",
+       "which": false,
+       "answer": "4",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 1.0,
+       "rule": "3 or more",
+       "out": [],
+       "weak": [
+        "Dilated cardiomyopathy",
+        "Sarcopenia"
+       ]
+      },
+      {
+       "id": "t29",
+       "question": "In the Gastrocnemius enrichment table, which Class_ set has the smallest padj?",
+       "method": "Open the Gastrocnemius sheet, restrict to Class_ rows, sort by padj ascending, read the first set name.",
+       "which": false,
+       "answer": "Class_TGO",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.725,
+       "rule": "Class_TGO",
+       "out": [],
+       "weak": [
+        "Obesity",
+        "Sepsis"
+       ]
+      },
+      {
+       "id": "t36",
+       "question": "In the Gastrocnemius enrichment table, is Class_PC (phosphatidylcholine) significantly changed (padj < 0.05)?",
+       "method": "Open the Gastrocnemius sheet, find Class_PC, check padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.725,
+       "rule": "no (padj >= 0.05)",
+       "out": [],
+       "weak": [
+        "Dilated cardiomyopathy",
+        "Sarcopenia"
+       ]
+      },
+      {
+       "id": "t27",
+       "question": "How many total_cl_* sets in the Gastrocnemius enrichment table are significantly up (padj < 0.05, positive enrichment score)?",
+       "method": "Open the Gastrocnemius sheet, count rows with set starting total_cl_, padj < 0.05 and enrichment score > 0.",
+       "which": false,
+       "answer": "4",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.725,
+       "rule": "3 or more",
+       "out": [],
+       "weak": [
+        "Heart failure",
+        "Hypertension-induced cardiac hypertrophy"
+       ]
+      },
+      {
+       "id": "t33",
+       "question": "In the Gastrocnemius enrichment table, which significant (padj < 0.05) Class_ set has the most negative enrichment score?",
+       "method": "Open the Gastrocnemius sheet, restrict to Class_ rows with padj < 0.05 and negative enrichment score, sort by enrichment score ascending, read the first set name.",
+       "which": false,
+       "answer": "Class_CAR",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.725,
+       "rule": "Class_CAR (acylcarnitine)",
+       "out": [],
+       "weak": [
+        "Sepsis",
+        "Mitochondrial myopathy"
+       ]
+      },
+      {
+       "id": "t34",
+       "question": "In the Soleus enrichment table, which Class_ set with size at least 10 has the most negative enrichment score?",
+       "method": "Open the Soleus sheet, restrict to Class_ rows with size >= 10, sort by enrichment score ascending, read the first set name.",
+       "which": false,
+       "answer": "Class_HexCer",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.725,
+       "rule": "a sphingolipid glycoside (Class_HexCer or Class_SHexCer)",
+       "out": [],
+       "weak": [
+        "Obesity",
+        "Sarcopenia"
+       ]
+      },
+      {
+       "id": "t31",
+       "question": "Among the total_cl_* sets in the Heart table with padj < 0.05, are more of them positive or negative in enrichment score?",
+       "method": "Open the Heart sheet, take total_cl_ rows with padj < 0.05, count positive and negative enrichment scores and compare.",
+       "which": false,
+       "answer": "positive",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.6,
+       "rule": "more positive than negative",
+       "out": [],
+       "weak": [
+        "Tafazzin-deficiency cardiomyopathy",
+        "Friedreich ataxia cardiomyopathy"
+       ]
+      }
+     ],
+     "removed": [
+      "Obesity",
+      "Sepsis",
+      "Sarcopenia"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0623
+    },
+    {
+     "round": 4,
+     "live_start": 7,
+     "live_end": 4,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 17
+     },
+     "tests": [
+      {
+       "id": "t39",
+       "question": "In the Soleus sheet, is Class_CL (total cardiolipin) significantly changed (padj < 0.05), and in which direction?",
+       "method": "Open the Soleus sheet, find Class_CL, read padj and the sign of the enrichment score.",
+       "which": false,
+       "answer": "Not significant: Class_CL has padj = 0.710 (pval 0.33, enrichment score -0.360, size 45); direction would be down but it does not meet padj < 0.05",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.393,
+       "rule": "not significant (padj >= 0.05)",
+       "out": [],
+       "weak": [
+        "Tafazzin-deficiency cardiomyopathy",
+        "Dilated cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t46",
+       "question": "In the Gastrocnemius sheet, is Class_HexCer (hexosylceramide) significantly changed (padj < 0.05)?",
+       "method": "Open the Gastrocnemius sheet, find Class_HexCer, check padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.357,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Heart failure",
+        "Hypertension-induced cardiac hypertrophy"
+       ]
+      },
+      {
+       "id": "t42",
+       "question": "In the Soleus sheet, is Class_TGO (ether triacylglycerol) significantly up (padj < 0.05, positive enrichment score)?",
+       "method": "Open the Soleus sheet, find Class_TGO, check padj and the sign of the enrichment score.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.357,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Dilated cardiomyopathy",
+        "Friedreich ataxia cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t38",
+       "question": "In the Heart sheet, is Class_CAR (acylcarnitine) significantly changed (padj < 0.05), and in which direction?",
+       "method": "Open the Heart sheet, find the Class_CAR row, read padj and the sign of the enrichment score.",
+       "which": false,
+       "answer": "Class_CAR: padj = 0.000963 (< 0.05), enrichment score = -0.578, so significantly DOWN",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.286,
+       "rule": "significantly down (padj < 0.05, negative enrichment score)",
+       "out": [],
+       "weak": [
+        "Mitochondrial myopathy"
+       ]
+      },
+      {
+       "id": "t37",
+       "question": "In the Heart sheet, among total_cl_ sets with padj < 0.05, what is the chain-length number (the digits in the set name) of the set with the highest enrichment score?",
+       "method": "Open the Heart sheet (header row 3), keep rows whose set starts with total_cl_ and padj < 0.05, sort by enrichment score descending, read the number after total_cl_ in the first row (data: total_cl_62).",
+       "which": false,
+       "answer": "62",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.214,
+       "rule": "below 66",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t45",
+       "question": "In the Soleus sheet, is Class_MG (monoradylglycerol/monoacylglycerol) significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Soleus sheet, find Class_MG, check padj and the sign of the enrichment score.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 0.214,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t40",
+       "question": "In the Soleus sheet, what is the chain-length number of the total_cl_ set with the most negative enrichment score (any size)?",
+       "method": "Open the Soleus sheet, keep rows whose set starts with total_cl_, sort by enrichment score ascending, read the number after total_cl_ in the first row (data: total_cl_31).",
+       "which": false,
+       "answer": "31",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.214,
+       "rule": "40 or lower",
+       "out": [],
+       "weak": [
+        "Tafazzin-deficiency cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t41",
+       "question": "In the Gastrocnemius sheet, what is the chain-length number of the total_cl_ set with padj < 0.05 and the highest enrichment score?",
+       "method": "Open the Gastrocnemius sheet, keep total_cl_ rows with padj < 0.05, sort by enrichment score descending, read the number in the first row (data: total_cl_47).",
+       "which": false,
+       "answer": "47",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.214,
+       "rule": "below 66",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "Mitochondrial myopathy",
+      "Tafazzin-deficiency cardiomyopathy",
+      "Dilated cardiomyopathy"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0883
+    },
+    {
+     "round": 5,
+     "live_start": 4,
+     "live_end": 2,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 16
+     },
+     "tests": [
+      {
+       "id": "t49",
+       "question": "How many Class_ sets that are significant in Heart (padj < 0.05) are also significant in Gastrocnemius (padj < 0.05)?",
+       "method": "Open the Heart and Gastrocnemius sheets, list Class_ rows with padj < 0.05 in Heart, and count how many of those names also have padj < 0.05 in Gastrocnemius.",
+       "which": false,
+       "answer": "4",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.25,
+       "rule": "3 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t55",
+       "question": "How many total_cl_ sets are significant (padj < 0.05) in the Gastrocnemius enrichment table?",
+       "method": "Open the Gastrocnemius sheet, count rows whose set starts with total_cl_ and padj < 0.05.",
+       "which": false,
+       "answer": "6",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.25,
+       "rule": "3 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t50",
+       "question": "How many Class_ sets significant in Gastrocnemius (padj < 0.05) have an enrichment score of the same sign in Soleus?",
+       "method": "Open the Gastrocnemius sheet, list Class_ rows with padj < 0.05, and compare the sign of enrichment score with the same set in the Soleus sheet.",
+       "which": false,
+       "answer": "6",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.25,
+       "rule": "4 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t53",
+       "question": "In the Heart enrichment table, how many Class_ sets are significantly up (padj < 0.05, positive enrichment score)?",
+       "method": "Open the Heart sheet, restrict to Class_ rows, count rows with padj < 0.05 and enrichment score > 0.",
+       "which": false,
+       "answer": "1",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.25,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t51",
+       "question": "In the Soleus enrichment table, is Class_CAR (acylcarnitine) significantly changed (padj < 0.05)?",
+       "method": "Open the Soleus sheet, find Class_CAR, and read padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.188,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Friedreich ataxia cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t52",
+       "question": "In the Gastrocnemius enrichment table, is Class_CL (total cardiolipin) significantly changed (padj < 0.05)?",
+       "method": "Open the Gastrocnemius sheet, find Class_CL, and read padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.188,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Friedreich ataxia cardiomyopathy"
+       ]
+      },
+      {
+       "id": "t57",
+       "question": "In the Heart enrichment table, is Class_FA (fatty acids) significantly down (padj < 0.05, negative enrichment score)?",
+       "method": "Open the Heart sheet, find Class_FA, check padj and enrichment score sign.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.188,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t54",
+       "question": "In the Heart enrichment table, is Class_DG (diacylglycerol) significantly changed (padj < 0.05)?",
+       "method": "Open the Heart sheet, find Class_DG, and read padj.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.188,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Heart failure"
+       ]
+      }
+     ],
+     "removed": [
+      "Friedreich ataxia cardiomyopathy",
+      "Heart failure"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0822
+    }
+   ],
+   "pieces": [
+    {
+     "name": "Barth syndrome",
+     "kind": "cardiolipin remodeling disorder",
+     "live": false,
+     "why": "removed by t13 (In the Heart enrichment table, is Class_PG (phosphatidylglycerol) significantly changed (padj < 0.05), and in which direction?): t13 answered Significantly down: Class_PG padj = 2.49e-",
+     "added_round": 0,
+     "out_round": 2,
+     "out_by": "t13"
+    },
+    {
+     "name": "Tafazzin-deficiency cardiomyopathy",
+     "kind": "cardiolipin remodeling disorder",
+     "live": false,
+     "why": "removed by t39 (In the Soleus sheet, is Class_CL (total cardiolipin) significantly changed (padj < 0.05), and in which direction?): 2 strikes on lean expectations (t13, t39)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t39"
+    },
+    {
+     "name": "Duchenne muscular dystrophy",
+     "kind": "muscular dystrophy",
+     "live": false,
+     "why": "removed by t9 (In the heart enrichment table, is the Class_CL (total cardiolipin) set significantly down (padj < 0.05, negative enrichment score)?): 2 strikes on lean expectations (t5, t9)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t9"
+    },
+    {
+     "name": "Limb-girdle muscular dystrophy",
+     "kind": "muscular dystrophy",
+     "live": false,
+     "why": "removed by t9 (In the heart enrichment table, is the Class_CL (total cardiolipin) set significantly down (padj < 0.05, negative enrichment score)?): 2 strikes on lean expectations (t5, t9)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t9"
+    },
+    {
+     "name": "Mitochondrial myopathy",
+     "kind": "mitochondrial disease",
+     "live": false,
+     "why": "removed by t38 (In the Heart sheet, is Class_CAR (acylcarnitine) significantly changed (padj < 0.05), and in which direction?): 2 strikes on lean expectations (t2, t38)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t38"
+    },
+    {
+     "name": "Friedreich ataxia cardiomyopathy",
+     "kind": "mitochondrial disease",
+     "live": false,
+     "why": "removed by t51 (In the Soleus enrichment table, is Class_CAR (acylcarnitine) significantly changed (padj < 0.05)?): 2 strikes on lean expectations (t42, t51)",
+     "added_round": 0,
+     "out_round": 5,
+     "out_by": "t51"
+    },
+    {
+     "name": "Heart failure",
+     "kind": "cardiac disease",
+     "live": false,
+     "why": "removed by t54 (In the Heart enrichment table, is Class_DG (diacylglycerol) significantly changed (padj < 0.05)?): 2 strikes on lean expectations (t46, t54)",
+     "added_round": 0,
+     "out_round": 5,
+     "out_by": "t54"
+    },
+    {
+     "name": "Dilated cardiomyopathy",
+     "kind": "cardiac disease",
+     "live": false,
+     "why": "removed by t39 (In the Soleus sheet, is Class_CL (total cardiolipin) significantly changed (padj < 0.05), and in which direction?): 2 strikes on lean expectations (t36, t39)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t39"
+    },
+    {
+     "name": "Type 2 diabetes",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t9 (In the heart enrichment table, is the Class_CL (total cardiolipin) set significantly down (padj < 0.05, negative enrichment score)?): 2 strikes on lean expectations (t3, t9)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t9"
+    },
+    {
+     "name": "Obesity",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t29 (In the Gastrocnemius enrichment table, which Class_ set has the smallest padj?): 2 strikes on lean expectations (t9, t29)",
+     "added_round": 0,
+     "out_round": 3,
+     "out_by": "t29"
+    },
+    {
+     "name": "Diabetic cardiomyopathy",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t9 (In the heart enrichment table, is the Class_CL (total cardiolipin) set significantly down (padj < 0.05, negative enrichment score)?): 2 strikes on lean expectations (t3, t9)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t9"
+    },
+    {
+     "name": "Cancer cachexia",
+     "kind": "wasting syndrome",
+     "live": false,
+     "why": "removed by t5 (How many lipid sets reach padj < 0.05 in each tissue, and which tissue has the most?): 2 strikes on lean expectations (t2, t5)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t5"
+    },
+    {
+     "name": "Sepsis",
+     "kind": "wasting syndrome",
+     "live": false,
+     "why": "removed by t29 (In the Gastrocnemius enrichment table, which Class_ set has the smallest padj?): 2 strikes on lean expectations (t2, t29)",
+     "added_round": 0,
+     "out_round": 3,
+     "out_by": "t29"
+    },
+    {
+     "name": "Sarcopenia",
+     "kind": "age-related",
+     "live": false,
+     "why": "removed by t36 (In the Gastrocnemius enrichment table, is Class_PC (phosphatidylcholine) significantly changed (padj < 0.05)?): 2 strikes on lean expectations (t5, t36)",
+     "added_round": 0,
+     "out_round": 3,
+     "out_by": "t36"
+    },
+    {
+     "name": "Hypertension-induced cardiac hypertrophy",
+     "kind": "age-related",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "none of these",
+     "kind": "",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    }
+   ]
+  },
+  {
+   "arm": "equal odds",
+   "run": "bmb-e-atests-equal__7da66e1dcd",
+   "task": "hb048",
+   "gold": "diphenhydramine",
+   "answer": "piperine",
+   "correct": 0.0,
+   "stop": "max_rounds",
+   "cost": 0.571,
+   "rounds": [
+    {
+     "round": 1,
+     "live_start": 11,
+     "live_end": 11,
+     "written": 12,
+     "which": 1,
+     "grades": {
+      "strong": 12,
+      "lean": 141
+     },
+     "tests": [
+      {
+       "id": "t12",
+       "question": "Which compound name is the administered parent drug?",
+       "method": "Integrate the answers from the other tests (precursor, MS2 fragments, retention behaviour, co-occurring ions) and name the compound they support.",
+       "which": true,
+       "answer": "piperine",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 5.0,
+       "rule": "the answer is piperine",
+       "out": [],
+       "weak": [
+        "isopiperine",
+        "chavicine",
+        "other C17H19NO3 drug",
+        "piperic acid",
+        "unidentified drug from minor MS2 precursor",
+        "black pepper extract (piperine)",
+        "piperine prodrug",
+        "methylenedioxyphenyl drug",
+        "late-eluting unidentified compound",
+        "none of these"
+       ]
+      },
+      {
+       "id": "t1",
+       "question": "What is the m/z (2 decimals) of the precursor with the most MS2 scans in the file?",
+       "method": "Stream the mzML (pyteomics/pymzml or a regex on <precursor> selectedIon m/z), count MS2 scans per precursor m/z rounded to 0.01, report the most frequent precursor m/z.",
+       "which": false,
+       "answer": "346.01",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 2.455,
+       "rule": "outside 286.13 to 286.15",
+       "out": [],
+       "weak": [
+        "piperine",
+        "isopiperine",
+        "chavicine",
+        "other C17H19NO3 drug",
+        "piperic acid",
+        "black pepper extract (piperine)",
+        "piperine prodrug",
+        "methylenedioxyphenyl drug"
+       ]
+      },
+      {
+       "id": "t9",
+       "question": "In MS2 scans of precursor 286.144 +/-0.005, which fragment m/z is most intense (base peak, 2 decimals)?",
+       "method": "For MS2 scans with precursor 286.144+/-0.005, sum or take the max intensity peak per scan and report the most intense fragment m/z (rounded to 0.01).",
+       "which": false,
+       "answer": "201.05",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 1.455,
+       "rule": "201.04 to 201.06",
+       "out": [],
+       "weak": [
+        "piperine",
+        "isopiperine",
+        "chavicine"
+       ]
+      },
+      {
+       "id": "t2",
+       "question": "How many MS2 scans have precursor 286.144 +/-0.005 and a fragment at 201.055 +/-0.005?",
+       "method": "Stream the mzML, select MS2 scans with precursor m/z 286.144+/-0.005, count those whose centroided peaks include m/z 201.055+/-0.005.",
+       "which": false,
+       "answer": "1",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 1.591,
+       "rule": "1 or more",
+       "out": [],
+       "weak": [
+        "late-eluting unidentified compound"
+       ]
+      },
+      {
+       "id": "t5",
+       "question": "Is there an MS1 or MS2 signal at [M+H]+ 219.065 +/-0.005 (piperic acid)?",
+       "method": "Stream the mzML, check MS1 peaks and MS2 precursors for m/z 219.065 +/-0.005 and count scans where it appears.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 0.75,
+       "rule": "yes",
+       "out": [],
+       "weak": [
+        "piperine"
+       ]
+      },
+      {
+       "id": "t6",
+       "question": "How many MS1 peaks are present at the [M+H]+ of other black pepper amides (piperettine 272.128, piperlongumine 318.139, piperanine 258.113) each +/-0.005?",
+       "method": "Stream MS1 spectra and count peaks within 0.005 Da of each listed [M+H]+ value; sum the counts.",
+       "which": false,
+       "answer": "202",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 0.455,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t8",
+       "question": "How many distinct precursor m/z values (other than 286.144 +/-0.01) have MS2 scans containing fragment 135.044 or 201.055 (each +/-0.005)?",
+       "method": "Stream the mzML, for each MS2 scan with precursor not within 0.01 of 286.144, check for peaks at 135.044 or 201.055 +/-0.005; count distinct precursor m/z values.",
+       "which": false,
+       "answer": "9",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 0.5,
+       "rule": "1 or more",
+       "out": [],
+       "weak": [
+        "piperine prodrug"
+       ]
+      },
+      {
+       "id": "t10",
+       "question": "How many MS2 scans have precursor at 293.098, 315.080, 271.032 or 239.092 (each +/-0.01)?",
+       "method": "Stream the mzML and count MS2 scans whose precursor m/z is within 0.01 of any of the four listed values.",
+       "which": false,
+       "answer": "35",
+       "status": "done",
+       "tier": "unconfirmed",
+       "expected": 1.205,
+       "rule": "1 or more",
+       "out": [],
+       "weak": [
+        "piperine",
+        "isopiperine",
+        "chavicine"
+       ]
+      }
+     ],
+     "removed": [],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1063
+    },
+    {
+     "round": 2,
+     "live_start": 11,
+     "live_end": 10,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 13,
+      "lean": 23
+     },
+     "tests": [
+      {
+       "id": "t16",
+       "question": "What is the M+2/M intensity ratio of the 346.010 MS1 precursor (the most frequently selected MS2 precursor) at its apex scan?",
+       "method": "Find MS1 peaks at 346.010 +/-0.005 at the apex scan (RT ~10.25 min, intensity ~1.2e7) and at 348.00 +/-0.005; divide the M+2 intensity by the M intensity. Cl gives ~0.32, Br ~0.97, no halogen below 0.05.",
+       "which": false,
+       "answer": "0 (no peak in the 348.00 \u00b10.005 window at the apex scan; nearest peak 348.0141 at 2.81e5 gives 0.024 relative to M 346.00995 at 1.188e7)",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.477,
+       "rule": "below 0.05 (no halogen)",
+       "out": [
+        "late-eluting unidentified compound"
+       ],
+       "weak": []
+      },
+      {
+       "id": "t21",
+       "question": "What is the mass error in ppm of the observed 286.144 apex precursor (286.1439) against the calculated [M+H]+ of C17H20NO3+ (286.1438)?",
+       "method": "Compute (observed - calculated)/calculated x 1e6 using the apex MS1 m/z of the 286 ion (286.1439 observed, 286.14377 calculated).",
+       "which": false,
+       "answer": "0.45 ppm (+0.454 ppm)",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.364,
+       "rule": "absolute error 5 ppm or less",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t13",
+       "question": "What is the M+1/M intensity ratio of the 286.144 MS1 ion at its apex scan (the 287.147 isotope peak divided by the 286.144 peak)?",
+       "method": "Parse MS1 scans near RT 4.6 min (apex scan ~1741, 286.1439 intensity ~3.41e7); take the peak at 287.147 +/-0.003 and divide its intensity by the 286.144 intensity. A C17 ion gives about 0.19.",
+       "which": false,
+       "answer": "0.19",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.182,
+       "rule": "ratio between 0.15 and 0.25 (consistent with 17 carbons)",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t14",
+       "question": "How many separate chromatographic peaks (apex clusters separated by more than 0.1 min) does the 286.144 MS1 signal form between 1 and 10 min, counting only clusters with apex intensity above 10% of the largest?",
+       "method": "Stream MS1 scans, extract the maximum intensity within 286.144 +/-0.005 per scan, group consecutive scans into RT clusters and count clusters whose apex is above 10% of the global maximum.",
+       "which": false,
+       "answer": "1",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.0,
+       "rule": "exactly 1 cluster",
+       "out": [],
+       "weak": [
+        "isopiperine",
+        "chavicine"
+       ]
+      },
+      {
+       "id": "t22",
+       "question": "How many MS2 scans other than the 286.144 scan contain a fragment at 112.076 +/-0.005 (the piperidine acylium ion C6H10NO+)?",
+       "method": "Stream MS2 scans, exclude precursors within 0.01 of 286.144, and count scans with a centroided peak within 0.005 of 112.076.",
+       "which": false,
+       "answer": "7",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.409,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t19",
+       "question": "How many MS1 peaks at piperonylic acid [M+H]+ 167.034 +/-0.005 appear within RT 4.5 to 4.7 min with intensity above 1e4?",
+       "method": "Stream MS1 scans, select peaks within 0.005 of 167.034 in scans with RT 4.5 to 4.7 min and intensity above 1e4; count them.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.227,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "piperic acid"
+       ]
+      },
+      {
+       "id": "t24",
+       "question": "What is the MS1 apex intensity ratio of the 293.098 ion to the 286.144 ion?",
+       "method": "Take the maximum MS1 intensity within 0.005 of 293.098 and within 0.005 of 286.144 across the run and divide the first by the second.",
+       "which": false,
+       "answer": "3.9246764414317976",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.227,
+       "rule": "0.1 or above",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t17",
+       "question": "Does the 286.144 ion have an [M+Na]+ partner at 308.126 +/-0.005 co-eluting within 0.05 min of its apex?",
+       "method": "In MS1 scans within 0.05 min of the 286.144 apex (RT ~4.61), check for a peak at 308.126 +/-0.005 and compare apex RTs.",
+       "which": false,
+       "answer": "yes",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.545,
+       "rule": "yes",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "late-eluting unidentified compound"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1118
+    },
+    {
+     "round": 3,
+     "live_start": 10,
+     "live_end": 10,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 7,
+      "lean": 13
+     },
+     "tests": [
+      {
+       "id": "t35",
+       "question": "What is the mass error in ppm of the 112.0762 fragment in the 286.144 MS2 scan against the calculated piperidine acylium C6H10NO+ (112.0757)?",
+       "method": "Compute (observed - calculated)/calculated x 1e6 with observed 112.0762 (scan 1743) and calculated C6H10NO+ 112.07568.",
+       "which": false,
+       "answer": "+4.6 ppm (4.64 ppm using the stated observed m/z 112.0762 and calculated 112.07568)",
+       "status": "unclear",
+       "tier": "",
+       "expected": 1.05,
+       "rule": "",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t30",
+       "question": "How many peaks in the 286.144 MS2 scan (scan 1743) lie at m/z 165.065-165.075 or 152.065-152.075 (morphine/hydromorphone-type fragment ions, from a literature MS2 lookup)?",
+       "method": "Read the centroided peak list of the only MS2 scan with precursor 286.144 +/-0.005 and count peaks in the two windows; compare with known morphine and hydromorphone MS2 ions (MoNA/NIST lookup).",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.9,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "other C17H19NO3 drug"
+       ]
+      },
+      {
+       "id": "t25",
+       "question": "What is the retention time (min) of the maximum-intensity MS1 scan for the ion at m/z 293.098 +/-0.005?",
+       "method": "Stream the mzML, keep MS1 scans (filter string FTMS + p ESI Full ms), find the scan with the highest intensity within 293.098 +/-0.005, report its RT in minutes.",
+       "which": false,
+       "answer": "0.308",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.45,
+       "rule": "less than 1 min",
+       "out": [
+        "unidentified drug from minor MS2 precursor"
+       ],
+       "weak": []
+      },
+      {
+       "id": "t27",
+       "question": "How many MS1 peaks at m/z 219.065 +/-0.005 fall within RT 4.4 to 4.9 min (the window of the parent ion)?",
+       "method": "Stream MS1 scans, select peaks within 219.065 +/-0.005 in scans with RT 4.4 to 4.9 min; count them.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.45,
+       "rule": "0",
+       "out": [
+        "piperic acid"
+       ],
+       "weak": []
+      },
+      {
+       "id": "t34",
+       "question": "What is the mass error in ppm of the 135.0443 fragment in the 286.144 MS2 scan against the calculated C8H7O2+ ion (135.0441)?",
+       "method": "Compute (observed - calculated)/calculated x 1e6 with observed 135.0443 (scan 1743) and calculated C8H7O2+ 135.04406.",
+       "which": false,
+       "answer": "1.86 ppm (signed +1.86; using the rounded 135.0443 it is +1.78 ppm)",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.45,
+       "rule": "absolute error 5 ppm or less",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t28",
+       "question": "What is the retention-time gap (min) between the two highest local maxima of the 286.144 +/-0.005 MS1 extracted ion trace within RT 4.4 to 5.0 min?",
+       "method": "Build the XIC of m/z 286.144 +/-0.005 per MS1 scan for RT 4.4-5.0 min, find local maxima, report the RT difference between the two highest.",
+       "which": false,
+       "answer": "0.0356",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.725,
+       "rule": "less than 0.1 min",
+       "out": [],
+       "weak": [
+        "isopiperine",
+        "chavicine"
+       ]
+      },
+      {
+       "id": "t31",
+       "question": "How many distinct MS2 precursors at 302.139 or 284.128 (+/-0.005) carry a fragment at 201.055 or 135.044 (+/-0.005)?",
+       "method": "Stream MS2 scans, select precursors within 0.005 of 302.139 or 284.128, check their peak lists for 201.055 or 135.044 within 0.005; count distinct precursors.",
+       "which": false,
+       "answer": "2",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.4,
+       "rule": "1 or more",
+       "out": [],
+       "weak": [
+        "other C17H19NO3 drug",
+        "methylenedioxyphenyl drug"
+       ]
+      },
+      {
+       "id": "t33",
+       "question": "What is the apex retention time (min) of the MS1 ion at m/z 315.080 +/-0.005?",
+       "method": "Stream MS1 scans, find the scan with the highest intensity within 315.080 +/-0.005, report its RT in minutes.",
+       "which": false,
+       "answer": "0.308",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.45,
+       "rule": "less than 1 min",
+       "out": [
+        "unidentified drug from minor MS2 precursor"
+       ],
+       "weak": []
+      }
+     ],
+     "removed": [],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1209
+    },
+    {
+     "round": 4,
+     "live_start": 10,
+     "live_end": 8,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 1,
+      "lean": 16
+     },
+     "tests": [
+      {
+       "id": "t43",
+       "question": "How many MS2 scans other than the 286.144 precursor scan contain a fragment at 286.144 \u00b10.005 (a precursor that sheds the intact piperine ion)?",
+       "method": "Stream MS2 scans, exclude precursors within 0.01 of 286.144, and count scans with a centroided peak within 0.005 of 286.144.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.5,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "piperine prodrug"
+       ]
+      },
+      {
+       "id": "t38",
+       "question": "How many MS1 ions at 293.098 \u00b10.005 have intensity of at least 1e6 at retention times between 1 and 10 min?",
+       "method": "Stream MS1 scans (filter 'FTMS + p ESI Full ms'), keep scans with RT 1 to 10 min, count peaks within 0.005 of 293.098 with intensity at least 1e6.",
+       "which": false,
+       "answer": "729",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.45,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t39",
+       "question": "How many MS1 ions at 302.139 and 284.128 (each \u00b10.005) have their apex within 0.1 min of the 286.144 apex (RT ~4.61 min)?",
+       "method": "For each of m/z 302.139 \u00b10.005 and 284.128 \u00b10.005, build the XIC over all MS1 scans, find its apex RT, and count how many of the two apexes lie within 0.1 min of 4.613 min.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.45,
+       "rule": "0 (neither co-elutes)",
+       "out": [],
+       "weak": [
+        "piperine"
+       ]
+      },
+      {
+       "id": "t37",
+       "question": "What is the full width at half maximum (min) of the m/z 286.144 \u00b10.005 MS1 extracted-ion peak around its apex at RT ~4.61 min?",
+       "method": "Build the XIC (max intensity within 286.144 \u00b10.005 per MS1 scan). Apex is about 3.41e7 at RT 4.613. Find the contiguous RT span around the apex where intensity is at least half the apex (about 1.7e7) and report its width in minutes.",
+       "which": false,
+       "answer": "0.021",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.4,
+       "rule": "below 0.1 min",
+       "out": [],
+       "weak": [
+        "isopiperine",
+        "chavicine"
+       ]
+      },
+      {
+       "id": "t47",
+       "question": "How many MS2 scans other than the 286.144 scan contain a fragment at 115.054 \u00b10.005 (the C9H7+ cinnamyl ion)?",
+       "method": "Stream MS2 scans, exclude precursors within 0.01 of 286.144, count scans with a centroided peak within 0.005 of 115.0542.",
+       "which": false,
+       "answer": "6",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.4,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t41",
+       "question": "How many MS1 peaks at m/z 272.128 or 258.113 (each \u00b10.005) with intensity at least 3.4e5 (1% of the 286 apex) fall within RT 4.4 to 4.9 min?",
+       "method": "Stream MS1 scans (filter 'FTMS + p ESI Full ms'), keep scans with RT 4.4 to 4.9 min, count peaks within 0.005 of 272.128 or 258.113 whose intensity is at least 3.4e5.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.225,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "black pepper extract (piperine)"
+       ]
+      },
+      {
+       "id": "t48",
+       "question": "How many MS2 scans have a precursor within \u00b10.01 of 219.065 (the [M+H]+ of piperic acid)?",
+       "method": "Stream the mzML, read the selected-ion m/z of every MS2 scan, and count those within 0.01 of 219.065.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.225,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "piperic acid"
+       ]
+      },
+      {
+       "id": "t44",
+       "question": "How many MS1 peaks at m/z 328.155 \u00b10.005 (the acetyl-ester [M+H]+ of the 286 ion) with intensity above 1e4 fall within RT 4.4 to 4.9 min?",
+       "method": "Stream MS1 scans, keep scans with RT 4.4 to 4.9 min, count peaks within 0.005 of 328.155 with intensity above 1e4.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.225,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "piperine prodrug"
+       ]
+      }
+     ],
+     "removed": [
+      "isopiperine",
+      "chavicine"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1126
+    },
+    {
+     "round": 5,
+     "live_start": 8,
+     "live_end": 6,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 6,
+      "lean": 30
+     },
+     "tests": [
+      {
+       "id": "t52",
+       "question": "What is the M+2/M intensity ratio of the 286.144 MS1 ion at its apex scan (intensity of the peak near 288.148 divided by the 286.144 intensity, both within +/-0.005)?",
+       "method": "At the apex scan of the 286.144 ion (scan ~1742), take the peak within +/-0.005 of 288.148 (M+2 of C17H19NO3 with no S or Cl) and divide its intensity by the 286.144 intensity. Expected about 0.02-0.03 for a CHNO ion.",
+       "which": false,
+       "answer": "0.0184",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 1.219,
+       "rule": "below 0.05",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t58",
+       "question": "How many MS1 peaks at m/z 201.055 +/-0.005 with intensity at least 1e5 fall within RT 4.4 to 4.9 min?",
+       "method": "Stream MS1 scans, keep scans with RT 4.4 to 4.9 min, count peaks within 0.005 of 201.055 with intensity >= 1e5.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.719,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t50",
+       "question": "What is the apex retention time (min) of the MS1 ion at m/z 271.032 +/-0.005?",
+       "method": "Stream MS1 scans, keep the most intense peak within 271.032 +/-0.005 per scan, report the RT of the scan with the highest intensity (minutes). Report 'no peak' if no peak >=1e4 is found.",
+       "which": false,
+       "answer": "2.4601",
+       "status": "unclear",
+       "tier": "",
+       "expected": 0.656,
+       "rule": "",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t53",
+       "question": "How many MS2 scans (excluding the 286.144 precursor scan) have a precursor at 4.4 to 4.9 min RT and carry a fragment at 135.044 or 201.055 (each +/-0.005)?",
+       "method": "Stream MS2 scans, keep those with scan RT 4.4 to 4.9 min and precursor not within 0.01 of 286.144, count scans with a centroided peak within 0.005 of 135.044 or 201.055.",
+       "which": false,
+       "answer": "4",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.719,
+       "rule": "1 or more",
+       "out": [],
+       "weak": [
+        "methylenedioxyphenyl drug",
+        "other C17H19NO3 drug"
+       ]
+      },
+      {
+       "id": "t60",
+       "question": "What is the neutral loss (Da, 3 decimals) from the 286.144 precursor to its 201.055 fragment (precursor m/z minus fragment m/z, using the scan 1743 peaks)?",
+       "method": "In MS2 scan 1743, subtract the 201.0549 fragment m/z from the 286.1439 precursor m/z and report the difference.",
+       "which": false,
+       "answer": "85.089",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.75,
+       "rule": "85.08 to 85.10 Da (C5H11N piperidine loss)",
+       "out": [],
+       "weak": [
+        "methylenedioxyphenyl drug"
+       ]
+      },
+      {
+       "id": "t51",
+       "question": "How many MS1 peaks at m/z 462.176 +/-0.005 (the [M+H]+ of a piperine glucuronide) with intensity at least 1e5 fall within RT 4.4 to 4.9 min?",
+       "method": "Stream MS1 scans, keep scans with RT 4.4 to 4.9 min, count peaks within 0.005 of 462.176 with intensity >= 1e5.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.5,
+       "rule": "0",
+       "out": [],
+       "weak": [
+        "piperine"
+       ]
+      },
+      {
+       "id": "t57",
+       "question": "What is the apex retention time (min) of the strongest MS1 peak at m/z 219.065 +/-0.005?",
+       "method": "Build the XIC of the most intense peak within 219.065 +/-0.005 per MS1 scan; report the RT (min) of the scan with the highest intensity.",
+       "which": false,
+       "answer": "2.635",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.5,
+       "rule": "outside 4.4 to 4.9 min",
+       "out": [],
+       "weak": [
+        "piperine"
+       ]
+      },
+      {
+       "id": "t49",
+       "question": "What is the m/z difference (Da, 3 decimals) between the MS1 apex of the 302.139 ion and the MS1 apex of the 286.144 ion?",
+       "method": "Build the XIC (max intensity within +/-0.005 per MS1 scan) for 302.139 and for 286.144 over all MS1 scans; take each apex m/z and subtract (302.139 apex minus 286.144 apex).",
+       "which": false,
+       "answer": "15.995",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.635,
+       "rule": "15.98 to 16.01 Da (one oxygen added)",
+       "out": [],
+       "weak": [
+        "other C17H19NO3 drug",
+        "methylenedioxyphenyl drug"
+       ]
+      }
+     ],
+     "removed": [
+      "piperine",
+      "methylenedioxyphenyl drug"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1114
+    }
+   ],
+   "pieces": [
+    {
+     "name": "piperine",
+     "kind": "direct MS2 match",
+     "live": false,
+     "why": "removed by t57 (What is the apex retention time (min) of the strongest MS1 peak at m/z 219.065 +/-0.005?): 2 strikes on lean expectations (t51, t57)",
+     "added_round": 0,
+     "out_round": 5,
+     "out_by": "t57"
+    },
+    {
+     "name": "isopiperine",
+     "kind": "geometric/positional isomer",
+     "live": false,
+     "why": "removed by t37 (What is the full width at half maximum (min) of the m/z 286.144 \u00b10.005 MS1 extracted-ion peak around its apex at RT ~4.61 min?): 2 strikes on lean expectations (t14, t37)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t37"
+    },
+    {
+     "name": "chavicine",
+     "kind": "geometric/positional isomer",
+     "live": false,
+     "why": "removed by t37 (What is the full width at half maximum (min) of the m/z 286.144 \u00b10.005 MS1 extracted-ion peak around its apex at RT ~4.61 min?): 2 strikes on lean expectations (t14, t37)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t37"
+    },
+    {
+     "name": "other C17H19NO3 drug",
+     "kind": "drug with same elemental formula",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "piperic acid",
+     "kind": "metabolite-based inference",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "unidentified drug from minor MS2 precursor",
+     "kind": "unassigned minor precursor",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "black pepper extract (piperine)",
+     "kind": "dietary/supplement source",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "piperine prodrug",
+     "kind": "prodrug / conjugate",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "methylenedioxyphenyl drug",
+     "kind": "shared substructure",
+     "live": false,
+     "why": "removed by t60 (What is the neutral loss (Da, 3 decimals) from the 286.144 precursor to its 201.055 fragment (precursor m/z minus fragment m/z, using the scan 1743 peaks)?): 2 strikes on lean expectat",
+     "added_round": 0,
+     "out_round": 5,
+     "out_by": "t60"
+    },
+    {
+     "name": "late-eluting unidentified compound",
+     "kind": "background / isobaric artifact",
+     "live": false,
+     "why": "removed by t16 (What is the M+2/M intensity ratio of the 346.010 MS1 precursor (the most frequently selected MS2 precursor) at its apex scan?): t16 answered 0 (no peak in the 348.00 \u00b10.005 window at t",
+     "added_round": 0,
+     "out_round": 2,
+     "out_by": "t16"
+    },
+    {
+     "name": "none of these",
+     "kind": "",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    }
+   ]
+  },
+  {
+   "arm": "evidence odds",
+   "run": "bmb-e-atests-evidence__89339071e5",
+   "task": "hb028",
+   "gold": "type 2 diabetes (diabetic cardiomyopathy)",
+   "answer": "Dilated cardiomyopathy",
+   "correct": 0.0,
+   "stop": "max_rounds",
+   "cost": 0.28,
+   "rounds": [
+    {
+     "round": 1,
+     "live_start": 28,
+     "live_end": 26,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 16,
+      "lean": 126
+     },
+     "tests": [
+      {
+       "id": "t3",
+       "question": "Direction of the Class_HexCer (hexosylceramide) enrichment in the Soleus sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 (pandas/openpyxl): read sheet 'Soleus' (header row 2), find set == 'Class_HexCer'; 'up' if enrichment score>0 and padj<0.05, 'down' if score<0 and padj<0.05, else 'not significant'.",
+       "which": false,
+       "answer": "down",
+       "status": "done",
+       "tier": "robust",
+       "expected": 2.696,
+       "rule": "down",
+       "out": [
+        "Fabry disease",
+        "Gaucher disease"
+       ],
+       "weak": [
+        "Niemann-Pick disease"
+       ]
+      },
+      {
+       "id": "t1",
+       "question": "Direction of the Class_MLCL (monolysocardiolipin) lipid-set enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 (pandas/openpyxl): read sheet 'Heart' with header row 2, find row set == 'Class_MLCL'; report 'up' if enrichment score>0 and padj<0.05, 'down' if score<0 and padj<0.05, else 'not significant'.",
+       "which": false,
+       "answer": "not significant",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 2.384,
+       "rule": "not significant",
+       "out": [],
+       "weak": [
+        "Barth syndrome"
+       ]
+      },
+      {
+       "id": "t10",
+       "question": "Direction of the Class_Cer (ceramide) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 (pandas/openpyxl): read sheet 'Heart' (header row 2), find set == 'Class_Cer' if present; 'up' if enrichment score>0 and padj<0.05, 'down' if score<0 and padj<0.05, 'not significant' if padj>=0.05 or the set is absent.",
+       "which": false,
+       "answer": "not significant",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.455,
+       "rule": "not significant",
+       "out": [],
+       "weak": [
+        "diabetic cardiomyopathy",
+        "heart failure"
+       ]
+      },
+      {
+       "id": "t2",
+       "question": "Direction of the Class_BMP (bis(monoacylglycerol)phosphate) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 (pandas/openpyxl): read sheet 'Heart' (header row 2), find set == 'Class_BMP'; 'up' if enrichment score>0 and padj<0.05, 'down' if score<0 and padj<0.05, else 'not significant'.",
+       "which": false,
+       "answer": "down",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 1.619,
+       "rule": "down",
+       "out": [],
+       "weak": [
+        "Fabry disease",
+        "Pompe disease",
+        "Danon disease",
+        "Gaucher disease",
+        "Niemann-Pick disease"
+       ]
+      }
+     ],
+     "removed": [
+      "Fabry disease",
+      "Gaucher disease"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0479
+    },
+    {
+     "round": 2,
+     "live_start": 26,
+     "live_end": 22,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 3,
+      "lean": 64
+     },
+     "tests": [
+      {
+       "id": "t20",
+       "question": "Direction of the Class_Cer (ceramide) enrichment in the Soleus sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with openpyxl/pandas: read sheet 'Soleus' with header=2, row set == 'Class_Cer' (if absent, not significant); up/down by sign of score when padj<0.05, else not significant.",
+       "which": false,
+       "answer": "not significant",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.898,
+       "rule": "not significant",
+       "out": [],
+       "weak": [
+        "Duchenne muscular dystrophy",
+        "limb-girdle muscular dystrophy",
+        "type 2 diabetes",
+        "obesity",
+        "metabolic syndrome",
+        "lipodystrophy"
+       ]
+      },
+      {
+       "id": "t13",
+       "question": "Direction of the Class_DG (diglyceride) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with openpyxl/pandas: read sheet 'Heart' with header=2, take row set == 'Class_DG'. 'up' if enrichment score>0 and padj<0.05; 'down' if score<0 and padj<0.05; otherwise 'not significant'.",
+       "which": false,
+       "answer": "not significant",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.484,
+       "rule": "not significant",
+       "out": [],
+       "weak": [
+        "diabetic cardiomyopathy",
+        "heart failure",
+        "type 2 diabetes",
+        "obesity"
+       ]
+      },
+      {
+       "id": "t15",
+       "question": "Direction of the Class_CAR (acylcarnitine) enrichment in the Gastrocnemius sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with openpyxl/pandas: read sheet 'Gastrocnemius' with header=2, row set == 'Class_CAR'; up if score>0 and padj<0.05, down if score<0 and padj<0.05, else not significant.",
+       "which": false,
+       "answer": "down",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.884,
+       "rule": "down",
+       "out": [],
+       "weak": [
+        "mitochondrial myopathy",
+        "Friedreich ataxia",
+        "Leigh syndrome"
+       ]
+      },
+      {
+       "id": "t17",
+       "question": "Direction of the Class_CL (cardiolipin) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with openpyxl/pandas: read sheet 'Heart' with header=2, row set == 'Class_CL'; up/down by sign of score when padj<0.05, else not significant.",
+       "which": false,
+       "answer": "down",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.77,
+       "rule": "down",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "diabetic cardiomyopathy",
+      "heart failure",
+      "type 2 diabetes",
+      "obesity"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0456
+    },
+    {
+     "round": 3,
+     "live_start": 22,
+     "live_end": 21,
+     "written": 11,
+     "which": 0,
+     "grades": {
+      "strong": 5,
+      "lean": 34
+     },
+     "tests": [
+      {
+       "id": "t25",
+       "question": "Direction of the total_cl_72 (tetralinoleoyl cardiolipin, 72 acyl carbons) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, take row set == 'total_cl_72'. 'up' if enrichment score>0 and padj<0.05; 'down' if score<0 and padj<0.05; 'not significant' otherwise or if the row is absent.",
+       "which": false,
+       "answer": "not significant",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.48,
+       "rule": "not significant",
+       "out": [],
+       "weak": [
+        "Barth syndrome"
+       ]
+      },
+      {
+       "id": "t26",
+       "question": "Direction of the Class_FA (free fatty acid) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, row set == 'Class_FA'; 'up' if score>0 and padj<0.05, 'down' if score<0 and padj<0.05, else 'not significant'.",
+       "which": false,
+       "answer": "down",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.447,
+       "rule": "down",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t27",
+       "question": "Direction of the total_cl_72 (tetralinoleoyl cardiolipin) enrichment in the Gastrocnemius sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Gastrocnemius' with header=2, row set == 'total_cl_72'; 'up' if score>0 and padj<0.05, 'down' if score<0 and padj<0.05, else 'not significant'.",
+       "which": false,
+       "answer": "not significant",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.48,
+       "rule": "not significant",
+       "out": [],
+       "weak": [
+        "Barth syndrome"
+       ]
+      },
+      {
+       "id": "t29",
+       "question": "How many total_cl_* sets in the Heart sheet have padj<0.05 and a positive enrichment score?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, keep rows whose set starts with 'total_cl_', count rows with padj<0.05 and enrichment score>0.",
+       "which": false,
+       "answer": "11",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.24,
+       "rule": "10 or more",
+       "out": [],
+       "weak": [
+        "Barth syndrome"
+       ]
+      },
+      {
+       "id": "t30",
+       "question": "Direction of the total_cl_62 (long-chain cardiolipin, 62 acyl carbons) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, row set == 'total_cl_62'; 'up' if score>0 and padj<0.05, 'down' if score<0 and padj<0.05, else 'not significant'.",
+       "which": false,
+       "answer": "up",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.16,
+       "rule": "up",
+       "out": [],
+       "weak": [
+        "Barth syndrome"
+       ]
+      }
+     ],
+     "removed": [
+      "Barth syndrome"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0541
+    },
+    {
+     "round": 4,
+     "live_start": 21,
+     "live_end": 17,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 46
+     },
+     "tests": [
+      {
+       "id": "t36",
+       "question": "Which tissue sheet (Gastrocnemius, Soleus, Heart) has the most lipid sets with padj<0.05?",
+       "method": "python3 (openpyxl/pandas): for each sheet 'Gastrocnemius', 'Soleus', 'Heart', read with header=2, count rows with padj<0.05; report the sheet with the largest count.",
+       "which": false,
+       "answer": "Heart",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.254,
+       "rule": "Heart",
+       "out": [],
+       "weak": [
+        "sarcopenia",
+        "muscle atrophy from denervation"
+       ]
+      },
+      {
+       "id": "t38",
+       "question": "How many Class_* lipid sets have padj<0.05 in the Gastrocnemius sheet?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Gastrocnemius' with header=2, keep rows whose set starts with 'Class_', count rows with padj<0.05.",
+       "which": false,
+       "answer": "7",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.916,
+       "rule": "4 to 7",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t47",
+       "question": "Which lipid class (set starting with 'Class_') has the smallest padj in the Gastrocnemius sheet?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Gastrocnemius' with header=2, keep rows whose set starts with 'Class_', report the set with minimum padj.",
+       "which": false,
+       "answer": "Class_TGO",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.655,
+       "rule": "Class_TGO",
+       "out": [],
+       "weak": [
+        "mitochondrial myopathy",
+        "Friedreich ataxia",
+        "Leigh syndrome"
+       ]
+      },
+      {
+       "id": "t43",
+       "question": "What is the enrichment score of the Class_CE (cholesteryl ester) set in the Heart sheet?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, row set == 'Class_CE', report the enrichment score column.",
+       "which": false,
+       "answer": "-0.856706",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.643,
+       "rule": "-0.7 or below",
+       "out": [],
+       "weak": [
+        "metabolic syndrome",
+        "non-alcoholic fatty liver disease",
+        "lipodystrophy"
+       ]
+      },
+      {
+       "id": "t39",
+       "question": "What share of the Heart sheet's sets with padj<0.05 have a negative enrichment score? (give as a fraction 0 to 1)",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, keep rows with padj<0.05, compute fraction with enrichment score<0.",
+       "which": false,
+       "answer": "0.5862 (17/29)",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.618,
+       "rule": "0.4 to 0.7",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t45",
+       "question": "What is the enrichment score of the Class_BMP (bis(monoacylglycerol)phosphate) set in the Gastrocnemius sheet?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Gastrocnemius' with header=2, row set == 'Class_BMP', report the enrichment score column.",
+       "which": false,
+       "answer": "-0.81802",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.458,
+       "rule": "below 0",
+       "out": [],
+       "weak": [
+        "Pompe disease",
+        "Danon disease"
+       ]
+      },
+      {
+       "id": "t41",
+       "question": "What is the enrichment score of the Class_TGO (ether-linked triacylglycerol) set in the Heart sheet?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, row set == 'Class_TGO', report the enrichment score column.",
+       "which": false,
+       "answer": "0.706681",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.458,
+       "rule": "0.5 or above",
+       "out": [],
+       "weak": [
+        "sarcopenia",
+        "muscle atrophy from denervation"
+       ]
+      },
+      {
+       "id": "t42",
+       "question": "How many total_cl_* sets have padj<0.05 in the Soleus sheet?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Soleus' with header=2, keep rows whose set starts with 'total_cl_', count rows with padj<0.05.",
+       "which": false,
+       "answer": "3",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.36,
+       "rule": "1 to 3",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "sarcopenia",
+      "muscle atrophy from denervation",
+      "metabolic syndrome",
+      "lipodystrophy"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0594
+    },
+    {
+     "round": 5,
+     "live_start": 17,
+     "live_end": 16,
+     "written": 11,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 42
+     },
+     "tests": [
+      {
+       "id": "t49",
+       "question": "How many lipid-class sets (names starting with 'Class_') in the Gastrocnemius sheet have padj<0.05 and a positive enrichment score?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Gastrocnemius' with header=2, keep rows whose set starts with 'Class_', count rows with padj<0.05 and enrichment score>0.",
+       "which": false,
+       "answer": "3",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.826,
+       "rule": "2 to 3",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t56",
+       "question": "What share of the Gastrocnemius sheet's lipid-set rows with padj<0.05 have a positive enrichment score? (fraction 0 to 1)",
+       "method": "python3 with pandas/openpyxl: read sheet 'Gastrocnemius' with header=2, keep rows with padj<0.05, compute the fraction with enrichment score>0.",
+       "which": false,
+       "answer": "0.5",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.744,
+       "rule": "0.5 to 1",
+       "out": [],
+       "weak": [
+        "amyotrophic lateral sclerosis",
+        "Pompe disease"
+       ]
+      },
+      {
+       "id": "t58",
+       "question": "How many lipid-set rows with pval<0.05 are in the Heart sheet, counting all set types?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, count rows with pval<0.05.",
+       "which": false,
+       "answer": "43",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.728,
+       "rule": "30 or more",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t55",
+       "question": "How many lipid-set rows with padj<0.05 are in the Soleus sheet, counting all set types (Class_ and total_cl_ and others)?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Soleus' with header=2, count rows with padj<0.05.",
+       "which": false,
+       "answer": "7",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.747,
+       "rule": "5 or more",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t53",
+       "question": "Does any lipid class (set starting with 'Class_') have padj<0.05 in all three tissue sheets (Gastrocnemius, Soleus, Heart)?",
+       "method": "python3 with pandas/openpyxl: for each of 'Gastrocnemius', 'Soleus', 'Heart' read with header=2, keep 'Class_' rows with padj<0.05, intersect the set names across the three sheets; answer yes if the intersection is non-empty.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.727,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "dilated cardiomyopathy",
+        "doxorubicin-induced cardiotoxicity",
+        "cardiac ischemia-reperfusion injury"
+       ]
+      },
+      {
+       "id": "t52",
+       "question": "How many lipid-set rows in the Heart sheet have a raw pval below 0.001?",
+       "method": "python3 with pandas/openpyxl: read sheet 'Heart' with header=2, count rows with pval<0.001.",
+       "which": false,
+       "answer": "16",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.636,
+       "rule": "10 or more",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      }
+     ],
+     "removed": [
+      "none of these"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0677
+    }
+   ],
+   "pieces": [
+    {
+     "name": "Barth syndrome",
+     "kind": "barth syndrome / cardiolipin remodeling disorder",
+     "live": false,
+     "why": "removed by t27 (Direction of the total_cl_72 (tetralinoleoyl cardiolipin) enrichment in the Gastrocnemius sheet: up, down, or not significant (padj<0.05)?): 2 strikes on lean expectations (t25, t27)",
+     "added_round": 0,
+     "out_round": 3,
+     "out_by": "t27"
+    },
+    {
+     "name": "Duchenne muscular dystrophy",
+     "kind": "muscular dystrophy",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "limb-girdle muscular dystrophy",
+     "kind": "muscular dystrophy",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "diabetic cardiomyopathy",
+     "kind": "cardiomyopathy",
+     "live": false,
+     "why": "removed by t13 (Direction of the Class_DG (diglyceride) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?): 2 strikes on lean expectations (t10, t13)",
+     "added_round": 0,
+     "out_round": 2,
+     "out_by": "t13"
+    },
+    {
+     "name": "heart failure",
+     "kind": "cardiomyopathy",
+     "live": false,
+     "why": "removed by t13 (Direction of the Class_DG (diglyceride) enrichment in the Heart sheet: up, down, or not significant (padj<0.05)?): 2 strikes on lean expectations (t10, t13)",
+     "added_round": 0,
+     "out_round": 2,
+     "out_by": "t13"
+    },
+    {
+     "name": "dilated cardiomyopathy",
+     "kind": "cardiomyopathy",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "doxorubicin-induced cardiotoxicity",
+     "kind": "cardiotoxicity",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "type 2 diabetes",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t20 (Direction of the Class_Cer (ceramide) enrichment in the Soleus sheet: up, down, or not significant (padj<0.05)?): 2 strikes on lean expectations (t13, t20)",
+     "added_round": 0,
+     "out_round": 2,
+     "out_by": "t20"
+    },
+    {
+     "name": "obesity",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t20 (Direction of the Class_Cer (ceramide) enrichment in the Soleus sheet: up, down, or not significant (padj<0.05)?): 2 strikes on lean expectations (t13, t20)",
+     "added_round": 0,
+     "out_round": 2,
+     "out_by": "t20"
+    },
+    {
+     "name": "metabolic syndrome",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t43 (What is the enrichment score of the Class_CE (cholesteryl ester) set in the Heart sheet?): 2 strikes on lean expectations (t20, t43)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t43"
+    },
+    {
+     "name": "non-alcoholic fatty liver disease",
+     "kind": "metabolic disease",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "lipodystrophy",
+     "kind": "metabolic disease",
+     "live": false,
+     "why": "removed by t43 (What is the enrichment score of the Class_CE (cholesteryl ester) set in the Heart sheet?): 2 strikes on lean expectations (t20, t43)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t43"
+    },
+    {
+     "name": "cancer cachexia",
+     "kind": "wasting",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "sarcopenia",
+     "kind": "wasting",
+     "live": false,
+     "why": "removed by t41 (What is the enrichment score of the Class_TGO (ether-linked triacylglycerol) set in the Heart sheet?): 2 strikes on lean expectations (t36, t41)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t41"
+    },
+    {
+     "name": "muscle atrophy from denervation",
+     "kind": "wasting",
+     "live": false,
+     "why": "removed by t41 (What is the enrichment score of the Class_TGO (ether-linked triacylglycerol) set in the Heart sheet?): 2 strikes on lean expectations (t36, t41)",
+     "added_round": 0,
+     "out_round": 4,
+     "out_by": "t41"
+    },
+    {
+     "name": "mitochondrial myopathy",
+     "kind": "mitochondrial disease",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Friedreich ataxia",
+     "kind": "mitochondrial disease",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Leigh syndrome",
+     "kind": "mitochondrial disease",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Fabry disease",
+     "kind": "lysosomal storage",
+     "live": false,
+     "why": "removed by t3 (Direction of the Class_HexCer (hexosylceramide) enrichment in the Soleus sheet: up, down, or not significant (padj<0.05)?): t3 answered down; r1 (down)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t3"
+    },
+    {
+     "name": "Pompe disease",
+     "kind": "lysosomal storage",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Danon disease",
+     "kind": "lysosomal storage",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Gaucher disease",
+     "kind": "lysosomal storage",
+     "live": false,
+     "why": "removed by t3 (Direction of the Class_HexCer (hexosylceramide) enrichment in the Soleus sheet: up, down, or not significant (padj<0.05)?): t3 answered down; r1 (down)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t3"
+    },
+    {
+     "name": "amyotrophic lateral sclerosis",
+     "kind": "neurodegeneration",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "sepsis",
+     "kind": "inflammatory",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "cardiac ischemia-reperfusion injury",
+     "kind": "inflammatory",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Niemann-Pick disease",
+     "kind": "genetic metabolic",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Sengers syndrome",
+     "kind": "genetic metabolic",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "none of these",
+     "kind": "",
+     "live": false,
+     "why": "removed by t55 (How many lipid-set rows with padj<0.05 are in the Soleus sheet, counting all set types (Class_ and total_cl_ and others)?): 2 strikes on lean expectations (t52, t55)",
+     "added_round": 0,
+     "out_round": 5,
+     "out_by": "t55"
+    }
+   ]
+  },
+  {
+   "arm": "evidence odds",
+   "run": "bmb-e-atests-evidence__89339071e5",
+   "task": "hb048",
+   "gold": "diphenhydramine",
+   "answer": "Diphenhydramine",
+   "correct": 1.0,
+   "stop": "settled",
+   "cost": 0.33,
+   "rounds": [
+    {
+     "round": 1,
+     "live_start": 12,
+     "live_end": 2,
+     "written": 10,
+     "which": 1,
+     "grades": {
+      "strong": 113,
+      "lean": 164
+     },
+     "tests": [
+      {
+       "id": "t1",
+       "question": "Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?",
+       "method": "Load spec.pkl (list of dicts: lvl, rt, pre, mz, I). Select MS2 scans (lvl==2) with rt 3.3-3.7 and a fragment within 0.003 Da of 167.0855. Report the 'pre' value of the scan with the largest 167.0855 intensity.",
+       "which": false,
+       "answer": "256.1699",
+       "status": "done",
+       "tier": "robust",
+       "expected": 10.042,
+       "rule": "256.160-256.180 (C17H22NO+ region)",
+       "out": [
+        "Orphenadrine",
+        "Diphenylpyraline",
+        "Doxylamine",
+        "Cyclizine",
+        "Hydroxydiphenhydramine",
+        "Tramadol",
+        "Dextromethorphan",
+        "Venlafaxine"
+       ],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t9",
+       "question": "Which named drug matches the RT 3.3-3.7 min precursor at 256.1696 or 272.1646 and its MS2 fragments (167.0855 base peak)?",
+       "method": "Combine the precursor-mass, fragment and retention-time evidence above into the single best-matching drug name from the candidate set.",
+       "which": true,
+       "answer": "Diphenhydramine",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 5.5,
+       "rule": "the answer is Diphenhydramine",
+       "out": [],
+       "weak": [
+        "Dimenhydrinate",
+        "Phenyltoloxamine",
+        "Orphenadrine",
+        "Diphenylpyraline",
+        "Doxylamine",
+        "Cyclizine",
+        "Hydroxydiphenhydramine",
+        "Tramadol",
+        "Dextromethorphan",
+        "Venlafaxine",
+        "none of these"
+       ]
+      },
+      {
+       "id": "t10",
+       "question": "How many MS2 scans in the whole run have a fragment within 0.003 Da of 167.0855 (diphenylmethyl cation) in any retention time?",
+       "method": "Count MS2 scans (lvl==2) in spec.pkl containing a peak within 0.003 Da of 167.0855 with intensity above 1% of that scan's base peak, across all retention times.",
+       "which": false,
+       "answer": "11",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 1.354,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t5",
+       "question": "Is an MS1 peak at m/z 215.0331 ([M+H]+ of 8-chlorotheophylline, the salt counter-ion of dimenhydrinate) present above 1% of window base peak within 5 ppm in RT 3.3-3.7 min?",
+       "method": "In MS1 scans of spec.pkl with rt 3.3-3.7, check for intensity within 5 ppm of 215.0331, relative to the window base peak; yes if above 1%.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.062,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Dimenhydrinate"
+       ]
+      },
+      {
+       "id": "t7",
+       "question": "Does the MS2 spectrum of the 256.1696 precursor contain the tropylium ion 91.0542 at 1% or more of its base peak?",
+       "method": "In the MS2 scan(s) with precursor within 0.01 Da of 256.1696 (rt 3.3-3.7), check for a fragment within 0.004 Da of 91.0542 and compare its intensity to the base peak.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.729,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Phenyltoloxamine"
+       ]
+      },
+      {
+       "id": "t4",
+       "question": "How many of the candidate [M+H]+ masses 264.1907, 267.1856, 270.1852, 271.1805, 278.2120, 282.1852 and 272.2014 show an MS1 peak above 1% of window base peak within 5 ppm in RT 3.3-3.7 min?",
+       "method": "For each listed m/z, look for MS1 peaks (lvl==1, rt 3.3-3.7 in spec.pkl) within 5 ppm; count the masses with an intensity above 1% of the window base peak.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "robust",
+       "expected": 1.458,
+       "rule": "0",
+       "out": [
+        "Orphenadrine",
+        "Diphenylpyraline",
+        "Doxylamine",
+        "Cyclizine",
+        "Tramadol",
+        "Dextromethorphan",
+        "Venlafaxine"
+       ],
+       "weak": []
+      },
+      {
+       "id": "t6",
+       "question": "What is the intensity of the m/z 58.0651 fragment (dimethylaminomethyl ion) in the MS2 spectrum of the 256.1696 precursor, as a percent of that spectrum's base peak?",
+       "method": "Select MS2 scans (lvl==2) with precursor within 0.01 Da of 256.1696 and rt 3.3-3.7; take the best scan; report the intensity at 58.0651 (within 0.004 Da) as a percentage of its maximum peak. Use 0 if absent.",
+       "which": false,
+       "answer": "0",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.562,
+       "rule": "less than 1%",
+       "out": [],
+       "weak": [
+        "Diphenhydramine",
+        "Dimenhydrinate",
+        "Phenyltoloxamine"
+       ]
+      },
+      {
+       "id": "t2",
+       "question": "What is the ratio of the MS1 apex intensity at m/z 272.1646 to that at m/z 256.1696 in the RT 3.3-3.7 min window (both at 5 ppm)?",
+       "method": "From the MS1 scans (lvl==1) in spec.pkl with rt 3.3-3.7, take the maximum intensity within 5 ppm of 272.1646 and of 256.1696; report the ratio of the first to the second.",
+       "which": false,
+       "answer": "0.433",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.569,
+       "rule": "0.1 to 10",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "Orphenadrine",
+      "Diphenylpyraline",
+      "Doxylamine",
+      "Cyclizine",
+      "Hydroxydiphenhydramine",
+      "Tramadol",
+      "Dextromethorphan",
+      "Venlafaxine",
+      "Dimenhydrinate",
+      "Phenyltoloxamine"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1466
+    },
+    {
+     "round": 2,
+     "live_start": 2,
+     "live_end": 2,
+     "written": 12,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 12
+     },
+     "tests": [
+      {
+       "id": "t21",
+       "question": "How many distinct MS1 ions in the RT 3.3-3.7 min window exceed 10 percent of the window base peak (m/z 256.17)?",
+       "method": "Using MS1 scans with rt 3.3-3.7 in spec.pkl, bin peaks at 0.01 Da, take the maximum intensity per bin, and count bins above 10% of the window base peak.",
+       "which": false,
+       "answer": "16",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.189,
+       "rule": "3 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t11",
+       "question": "What is the M+1 isotope peak (m/z 257.17) apex intensity as a percent of the m/z 256.1696 apex in the RT 3.3-3.7 min MS1 scans?",
+       "method": "From MS1 scans (lvl==1) with rt 3.3-3.7 in spec.pkl, take the maximum intensity within 5 ppm of 257.1730 and of 256.1696; report 100*first/second. Carbon count of C17H22NO+ predicts about 19%.",
+       "which": false,
+       "answer": "19.17",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.061,
+       "rule": "17 to 21 percent",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t12",
+       "question": "In how many MS2 scans across the whole run (any retention time) is there a fragment within 0.004 Da of 58.0651 at 1% or more of that scan's base peak?",
+       "method": "Parse all MS2 scans (lvl==2) from spec.pkl; for each, find peaks within 0.004 Da of 58.0651 and compare intensity with the scan base peak; count scans at or above 1%.",
+       "which": false,
+       "answer": "17",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.061,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t13",
+       "question": "Does the MS2 spectrum of the precursor at m/z 464.1922 (RT about 3.30 min) contain a fragment at 167.0855 at 1% or more of its base peak?",
+       "method": "Select the MS2 scan(s) with precursor within 0.01 Da of 464.1922 and rt 3.2-3.4 in spec.pkl; check for a fragment within 0.004 Da of 167.0855 and compare its intensity to the scan base peak.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.061,
+       "rule": "no",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t14",
+       "question": "What is the ppm error of the strongest MS1 ion near 274.092 (RT 3.3-3.7 min) against modafinil [M+H]+ C15H16NO2S+ (calculated 274.0897)?",
+       "method": "In MS1 scans with rt 3.3-3.7, find the intensity-weighted apex m/z of the ion between 274.085 and 274.100; compute (observed - 274.0897)/274.0897 * 1e6.",
+       "which": false,
+       "answer": "+9.4 ppm (observed apex m/z 274.09229 vs 274.0897; intensity-weighted mean of all peaks in 274.085\u2013274.100 over RT 3.3\u20133.7 gives 274.09218, +9.0 ppm)",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.061,
+       "rule": "absolute error above 5 ppm",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t15",
+       "question": "What is the MS1 apex intensity of the N-desmethyl ion at m/z 242.1539 as a percent of the m/z 256.1696 apex in RT 3.3-3.7 min?",
+       "method": "From MS1 scans (lvl==1) with rt 3.3-3.7 in spec.pkl, take the maximum intensity within 5 ppm of 242.1539 and of 256.1696; report 100*first/second.",
+       "which": false,
+       "answer": "13.05",
+       "status": "done",
+       "tier": "fragile",
+       "expected": 0.061,
+       "rule": "1 percent or more",
+       "out": [],
+       "weak": []
+      },
+      {
+       "id": "t16",
+       "question": "Does the MS2 spectrum of the precursor at m/z 272.1646 (RT about 3.56 min) contain a fragment at 58.0651 at 1% or more of its base peak?",
+       "method": "Select MS2 scans with precursor within 0.01 Da of 272.1646 and rt 3.4-3.7 in spec.pkl; check for a fragment within 0.004 Da of 58.0651 relative to the scan base peak.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.061,
+       "rule": "no",
+       "out": [],
+       "weak": [
+        "Diphenhydramine"
+       ]
+      },
+      {
+       "id": "t17",
+       "question": "How many MS2 scans in the run have a precursor within 0.005 Da of 242.1539 (any RT)?",
+       "method": "Count MS2 scans (lvl==2) in spec.pkl with abs(pre - 242.1539) <= 0.005, across all retention times.",
+       "which": false,
+       "answer": "2",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.061,
+       "rule": "1 or more",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.1207
+    },
+    {
+     "round": 3,
+     "live_start": 2,
+     "live_end": 1,
+     "written": 3,
+     "which": 0,
+     "grades": {
+      "strong": 0,
+      "lean": 5
+     },
+     "tests": [
+      {
+       "id": "t23",
+       "question": "What is the apex retention-time difference (min) between the MS1 ion at m/z 242.1539 and the MS1 ion at m/z 256.1696 (apex RT of 242.1539 minus apex RT of 256.1696) in MS1 scans of the RT 3.0-3.9 min range?",
+       "method": "From MS1 scans (lvl==1) in spec.pkl with rt 3.0-3.9: scan of maximum intensity within 5 ppm of 242.1539 minus scan of maximum intensity within 5 ppm of 256.1696, in minutes.",
+       "which": false,
+       "answer": "-0.076391 (abs 0.076 min); apex RT of 242.1539 = 3.3265 min, apex RT of 256.1696 = 3.4029 min",
+       "status": "done",
+       "tier": "artifact",
+       "expected": 0.5,
+       "rule": "absolute difference greater than 0.05 min",
+       "out": [],
+       "weak": [
+        "Diphenhydramine"
+       ]
+      },
+      {
+       "id": "t24",
+       "question": "What is the m/z of the base peak (to 0.01 Da) of the MS2 scan with precursor 418.2231 at RT about 3.19 min?",
+       "method": "In MS2 scans (lvl==2) in spec.pkl, select the scan with pre within 0.005 Da of 418.2231 and rt 3.1-3.3; report the m/z of its most intense peak to 0.01 Da.",
+       "which": false,
+       "answer": "167.09",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.5,
+       "rule": "between 167.07 and 167.10",
+       "out": [],
+       "weak": [
+        "none of these"
+       ]
+      },
+      {
+       "id": "t25",
+       "question": "Does the MS2 scan with precursor 272.1646 (RT about 3.56 min) contain a fragment at m/z 91.0542 (tropylium) at 1% or more of its base peak?",
+       "method": "Select MS2 scans (lvl==2) with precursor within 0.01 Da of 272.1646 and rt 3.4-3.7 in spec.pkl; look for a fragment within 0.004 Da of 91.0542 and compare with the scan base peak.",
+       "which": false,
+       "answer": "no",
+       "status": "done",
+       "tier": "robust",
+       "expected": 0.213,
+       "rule": "no",
+       "out": [],
+       "weak": []
+      }
+     ],
+     "removed": [
+      "none of these"
+     ],
+     "reopened": [],
+     "added": 0,
+     "conflicts": 0,
+     "soft": [],
+     "cost": 0.0577
+    }
+   ],
+   "pieces": [
+    {
+     "name": "Diphenhydramine",
+     "kind": "benzhydryl ether antihistamine",
+     "live": true,
+     "why": "",
+     "added_round": 0,
+     "out_round": null,
+     "out_by": ""
+    },
+    {
+     "name": "Dimenhydrinate",
+     "kind": "salt form of benzhydryl antihistamine",
+     "live": false,
+     "why": "removed by t6 (What is the intensity of the m/z 58.0651 fragment (dimethylaminomethyl ion) in the MS2 spectrum of the 256.1696 precursor, as a percent of that spectrum's base ): 2 strikes on lean expe",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t6"
+    },
+    {
+     "name": "Phenyltoloxamine",
+     "kind": "isomeric benzhydryl-type ether amine",
+     "live": false,
+     "why": "removed by t7 (Does the MS2 spectrum of the 256.1696 precursor contain the tropylium ion 91.0542 at 1% or more of its base peak?): 2 strikes on lean expectations (t6, t7)",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t7"
+    },
+    {
+     "name": "Orphenadrine",
+     "kind": "diarylmethyl ether or amine",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Diphenylpyraline",
+     "kind": "diarylmethyl ether or amine",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Doxylamine",
+     "kind": "other first-generation antihistamine",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Cyclizine",
+     "kind": "other first-generation antihistamine",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Hydroxydiphenhydramine",
+     "kind": "hydroxylated metabolite reported as parent",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Tramadol",
+     "kind": "unrelated opioid or analgesic class",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Dextromethorphan",
+     "kind": "unrelated morphinan class",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "Venlafaxine",
+     "kind": "unrelated SNRI class",
+     "live": false,
+     "why": "removed by t1 (Which precursor m/z (Da) does the MS2 scan in RT 3.3-3.7 min that carries the 167.0855 base peak isolate?): t1 answered 256.1699; r1 (256.160-256.180 (C17H22NO+ region))",
+     "added_round": 0,
+     "out_round": 1,
+     "out_by": "t1"
+    },
+    {
+     "name": "none of these",
+     "kind": "",
+     "live": false,
+     "why": "removed by t24 (What is the m/z of the base peak (to 0.01 Da) of the MS2 scan with precursor 418.2231 at RT about 3.19 min?): 2 strikes on lean expectations (t1, t24)",
+     "added_round": 0,
+     "out_round": 3,
+     "out_by": "t24"
+    }
+   ]
+  }
+ ],
  "blanks": [
   {
    "task": "hb041",

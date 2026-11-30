@@ -144,6 +144,100 @@ sheldon run -b arc-agi-2 -m sheldon -n 10 --tag pilot
 sheldon report
 ```
 
+### BioMysteryBench: the contender loop with atomic tests (two arms)
+
+**If you are an agent asked to run this, follow these steps in order. Do not skip the cost check or the safety rules.**
+
+This fork's current method for BioMysteryBench (BMB) is the **contender loop with atomic tests**:
+1. List every candidate answer.
+2. Each round, write 12 different tests about the data, each a question with decision rules on its answer.
+3. Run the 8 tests expected to cross off the most candidates, each blind to the candidates.
+4. Re-check every result.
+5. Cross candidates off on the robust results only.
+
+The design is in `docs/contender_loop_design.md`, with an interactive version in `docs/contender_loop_design.html`. There are two arms, identical except for how likely each candidate is taken to be when tests are picked:
+
+| Arm | Config | Odds |
+|:--|:--|:--|
+| equal | `configs/biomysterybench/55_atomic_tests_equal.yaml` | every live candidate equally likely |
+| evidence | `configs/biomysterybench/56_atomic_tests_evidence.yaml` | candidates that robust results backed count more (floor 0.2) |
+
+Both configs default to hb048 and hb028 with 5 rounds. Results on those two tasks: equal 0/2 for $0.90, evidence 1/2 for $0.61. Two tasks is far too few to rank the arms.
+
+#### Safety rules (always)
+- **Run BMB only inside Docker** (`docker/biomystery/run.sh`). `data/biomysterybench/meta/problems.csv` holds every task's answer rubric. Outside the container the agent's shell is not isolated and can read it. Never open, print or copy that file yourself, and never pass it to a model.
+- Never print `.env` or API keys.
+- Runs cost real money. Before every run, tell the person how many tasks, which arms and the expected spend (below), and wait for a yes. Launch one run per command, never chained.
+
+#### 1. Set up once
+```bash
+make setup                                   # venv + editable install (needs uv)
+cp .env.example .env                         # then fill in your key (see below)
+```
+- `.env`: the BMB configs use `provider: anthropic`. Set `ANTHROPIC_API_KEY`, and `ANTHROPIC_BASE_URL` if you go through a proxy.
+- Model names: the configs name our proxy's aliases, `system.ai.claude-haiku-5-5` for the solver and `claude-opus-5.5` for the judge. On another endpoint, pass your own names on every run:
+  ```bash
+  --model <solver> -p benchmark_opts='{"judge_model":"<judge>"}'
+  ```
+  `-p` merges into the config's `benchmark_opts`, so the other settings are kept.
+- Docker must be running. The first `docker/biomystery/run.sh` call builds the image. Use `REBUILD=1` after Dockerfile edits.
+
+#### 2. Get the tasks' data
+The dataset is gated (`Anthropic/BioMysteryBench-full` on the Hugging Face Hub). Accept its terms, then run `hf auth login`. Fetch only the problems you will run, because the full set is 155 GB:
+```bash
+.venv/bin/python scripts/prepare_biomysterybench.py --list            # ids, sizes; fetches nothing
+.venv/bin/python scripts/prepare_biomysterybench.py --ids hb048,hb028  # just these problems
+```
+Splits: `full`, `human-solvable`, `human-difficult`, `mixed10`. `--split mixed10` fetches 5 solvable and 5 difficult problems.
+
+#### 3. Check before spending
+```bash
+docker/biomystery/run.sh check -b biomysterybench
+docker/biomystery/run.sh run -c configs/biomysterybench/55_atomic_tests_equal.yaml --task hb041,hb003 --dry-run
+```
+`--dry-run` prints the resolved config and spends nothing. Confirm three things in it:
+- `tasks` is your list;
+- `atomic_tests: true`;
+- `contender_odds` is `equal` (55) or `evidence` (56).
+
+#### 4. Run both arms on any tasks
+Pick tasks with `--task id,id,...` (comma-separated, any number). Run each arm as its own command:
+```bash
+docker/biomystery/run.sh run -c configs/biomysterybench/55_atomic_tests_equal.yaml    --task hb041,hb003,hb021
+```
+```bash
+docker/biomystery/run.sh run -c configs/biomysterybench/56_atomic_tests_evidence.yaml --task hb041,hb003,hb021
+```
+- Each arm's tasks run 2 at a time (`concurrency: 2`). `-j N` changes that.
+- `--rounds N` changes the number of rounds (default 5). `--max-usd X` changes the per-task cap (default $1, plus $0.25 for the final answer).
+- Add `--tag <name>` to label a batch. A changed setting or task list is a new run id, so runs never overwrite each other.
+- An interrupted run resumes when you rerun the same command.
+
+**Expected spend**, at Haiku 5.5 prices: about $0.30–0.45 per task per arm for 5 rounds, measured on hb048/hb028. Allow ×1.3 for proxy billing. A task stops early when every blank has one candidate left. The cap is about $1.25 per task per arm.
+
+Example: 10 tasks × 2 arms ≈ $6–9, with a $25 worst case.
+
+#### 5. Read the results
+```bash
+docker/biomystery/run.sh report --tag <tag>      # score and cost of the runs with that tag (55: bmb-e-atests-equal, 56: bmb-e-atests-evidence)
+docker/biomystery/run.sh failures <run_id>       # tasks graded wrong
+docker/biomystery/run.sh show <run_id> <task_id> # one task's trace
+```
+Each run writes `runs/biomysterybench__sheldon__full__<tag>__<hash>/`:
+- `scores.jsonl`: the Opus judge's grade per task;
+- `predictions.jsonl`: the answers;
+- `traces/<task>.jsonl`: every call, test, tier and crossed-off candidate.
+
+Useful trace events:
+- `contenders.listed`: the candidates;
+- `atomic_tests.written`: the tests;
+- `contenders.pick`: which tests ran;
+- `atomic_tests.run`: answer and fired rule;
+- `contenders.whittle`: who was crossed off;
+- `sheldon.final`: the end state.
+
+To compare the arms with charts, run `analysis/contender_explainer/build.py`. It reads the runs tagged `bmb-e-atests-equal` and `bmb-e-atests-evidence` and writes `index.html` with a Results tab. If you used `--tag`, edit the tags in `atest_results()` first.
+
 ### Configs
 
 A run is described by a YAML config. `configs/default.yaml` is the baseline;
@@ -379,6 +473,7 @@ one on `toolloop` and gets its own row. `probes: []` with the benchmark's
 | `arc-agi-1`, `arc-agi-2` | induce a grid rule from worked examples | `scripts/fetch_arc.sh` |
 | `skydiscover` | rewrite a program so an evaluator scores it higher: the ADRS systems tasks and QNN circuit topology | `scripts/prepare_skydiscover.py --download --datasets` |
 | `dockstring` | design a molecule that binds a protein target and stays drug-like | `uv pip install ".[dockstring]"` then `scripts/prepare_dockstring.py --download` |
+| `biomysterybench` | BioMysteryBench: name what anonymized raw biological data comes from (run in Docker) | `scripts/prepare_biomysterybench.py --ids <ids>`; see *BioMysteryBench* above |
 
 Data lives under `data/<benchmark>/`, or wherever `SHELDON_DATA` points.
 

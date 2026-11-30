@@ -1,0 +1,450 @@
+"""`atomic_tests: true` (with `contenders`, `contender_set`): atomic tests with decision rules in
+place of yes/no claims.
+
+    each round TESTS   `n_tests` different questions about the data, each with one answer (a
+                       name, number, share or count) and decision rules on it: "when the answer is
+                       ..., rule out these pieces, weaken those"; a which-test names the piece that
+                       fills a group and code writes its rules
+               PICK    code: the greedy set of `contender_k` tests expected to remove the most
+               RUN     one call per test, in parallel, blind to the pieces (it sees the conditions)
+               DENOISE the existing check tiers each answer
+               WHITTLE a robust answer removes the fired rule's rule_out pieces and strikes its
+                       weaken pieces (`contenders.apply_result`)
+
+One run of one measurement is one test, so its whole answer is used: a test that asks which piece
+tops a ranking removes every other piece at once, where yes/no claims about each piece shared one
+test and only one could be run.
+
+No prompt text here gives a worked example from any domain.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import builtins
+import re
+from typing import Any
+
+from sheldon.core.types import Usage
+from sheldon.methods.sheldon import contenders as ct
+from sheldon.methods.sheldon.schemas import (
+    SUBMIT_TEST_RESULT,
+    SUBMIT_TESTS,
+    AtomicResultOut,
+    AtomicTestsOut,
+)
+
+NOT_LISTED = "the answer is not one of the listed pieces"
+REPEAT = 0.8  # word-set overlap at which a test counts as one already run
+
+
+def enabled(run: Any) -> bool:
+    return bool(run.param("atomic_tests", False)) and getattr(run.state, "contenders_on", False)
+
+
+def _words(t: Any) -> set[str]:
+    return set(ct._norm(f"{t.question} {t.method}").split())
+
+
+def _similar(a: set[str], b: set[str]) -> bool:
+    return bool(a and b) and len(a & b) / len(a | b) >= REPEAT
+
+
+def _ran(run: Any) -> list[Any]:
+    return [t for t in run.state.atests.values() if t.status not in ("proposed", "dropped")]
+
+
+# -- which-tests: rules written by code ------------------------------------------------------------
+
+def which_rules(run: Any, group: str, grade: str) -> list[dict[str, Any]]:
+    """One rule per live named piece of `group` (the answer is that piece: every other piece goes)
+    and one for an answer not on the list (every named piece goes). With grade lean the pieces are
+    weakened instead of removed."""
+    live = ct._live(run, group)
+    named = [h.id for h in live if h.form != ct.NONE_FORM]
+    every = [h.id for h in live]
+    key = "weaken" if grade == "lean" else "rule_out"
+    rules = []
+    for i, p in enumerate(named, 1):
+        hit = [x for x in every if x != p]
+        rules.append({"id": f"r{i}", "when": f"the answer is {run.state.hypotheses[p].subject}",
+                      "rule_out": hit if key == "rule_out" else [], "weaken": hit if key == "weaken" else [],
+                      "then": "", "match": p})
+    rules.append({"id": f"r{len(named) + 1}", "when": NOT_LISTED, "rule_out": named if key == "rule_out" else [],
+                  "weaken": named if key == "weaken" else [], "then": "", "match": ""})
+    return rules
+
+
+def match(run: Any, group: str, answer: str) -> tuple[str, bool]:
+    """The piece of `group` an answer names: (id, live). Exact after normalising, else the one piece
+    whose value appears as whole words in the answer; ("", False) when none or several do."""
+    a = ct._norm(answer)
+    if not a:
+        return "", False
+    pieces = [h for h in run.state.pieces(group) if h.form != ct.NONE_FORM]
+    exact = [h for h in pieces if ct._norm(h.subject) == a]
+    found = exact or [h for h in pieces if ct._norm(h.subject)
+                      and re.search(rf"\b{re.escape(ct._norm(h.subject))}\b", a)]
+    if len(found) != 1:
+        return "", False
+    h = found[0]
+    return h.id, h.status != ct.SHELVED
+
+
+# -- writing ----------------------------------------------------------------------------------------
+
+def _ids(run: Any, refs: list[str]) -> tuple[list[str], list[str]]:
+    """(live piece ids, refs naming no live piece)."""
+    s, live, bad = run.state, [], []
+    for r in refs or []:
+        pid = ct._pid(r)
+        h = s.hypotheses.get(pid)
+        if h is not None and h.group and h.status != ct.SHELVED:
+            live.append(pid)
+        elif str(r).strip():
+            bad.append(str(r).strip())
+    return list(dict.fromkeys(live)), bad
+
+
+def _need_tests(run: Any) -> Any:
+    s = run.state
+    sent: set[str] = set()
+
+    def soft(key: str, problem: str, **log: Any) -> str | None:
+        if key in sent:
+            run.ctx.trace.log(f"atomic_tests.{key}", round=run.round, **log)
+            return None
+        sent.add(key)
+        return problem
+
+    def need(out: Any) -> str | None:
+        seen_q, seen_m = {}, {}
+        covered: set[str] = set()
+        levels: set[str] = set()
+        subjects = {ct._norm(h.subject): h for h in ct._live(run) if h.form != ct.NONE_FORM and ct._norm(h.subject)}
+        naming = []
+        for i, t in enumerate(out.tests, 1):
+            for name in ("question", "method"):
+                if not str(getattr(t, name, "") or "").strip():
+                    return f"test {i} has no {name}. Each test needs one question and the method that answers it."
+            for key, store in (("question", seen_q), ("method", seen_m)):
+                k = ct._norm(getattr(t, key))
+                if k in store:
+                    return (f"tests {store[k]} and {i} have the same {key}. Make them one test whose rules cover "
+                            "every answer it can give, and write a different test in its place.")
+                store[k] = i
+            if t.names_candidate.strip():
+                g = t.names_candidate.strip()
+                if g not in s.groups:
+                    return f'test {i} names the group "{g}", which is not a group. Use one of: {", ".join(s.groups)}.'
+                if len([h for h in ct._live(run, g) if h.form != ct.NONE_FORM]) < 2:
+                    return f'test {i} asks which piece fills "{g}", but fewer than two named pieces are live there.'
+                covered |= {h.id for h in ct._live(run, g)}
+                levels.add("strong" if t.grade == "strong" else "lean")
+                continue
+            if len([r for r in t.rules if r.when.strip()]) < 2:
+                return (f"test {i} has fewer than two rules. Write a condition for each answer it could give, and "
+                        "what each answer removes or weakens.")
+            sets = []
+            for j, r in enumerate(t.rules, 1):
+                out_ids, bad1 = _ids(run, r.rule_out)
+                weak_ids, bad2 = _ids(run, r.weaken)
+                if bad1 or bad2:
+                    return (f"rule {j} of test {i} names {', '.join(bad1 + bad2)}, which are not live pieces. Name "
+                            "live pieces by id.")
+                sets.append(set(out_ids) | set(weak_ids))
+                covered |= set(out_ids) | set(weak_ids)
+                levels |= ({"strong"} if out_ids else set()) | ({"lean"} if weak_ids else set())
+                text = ct._norm(r.when)
+                naming += [h.subject for k, h in subjects.items() if re.search(rf"\b{re.escape(k)}\b", text)]
+            if not any(sets):
+                return f"no rule of test {i} removes or weakens any piece, so its answer changes nothing. Replace it."
+            always = set.intersection(*sets) if sets else set()
+            if always:
+                return (f"every rule of test {i} removes or weakens {', '.join(sorted(always))}, so it goes whichever "
+                        "way the answer comes out; that does not test it. Keep it in the rules where the answer "
+                        "really counts against it.")
+        if naming:
+            problem = soft("names_piece", (
+                f"some conditions name pieces ({', '.join(dict.fromkeys(naming))}). The person who runs the test does "
+                "not see the pieces: write each condition about the answer alone, or use names_candidate for a test "
+                "whose answer names a piece."), pieces=list(dict.fromkeys(naming)))
+            if problem:
+                return problem
+        n = int(run.param("n_tests", 12))
+        if len(out.tests) < n:
+            problem = soft("few", (f"the form has {len(out.tests)} tests; write {n}, each a different question or "
+                                   "measurement."), tests=len(out.tests), n=n)
+            if problem:
+                return problem
+        ran = [(t, _words(t)) for t in _ran(run)]
+        repeats = [(i, old.id) for i, t in enumerate(out.tests, 1) for old, w in ran if _similar(_words(t), w)]
+        if repeats:
+            problem = soft("repeat", (
+                "these tests repeat ones already run: " + ", ".join(f"test {i} (like {o})" for i, o in repeats)
+                + ". Their answers are in the tests already run; replace them with different tests."),
+                repeats=[o for _, o in repeats])
+            if problem:
+                return problem
+        if ct.grades(run) and len(levels) == 1:
+            lv = next(iter(levels))
+            problem = soft("flat_grades", (
+                f"every rule you wrote {'removes' if lv == 'strong' else 'only weakens'} pieces. Use the whole scale: "
+                "rule_out where the answer would surprise you if that piece were the answer, weaken where it would "
+                "not. Revise and submit again."), level=lv)
+            if problem:
+                return problem
+        bare = [h.id for h in ct._live(run) if h.form != ct.NONE_FORM and h.id not in covered]
+        if bare:
+            problem = soft("uncovered", (
+                f"no test removes or weakens {', '.join(bare)}, so this round cannot touch "
+                f"{'it' if len(bare) == 1 else 'them'}. Add or change tests so every live piece is removed or "
+                "weakened by some rule, then submit again."), pieces=bare)
+            if problem:
+                return problem
+        return None
+    return need
+
+
+def tests_step(run: Any) -> Any:
+    from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
+
+    s = run.state
+    ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
+               pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations())
+    return Step("tests", ctx, AtomicTestsOut, SUBMIT_TESTS, "tests",
+                steps=int(run.param("claims_probe_calls", 4)), require=_need_tests(run))
+
+
+def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
+    s, made = run.state, []
+    for t in s.atests.values():
+        if t.status == "proposed":  # an earlier round's unpicked test: its rules may be stale
+            t.status = "dropped"
+    for d in (out.tests if out else []):
+        if not d.question.strip() or not d.method.strip():
+            continue
+        g = d.names_candidate.strip()
+        if g:
+            if g not in s.groups:
+                continue
+            rules = which_rules(run, g, d.grade)
+        else:
+            rules = []
+            for j, r in enumerate(d.rules, 1):
+                if not r.when.strip():
+                    continue
+                rules.append({"id": f"r{j}", "when": r.when.strip(), "rule_out": _ids(run, r.rule_out)[0],
+                              "weaken": _ids(run, r.weaken)[0], "then": r.then.strip(), "match": ""})
+        t = s.add_atest(d.question, d.method, d.answer, rules, run.round, blank=g, grade=d.grade if g else "")
+        t.score = builtins.round(sum(removal(run, t, ct.shares(run)).values()), 3)
+        made.append(t.id)
+    entries = [(p, "strong") for tid in made for r in s.atests[tid].rules for p in r["rule_out"]] + \
+              [(p, "lean") for tid in made for r in s.atests[tid].rules for p in r["weaken"]]
+    run.ctx.trace.log("atomic_tests.written", round=run.round, tests=made,
+                      scores={tid: s.atests[tid].score for tid in made},
+                      which=[tid for tid in made if s.atests[tid].blank],
+                      grades={"strong": sum(1 for _, g in entries if g == "strong"),
+                              "lean": sum(1 for _, g in entries if g == "lean")})
+    return made
+
+
+# -- the odds and the pick --------------------------------------------------------------------------
+
+def _groups_of(run: Any, t: Any) -> list[str]:
+    s = run.state
+    if t.blank:
+        return [t.blank]
+    ids = {p for r in t.rules for p in r["rule_out"] + r["weaken"]}
+    return list(dict.fromkeys(s.hypotheses[p].group for p in ids if p in s.hypotheses and s.hypotheses[p].group))
+
+
+def _keeps(t: Any, p: str) -> list[dict[str, Any]]:
+    return [r for r in t.rules if p not in r["rule_out"] and p not in r["weaken"]]
+
+
+def p_rules(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
+    """The chance each rule fires: every live piece's share is spread evenly over the rules that keep
+    it (a piece no rule names spreads over all of them); summed per group, averaged over groups."""
+    out = {r["id"]: 0.0 for r in t.rules}
+    groups = _groups_of(run, t)
+    for g in groups:
+        live = [h.id for h in ct._live(run, g)]
+        tot = sum(sh.get(p, 0.0) for p in live) or 1.0
+        for p in live:
+            keep = _keeps(t, p)
+            for r in keep:
+                out[r["id"]] += sh.get(p, 0.0) / tot / len(keep)
+    return {k: v / len(groups) for k, v in out.items()} if groups else out
+
+
+def removal(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
+    """Each live piece's chance of being removed by this test: summed over rules, the chance the
+    rule fires times 1 (it rules the piece out) or 1/2 (it weakens it, one of two strikes)."""
+    pr, live = p_rules(run, t, sh), {h.id for h in ct._live(run)}
+    out: dict[str, float] = {}
+    for r in t.rules:
+        for p in r["rule_out"]:
+            if p in live:
+                out[p] = out.get(p, 0.0) + pr[r["id"]]
+        for p in r["weaken"]:
+            if p in live:
+                out[p] = out.get(p, 0.0) + 0.5 * pr[r["id"]]
+    return out
+
+
+def pick(run: Any, k: int) -> list[Any]:
+    s = run.state
+    ran = [_words(t) for t in _ran(run)]
+    pool = [t for t in s.atests.values() if t.status == "proposed" and not any(_similar(_words(t), w) for w in ran)]
+    skipped = [t.id for t in s.atests.values() if t.status == "proposed" and t not in pool]
+    sh = ct.shares(run)
+    rem = {t.id: removal(run, t, sh) for t in pool}
+    chosen, gains = ct.greedy(pool, rem, k, lambda t, ch: any(
+        ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
+        or _similar(_words(t), _words(x)) for x in ch))
+    for t in chosen:
+        t.status = "picked"
+    if len(chosen) < k:
+        run.ctx.trace.log("contenders.pick_short", round=run.round, picked=len(chosen), k=k, pool=len(pool))
+    run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen], gains=gains,
+                      expected={t.id: builtins.round(sum(rem[t.id].values()), 3) for t in pool},
+                      repeats=skipped, odds=ct.odds(run))
+    return chosen
+
+
+# -- running a test ---------------------------------------------------------------------------------
+
+def _need_answer(out: Any) -> str | None:
+    if str(getattr(out, "finding", "") or "").strip():
+        return None
+    return "the form has no finding. Say what the commands printed, with the numbers."
+
+
+def run_step(run: Any, t: Any) -> Any:
+    from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
+
+    rules = "\n".join(f"- {r['id']}: if {r['when']}" for r in t.rules)
+    ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
+               answer_type=t.answer_type, which=bool(t.blank), rules=f"**Rules**\n\n{rules}" if rules else "")
+    return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
+                steps=int(run.param("claim_probe_calls", 6)), require=_need_answer)
+
+
+def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list[Any]) -> str:
+    """File the answer as one observation: the fired rule refutes the pieces it removes or weakens
+    and supports the pieces it keeps that another rule would have removed or weakened."""
+    from sheldon.methods.sheldon.stages import file_observations  # noqa: PLC0415
+
+    s = run.state
+    out = out or AtomicResultOut()
+    file_observations(run, out.observations, retrievals, "test_run")
+    t.answer = out.answer.strip()
+    said = ct._norm(out.rule)
+    fired = None
+    if said != "unclear" and (t.answer or said not in ("", "none")):
+        if t.blank:
+            pid, live = match(run, t.blank, t.answer)
+            if pid and not live:
+                run.ctx.trace.log("atomic_tests.named_removed", round=run.round, test=t.id, piece=pid)
+            want = pid if pid and live else ""
+            fired = next((r for r in t.rules if r["match"] == want), None)
+        else:
+            fired = next((r for r in t.rules if ct._norm(r["id"]) == said), None)
+    t.status = "unclear" if said == "unclear" or (not t.answer and fired is None) else "done"
+    t.fired = fired["id"] if fired else ""
+    verdicts = []
+    if fired is not None:
+        hit = fired["rule_out"] + fired["weaken"]
+        others = {p for r in t.rules if r is not fired for p in r["rule_out"] + r["weaken"]}
+        for p in hit:
+            verdicts.append({"hypothesis": p, "relation": "refutes",
+                             "why": f"{t.id} answered {t.answer}; {fired['id']} ({fired['when']}) "
+                                    f"{'rules it out' if p in fired['rule_out'] else 'weakens it'}"})
+        for p in sorted(others - set(hit)):
+            verdicts.append({"hypothesis": p, "relation": "supports",
+                             "why": f"{t.id} answered {t.answer}; {fired['id']} keeps it where another answer would not"})
+    rule = f"Rule {fired['id']} ({fired['when']}) fired." if fired else \
+        ("No rule fired." if t.status == "done" else "Unclear.")
+    content = f"Test {t.id}: {t.question} Method: {t.method} Answer: {t.answer or '?'}. {rule} {out.finding.strip()}"
+    sources = [x for x in out.sources if str(x).strip()] or [r.id for r in retrievals]
+    found, _ = s.observe_all(content, "", sources, run.round, "test_run", verdicts)
+    t.observation = found[0].id if found else ""
+    run.ctx.trace.log("atomic_tests.run", round=run.round, test=t.id, answer=t.answer, rule=t.fired,
+                      status=t.status, observation=t.observation, verdicts=len(verdicts))
+    return t.observation
+
+
+# -- evidence and removal ---------------------------------------------------------------------------
+
+def _robust(run: Any, t: Any) -> Any:
+    o = run.state.observations.get(t.observation) if t.observation else None
+    return o if o is not None and o.tier == "robust" else None
+
+
+def weigh(run: Any, w: dict[str, float]) -> None:
+    """Evidence odds from robust answers: x2 for a piece the fired rule keeps that another rule
+    would have ruled out, x1.5 if another rule would only have weakened it, x0.5 for a piece the
+    fired rule weakens (one it rules out is removed). Pieces every rule keeps do not move."""
+    for t in run.state.atests.values():
+        fired = next((r for r in t.rules if r["id"] == t.fired), None)
+        if not t.applied or fired is None or _robust(run, t) is None:
+            continue
+        out = {p for r in t.rules if r is not fired for p in r["rule_out"]}
+        weak = {p for r in t.rules if r is not fired for p in r["weaken"]}
+        for p in w:
+            if p in fired["weaken"]:
+                w[p] *= 0.5
+            elif p in fired["rule_out"]:
+                continue
+            elif p in out:
+                w[p] *= 2.0
+            elif p in weak:
+                w[p] *= 1.5
+
+
+def whittle(run: Any) -> list[str]:
+    """Every tiered answer not yet applied: a robust one removes the fired rule's rule_out pieces
+    and strikes its weaken pieces (`contenders.apply_result`); any other tier removes nothing."""
+    s, removed = run.state, []
+    for t in s.atests.values():
+        o = s.observations.get(t.observation) if t.observation else None
+        if t.applied or o is None or not o.tier:
+            continue
+        t.applied = True
+        if o.tier != "robust":
+            run.ctx.trace.log("contenders.not_robust", round=run.round, claim=t.id, tier=o.tier)
+            continue
+        fired = next((r for r in t.rules if r["id"] == t.fired), None)
+        if fired is None:
+            continue
+        live = {h.id for h in ct._live(run)}
+        firm = [p for p in fired["rule_out"] if p in live]
+        lean = [p for p in fired["weaken"] if p in live]
+        removed += ct.apply_result(run, t.id, t.question, o, firm, lean,
+                                   lambda p, t=t, f=fired: f"{t.id} answered {t.answer}; {f['id']} ({f['when']})")
+    return removed
+
+
+# -- the round --------------------------------------------------------------------------------------
+
+async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
+    from sheldon.methods.sheldon import denoise  # noqa: PLC0415
+    from sheldon.methods.sheldon.run import staged  # noqa: PLC0415
+
+    usage = Usage()
+    asked = await staged(run, tests_step(run))
+    usage += asked.usage
+    apply_tests(run, asked.parsed)
+    chosen = pick(run, int(run.param("contender_k", 8)))
+    if chosen and run.ctx.budget.ok():
+        if run.param("candidate_analysis_concurrent", True):
+            results = await asyncio.gather(*(staged(run, run_step(run, t)) for t in chosen))
+        else:
+            results = [await staged(run, run_step(run, t)) for t in chosen]
+        for t, got in zip(chosen, results, strict=True):
+            usage += got.usage
+            apply_answer(run, t, got.parsed, got.retrievals)
+        usage += await denoise.run_pass(run)
+        ct.whittle(run)
+    return usage

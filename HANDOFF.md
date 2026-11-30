@@ -96,8 +96,27 @@ The fixes target patterns 1 and 2.
 - Tests: 418 passed, 1 skipped.
 - Offline replay on recorded claims: config 52's rounds now pick 4–6 claims (was 0); config 50's pick 6 of 6 (was 3).
 - New problem seen: recsvh rounds 7–8 wrote the same test 5–6 times, so only 1 claim could be picked.
-- **Next:** ask, then run `53_contenders_set_equal.yaml` and `54_contenders_set_evidence.yaml` (about $1.2 billed each, one command each, in Docker).
+- **Superseded:** 53/54 were never run; see the atomic tests section below.
 - **After that, the next plan:** trim the claim-writing prompt, which grows 16k → 71k tokens and is 38% of spend. Ideas: past claims without their expects tables, drop test side-notes, a compact pool view.
+
+## DONE 2026-11-29 (latest): atomic tests + widen on evidence (built, not yet run)
+- Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
+- `atomic_tests: true` (`atomic_tests.py`): 12 different tests a round, each a question whose answer can be a name, number, share or count, with decision rules ("when the answer is …, rule out / weaken …"). Which-tests (`names_candidate`) get code-written rules. 8 are picked by the same greedy expected-removal picker. The runner sees the conditions but never the pieces. Past tests are shown one line each.
+- `contender_widen: evidence`: reopen only when a robust result goes against the last named piece, or "none of these" survives while every named piece goes down. A reopened group is not settled.
+- Tests: 446 passed, 1 skipped (`tests/test_atomic_tests.py`, 28 new). Smoke passes.
+- Offline replay of recsvh round 7 (63 live): the 6 recorded "SBSx is top" claims score 1.97 each and only 1 can be picked. One which-test scores 62.0 and is picked.
+- Configs `55_atomic_tests_equal.yaml` / `56_atomic_tests_evidence.yaml` (hb048 + hb028, 5 rounds) supersede 53/54, which were never run.
+- **RAN 2026-11-29:**
+  - 55 (equal odds): 0/2, $0.90. hb028 answered hypertensive heart disease; hb048 answered piperine (diphenhydramine never listed).
+  - 56 (evidence odds): 1/2, $0.61. **hb048 = diphenhydramine ✓**, settled in round 3 for $0.33 (the first correct hb048). hb028 answered dilated cardiomyopathy.
+  - Caveat: round 1 is identical in both odds modes, so the hb048 difference comes from the listing step (56 listed diphenhydramine, 55 did not), not from the odds.
+  - Results are on the explainer page's Results tab (https://claude.ai/artifact/8PP3UrqWKzzjM1HWov56yL, version 3).
+- **Problems seen:**
+  1. Type 2 diabetes was removed both times on hb028: two lean strikes in round 1 of 55 (t2, t9), and a rule-out on a ceramide test (t20) in 56.
+  2. The within-round repeat check (word overlap ≥ 0.8) treats templated tests that differ only in the class name ("direction of Class_X in the Heart sheet") as repeats, so hb028 in 56 ran only 4 tests in rounds 1–2.
+  3. Which-tests were barely used: 2 in 4 task runs.
+  4. Most rules were lean.
+- **Old next step (done):** ask, then run 55 and 56 (about $1.2 billed each, one command each, in Docker). Then add both to `analysis/contenders_rounds/extract.py` (it reads claims; it needs a test path) and update the explainer page (`analysis/contender_explainer/`: "Write claims" → "Write tests", new widen triggers).
 
 ## (fixed above) the bug in the pattern 2 fix
 **What happened in config 52:**

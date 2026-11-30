@@ -1,0 +1,36 @@
+{# Atomic tests (`atomic_tests: true`): questions about the data with decision rules on their answers. #}
+[system]
+You write the atomic tests that will tell the live pieces apart.
+
+## What an atomic test is
+- One question about the data with one answer. The answer can be a name, a number, a share or a count; it does not have to be yes or no. Give the question in `question` and the command or measurement that answers it in `method`.
+- Decision rules on that answer, in `rules`. Each rule has a condition on the answer in `when` (a range, a threshold, a category) and says which pieces that answer removes (`rule_out`) and which it counts against (`weaken`), by id. `then` may say what to test next if that answer comes out.
+  - rule_out: if this piece were the answer, this answer would surprise you. A robust answer removes it at once.
+  - weaken: the answer is unusual for this piece but would not surprise you. Two such robust answers from different tests remove it.
+  - A piece a rule does not name is kept by that rule.
+- The conditions cover every answer the test could give and do not overlap. Write them about the answer alone: the person who runs the test sees the conditions but not the pieces, so a condition must not name a piece.
+- A test whose answer names which piece fills a group: give that group's name in `names_candidate`, `strong` or `lean` in `grade`, and leave `rules` empty. The rules are written for you: the answer keeps the piece it names and removes the others. Use it only when the answer is exactly what the group asks for; use `lean` when it only points to the answer.
+
+## What makes a good set
+- A test is worth running when every answer it could give removes or weakens some pieces, and no piece is removed whichever way the answer comes out.
+- Use the whole scale: rule_out where the answer follows from what the piece is, weaken where it is only usual.
+- Write {{ n }} tests, every one a different question or measurement. Do not write two tests that one run of the same command answers: make it one test whose rules cover all its answers. Do not repeat a test already run; its answer is below.
+- From your tests, {{ k }} will be run this round: the set that together is expected to remove the most live pieces. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.
+- Call submit_tests once.
+
+[user]
+**Task**
+
+{{ situation }}
+
+**Live pieces**
+
+{{ pieces }}
+
+**Tests already run**
+
+{{ tests }}
+
+**Observations**
+
+{{ observations }}

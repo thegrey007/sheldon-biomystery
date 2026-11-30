@@ -393,6 +393,42 @@ class ClaimsOutGraded(BaseModel):
     claims: list[ClaimDraftGraded] = Field(default_factory=list)
 
 
+class RuleDraft(BaseModel):
+    when: str = Field(default="", description="A condition on the test's answer alone, e.g. a range, a "
+                      "threshold or a category; it does not name any piece")
+    rule_out: list[str] = Field(default_factory=list, description="Ids of the pieces this answer removes: if one "
+                                "of them were the answer, this answer would surprise you")
+    weaken: list[str] = Field(default_factory=list, description="Ids of the pieces this answer counts against "
+                              "without ruling them out: the answer is unusual for them but would not surprise you")
+    then: str = Field(default="", description="Optional: what to test next if this answer comes out")
+
+
+class AtomicTestDraft(BaseModel):
+    question: str = Field(default="", description="One question about the data with one answer: a name, a number, "
+                          "a share or a count")
+    method: str = Field(default="", description="The command or measurement that answers it")
+    answer: Literal["name", "number", "category", "yes/no"] = "number"
+    names_candidate: str = Field(default="", description="Only for a test whose answer names which piece fills a "
+                                 "group: that group's name. Its rules are then written for you; leave `rules` empty")
+    grade: Literal["strong", "lean"] = Field(default="strong", description="Only with names_candidate: strong if "
+                                             "the answer settles the group, lean if it only points to the piece")
+    rules: list[RuleDraft] = Field(default_factory=list)
+
+
+class AtomicTestsOut(BaseModel):
+    tests: list[AtomicTestDraft] = Field(default_factory=list)
+
+
+class AtomicResultOut(BaseModel):
+    answer: str = Field(default="", description="The answer the commands gave: the value, number, share or name "
+                        "exactly as printed")
+    rule: str = Field(default="unclear", description="The id of the rule whose condition the answer meets (r1, "
+                      "r2, ...); none if it meets no condition; unclear if what you ran does not answer the question")
+    finding: str = Field(default="", description="What the commands printed, with the numbers")
+    sources: list[str] = Field(default_factory=list, description="Retrieval ids it rests on")
+    observations: list[ObservationDraft] = Field(default_factory=list)
+
+
 class DowngradeDraft(BaseModel):
     claim: str = Field(default="", description="The claim's id")
     piece: str = Field(default="", description="The piece's id")
@@ -413,3 +449,6 @@ SUBMIT_EXPECTS_CHECK = submit_tool("submit_expects_check", "Submit the expectati
                                    ExpectsCheckOut)
 SUBMIT_CLAIM_RESULT = submit_tool("submit_claim_result", "Submit what the test showed. Call once, at the end.",
                                   ClaimResultOut)
+SUBMIT_TESTS = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsOut)
+SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
+                                 AtomicResultOut)

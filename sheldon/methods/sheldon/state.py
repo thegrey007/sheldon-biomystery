@@ -180,6 +180,32 @@ class Claim:
 
 
 @dataclass
+class AtomicTest:
+    """One atomic test (`atomic_tests: true`): a question about the data with one answer (a name,
+    number, share or count), the method that answers it, and decision rules on that answer. Each
+    rule is {"id", "when", "rule_out": [piece ids], "weaken": [piece ids], "then", "match"}: when
+    its condition holds, robust results remove the `rule_out` pieces and strike the `weaken` ones.
+    A which-test (`blank` set) names one piece of that group; its rules are built by code, one per
+    live piece (`match` = that piece) plus one for an answer not on the list."""
+
+    id: str
+    question: str
+    method: str
+    answer_type: str = "number"
+    rules: list[dict[str, Any]] = field(default_factory=list)
+    blank: str = ""
+    grade: str = "strong"
+    round: int = 0
+    #: proposed, picked, dropped, then done (a rule fired or none did) or unclear
+    status: str = "proposed"
+    answer: str = ""
+    fired: str = ""
+    observation: str = ""
+    applied: bool = False
+    score: float = 0
+
+
+@dataclass
 class Assumption:
     """A premise one or more hypotheses rest on (`assumptions: true`).
     `status` is the latest check's; every check is kept in `checks`."""
@@ -246,6 +272,8 @@ class State:
         self.atomic_on: bool = False
         #: `contenders: true`: the claims, and the groups (name -> the blank it fills)
         self.claims: dict[str, Claim] = {}
+        #: `atomic_tests: true`: the atomic tests, in place of the claims
+        self.atests: dict[str, AtomicTest] = {}
         self.groups: dict[str, str] = {}
         self.contenders_on: bool = False
         #: `contender_widen`: group -> the round its list was last reopened
@@ -512,6 +540,36 @@ class State:
                   true_if=true_if.strip(), false_if=false_if.strip(), expects=dict(expects), round=round_i)
         self.claims[c.id] = c
         return c
+
+    def add_atest(self, question: str, method: str, answer_type: str, rules: list[dict[str, Any]],
+                  round_i: int, blank: str = "", grade: str = "strong") -> AtomicTest:
+        t = AtomicTest(id=self._next("t", self.atests), question=question.strip(), method=method.strip(),
+                       answer_type=answer_type, rules=[dict(r) for r in rules], blank=blank, grade=grade,
+                       round=round_i)
+        self.atests[t.id] = t
+        return t
+
+    def render_atests(self) -> str:
+        """The tests already run, one line each: question -> answer, the rule that fired, its tier,
+        what it removed or struck, and the rule's hint. The rules themselves are not repeated."""
+        out = []
+        for t in self.atests.values():
+            if t.status not in ("done", "unclear"):
+                continue
+            o = self.observations.get(t.observation)
+            tier = f", {o.tier}" if o is not None and o.tier else ""
+            r = next((x for x in t.rules if x["id"] == t.fired), None)
+            if t.status == "unclear" or r is None:
+                note = "no rule fired" if t.status == "done" else "unclear"
+                out.append(f"- [{t.id}] {t.question} (method: {t.method}) -> {t.answer or '?'} ({note}{tier})")
+                continue
+            name = lambda ids: ", ".join(self.hypotheses[i].subject for i in ids if i in self.hypotheses)  # noqa: E731
+            hit = "; ".join(x for x in (f"rules out {name(r['rule_out'])}" if r.get("rule_out") else "",
+                                        f"weakens {name(r['weaken'])}" if r.get("weaken") else "") if x)
+            then = f"; then: {r['then']}" if r.get("then") else ""
+            out.append(f"- [{t.id}] {t.question} (method: {t.method}) -> {t.answer} ({t.fired}: {r['when']}{tier})"
+                       f"{': ' + hit if hit else ''}{then}")
+        return "\n".join(out) or "(none yet)"
 
     def pieces(self, group: str | None = None) -> list[Hypothesis]:
         return [h for h in self.hypotheses.values() if h.group and (group is None or h.group == group)]
@@ -1021,6 +1079,7 @@ class State:
             "predictions": [asdict(p) for p in self.predictions.values()],
             "tests": [asdict(t) for t in self.tests.values()],
             "claims": [asdict(c) for c in self.claims.values()],
+            "atests": [asdict(t) for t in self.atests.values()],
             "groups": dict(self.groups),
         }
 
@@ -1060,5 +1119,7 @@ class State:
             s.tests[x["id"]] = Test(**{k: v for k, v in x.items() if k in Test.__annotations__})
         for x in snap.get("claims") or []:
             s.claims[x["id"]] = Claim(**{k: v for k, v in x.items() if k in Claim.__annotations__})
+        for x in snap.get("atests") or []:
+            s.atests[x["id"]] = AtomicTest(**{k: v for k, v in x.items() if k in AtomicTest.__annotations__})
         s.groups = {str(k): str(v) for k, v in (snap.get("groups") or {}).items()}
         return s

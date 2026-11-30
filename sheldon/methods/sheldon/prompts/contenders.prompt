@@ -29,5 +29,5 @@ You list every answer this task could have, before anything is tested.
 
 {{ observations }}
 
-Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.{% if widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
+Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.{% if widen == "evidence" %} In a group listed here because the results went against its named pieces, add pieces of kinds not yet listed that the findings leave open.{% elif widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
 {% endif %}

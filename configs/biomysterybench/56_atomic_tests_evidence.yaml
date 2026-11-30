@@ -1,0 +1,7 @@
+# 55 with evidence odds. Supersedes 54 (never run).
+extends: 55_atomic_tests_equal.yaml
+tag: bmb-e-atests-evidence
+notes: BioMysteryBench arm 3 + atomic tests (12 written, 8 run), widen on evidence, strong/lean, evidence odds; 5 rounds; hb048 + hb028.
+params:
+  contender_odds: evidence
+  evidence_floor: 0.2

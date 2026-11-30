@@ -1,0 +1,18 @@
+# Arm 3 with atomic tests (questions with decision rules) in place of yes/no claims, widening only
+# when the results go against the list, the set picker (8 of 12 tests), equal odds.
+# Supersedes 53 (never run).
+extends: 51_contenders_fixed.yaml
+tag: bmb-e-atests-equal
+tasks: hb048,hb028
+max_rounds: 5
+concurrency: 2
+notes: BioMysteryBench arm 3 + atomic tests (12 written, 8 run), widen on evidence, strong/lean, equal odds; 5 rounds; hb048 + hb028.
+params:
+  contender_set: true
+  atomic_tests: true
+  n_tests: 12
+  contender_k: 8
+  contender_widen: evidence
+  contender_odds: equal
+  expects_check: false
+  denoise_max_findings: 12
