@@ -339,7 +339,7 @@ function pOdds(){
   return `<h2>Odds of each result</h2>
   <p class="lead">Before testing, the picker guesses <b>how likely each claim is to come out true</b>. For that it needs each candidate's <b>share</b>: its chance of being the answer. A claim's chance of true = the shares of candidates expecting true, plus half the share of those that say nothing.</p>
   ${where(["pick"])}
-  <p class="cap">The current config has two modes and runs each once: <b>equal</b> and <b>evidence</b>. Everything else is the same.</p>
+  <p class="cap"><b>Equal</b> is the default. <b>Evidence</b> is an opt-in switch, run once for comparison. Everything else is the same.</p>
   <div class="two">
     <div class="box real">${realTag}<h3>Equal: share = 1 ÷ number of live candidates</h3><p>hb041 round 1 has 9 live candidates, so each gets 1/9 = 0.11.</p>
       ${PIECES.map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${100/9*4}%"></i></span><span class="v">0.11</span></div>`).join("")}
@@ -467,7 +467,7 @@ function pStop(){
 
 /* ---------- SETTINGS ---------- */
 function pSettings(){
-  const rows=[["Rounds","5","then finalize"],["Claims written per round","12","n_claims"],["Claims tested per round","8, in parallel","contender_k"],["Candidates per blank in round 1","≥ 8","contender_min"],["Kinds per blank","≥ 4, none over half","contender_kinds"],["Widen","on","contender_widen"],["Grade scale","strong / lean","expect_grades"],["Lean strikes to remove","2, from different claims","likely_strikes"],["Pick","greedy set, expected cross-offs","contender_set"],["Odds","equal or evidence (one run each)","contender_odds"],["Evidence floor","0.2","evidence_floor"],["Expects check","off (it could only downgrade)","expects_check"],["Results per denoise pass","up to 12","denoise_max_findings"],["Model","Haiku 5.5, thinking, effort high",""],["Budget per task","$1 + $0.25 to finish","max_usd"],["Tasks","hb048, hb028, 2 at once",""]];
+  const rows=[["Rounds","5","then finalize"],["Claims written per round","12","n_claims"],["Claims tested per round","8, in parallel","contender_k"],["Candidates per blank in round 1","≥ 8","contender_min"],["Kinds per blank","≥ 4, none over half","contender_kinds"],["Widen","on","contender_widen"],["Grade scale","strong / lean","expect_grades"],["Lean strikes to remove","2, from different claims","likely_strikes"],["Pick","greedy set, expected cross-offs","contender_set"],["Odds","equal (default); evidence is opt-in","contender_odds"],["Evidence floor","0.2","evidence_floor"],["Expects check","off (it could only downgrade)","expects_check"],["Results per denoise pass","up to 12","denoise_max_findings"],["Model","Haiku 5.5, thinking, effort high",""],["Budget per task","$1 + $0.25 to finish","max_usd"],["Tasks","hb048, hb028, 2 at once",""]];
   return `<h2>Settings of the current config</h2><p class="lead">Built, not yet run. Each row links back to the step that uses it.</p>
   <div class="tbl"><table><thead><tr><th>Setting</th><th>Value</th><th>Name in config</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mono">${r[2]}</td></tr>`).join("")}</tbody></table></div>`;
 }

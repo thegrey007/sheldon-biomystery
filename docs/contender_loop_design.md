@@ -107,12 +107,12 @@ For every result denoise has tiered and that has not been applied yet:
 
 ## 6. The odds of each result (`contender_odds`)
 
-To guess how likely a test is to come out true, the picker needs to know how likely each piece is to be the answer. There are two modes, and **configs 53 and 54 differ only in this setting**.
+To guess how likely a test is to come out true, the picker needs to know how likely each piece is to be the answer. There are two modes. **`equal` is the default**; `evidence` is an opt-in switch (`contender_odds: evidence`), kept for comparison. Configs 55 (equal) and 56 (evidence) differ only in this setting.
 
-### 6.1 `equal` (config 53)
+### 6.1 `equal` (the default; config 55)
 Every live piece in a group has the same share: 1 / (# live).
 
-### 6.2 `evidence` (config 54)
+### 6.2 `evidence` (opt-in; config 56)
 Every piece starts with weight 1, so round 1 is identical to equal mode. Code (never the model) then updates the weights from **robust** results only:
 
 | The piece expected… | Result matched | Result went against it |
@@ -198,7 +198,7 @@ Defaults are the code defaults. A switch that is off adds nothing to the run. "5
 | `likely_strikes` | 2 | 2 | Lean strikes, from different claims, that remove a piece. |
 | `expects_check` | false | **false** | A no-tools call that downgrades strong → lean. Off because it can only downgrade, which helped push config 52 to all-lean. Needs `expect_grades`. |
 | `contender_set` | false | true | 12 claims, omitted = "–", coverage check, greedy expected-removal picker. |
-| `contender_odds` | equal | equal / **evidence** | How the odds of each result are worked out (§6). The only difference between 53 and 54. |
+| `contender_odds` | **equal** | equal / evidence | How the odds of each result are worked out (§6). `equal` is the default; `evidence` is opt-in. The only difference between the two configs. |
 | `evidence_floor` | 0.2 | – / 0.2 | Share spread evenly in evidence mode. |
 | `contenders_probe_calls` | 15 | 15 | Tool calls the listing step may make. |
 | `claims_probe_calls` | 4 | 4 | Tool calls the claim writer may make. |
