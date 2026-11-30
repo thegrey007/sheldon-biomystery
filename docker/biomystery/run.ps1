@@ -8,19 +8,19 @@
 # (for example on a drive with more space); it is mounted at /data/sheldon.
 # $env:SHELDON_RUNS_HOST, when set, is the host folder that holds runs/ (task
 # workspaces can be many GB); it is mounted over /work/sheldon/runs.
-# $env:CLAUDE_CODE_LOGIN = "1" is for configs with `provider: claude-cli` or
-# `engine: claude-cli`: the run uses the image that has the Claude Code CLI
-# (claude-code.Dockerfile) with a login: $env:CLAUDE_CODE_OAUTH_TOKEN (from
-# `claude setup-token`) when set, else the CLI's login folder, mounted at
-# /claude-config. The folder is the one run_claude_code.ps1 uses (claude-config\
-# in the repo); $env:CLAUDE_CODE_CONFIG_DIR overrides it.
+# $env:CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) is for configs with
+# `provider: claude-cli` or `engine: claude-cli`: the run uses the image that has
+# the Claude Code CLI (claude-code.Dockerfile) and gets the token. With no token,
+# $env:CLAUDE_CODE_LOGIN = "1" does the same with the CLI's login folder, mounted
+# at /claude-config: claude-config\ in the repo, or $env:CLAUDE_CODE_CONFIG_DIR.
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $here "..\..")).Path
 $image = "sheldon-biomystery"
 
+$claudeLogin = [bool]($env:CLAUDE_CODE_LOGIN -or $env:CLAUDE_CODE_OAUTH_TOKEN)
 $loginMount = @()
-if ($env:CLAUDE_CODE_LOGIN) {
+if ($claudeLogin) {
     if ($env:CLAUDE_CODE_OAUTH_TOKEN) {
         # `-e NAME` with no value copies it from this shell, so the token is not on the command line.
         $loginMount = @("-e", "CLAUDE_CODE_OAUTH_TOKEN")
@@ -39,7 +39,7 @@ if ($env:REBUILD -or $LASTEXITCODE -ne 0) {
     docker build -t $image -f (Join-Path $here "Dockerfile") $repo
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-if ($env:CLAUDE_CODE_LOGIN) {
+if ($claudeLogin) {
     $image = "sheldon-biomystery-claude-code"
     docker image inspect $image *> $null
     if ($env:REBUILD -or $LASTEXITCODE -ne 0) {

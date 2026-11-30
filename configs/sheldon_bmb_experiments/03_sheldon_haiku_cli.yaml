@@ -1,5 +1,5 @@
 # SHELDON staged mode on claude-haiku-5-5 through the Claude Code CLI and its subscription login: 4 rounds,
-# 3 hypotheses a round, no early stop. Run with $env:CLAUDE_CODE_LOGIN = "1" (see BIOMYSTERY.md).
+# 3 hypotheses a round, no early stop. Needs CLAUDE_CODE_OAUTH_TOKEN (see BIOMYSTERY.md).
 extends: 01_sheldon.yaml
 provider: claude-cli
 engine: claude-cli

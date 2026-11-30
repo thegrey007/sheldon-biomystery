@@ -17,12 +17,13 @@
 # capability set forbid; the flags below allow exactly that much.
 #
 # Optional environment:
-#   CLAUDE_CODE_LOGIN=1       for configs with `provider: claude-cli` or `engine: claude-cli`: use the
-#                             image with the Claude Code CLI (claude-code.Dockerfile) and pass a login:
-#                             CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) when set, else the
-#                             login folder CLAUDE_CODE_CONFIG_DIR (default claude-config/ in the repo),
-#                             which must hold .credentials.json. macOS keeps the CLI login in the
-#                             Keychain, not in a folder, so on macOS use the token.
+#   CLAUDE_CODE_OAUTH_TOKEN   (from `claude setup-token`) for configs with `provider: claude-cli` or
+#                             `engine: claude-cli`: use the image with the Claude Code CLI
+#                             (claude-code.Dockerfile) and pass the token to it.
+#   CLAUDE_CODE_LOGIN=1       the same with no token: pass the login folder CLAUDE_CODE_CONFIG_DIR
+#                             (default claude-config/ in the repo), which must hold .credentials.json.
+#                             macOS keeps the CLI login in the Keychain, not in a folder, so on macOS
+#                             use the token.
 #   SHELDON_DATA              host folder with the benchmark data, mounted at /data/sheldon.
 #   SHELDON_RUNS_HOST         host folder for runs/ (task workspaces can be many GB).
 #   SHELDON_WORKSPACE_VOLUME  Docker volume for the task workspaces, mounted at /workspaces.
@@ -33,7 +34,8 @@ repo="$(cd "$here/../.." && pwd)"
 image=sheldon-biomystery
 
 opts=()
-if [ -n "${CLAUDE_CODE_LOGIN:-}" ]; then
+claude_login="${CLAUDE_CODE_LOGIN:-}${CLAUDE_CODE_OAUTH_TOKEN:-}"
+if [ -n "$claude_login" ]; then
     if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
         # `-e NAME` with no value copies it from this shell, so the token is not on the command line.
         opts+=(-e CLAUDE_CODE_OAUTH_TOKEN)
@@ -51,7 +53,7 @@ fi
 if [ -n "${REBUILD:-}" ] || ! docker image inspect "$image" >/dev/null 2>&1; then
     docker build -t "$image" -f "$here/Dockerfile" "$repo"
 fi
-if [ -n "${CLAUDE_CODE_LOGIN:-}" ]; then
+if [ -n "$claude_login" ]; then
     image=sheldon-biomystery-claude-code
     if [ -n "${REBUILD:-}" ] || ! docker image inspect "$image" >/dev/null 2>&1; then
         docker build -t "$image" -f "$here/claude-code.Dockerfile" "$here"
