@@ -1,0 +1,12 @@
+# Config 61 (58a in the Claude CLI environment) with four changes at once: set pieces (contender_sets), the
+# information-gain pick (pick_score: info), reversible removal (contender_soft) and the final check (final_check:
+# a last piece that no robust test could have removed sends its group back to the list once). Each problem pairs
+# with config 61 (exp250) at the same seed; configs 64-66 hold the single changes.
+extends: 61_atomic_two_kinds_haiku_cli.yaml
+tag: exp256
+notes: config 61 with contender_sets, pick_score info, contender_soft and final_check; claude-haiku-5-5; 22 problems; 5 rounds.
+params:
+  contender_sets: true
+  pick_score: info
+  contender_soft: true
+  final_check: true
