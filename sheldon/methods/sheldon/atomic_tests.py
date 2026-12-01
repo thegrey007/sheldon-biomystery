@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import math
 import re
 from typing import Any
 
@@ -318,7 +319,8 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
                 rules.append({"id": f"r{j}", "when": r.when.strip(), "rule_out": _ids(run, r.rule_out)[0],
                               "weaken": _ids(run, r.weaken)[0], "then": r.then.strip(), "match": ""})
         t = s.add_atest(d.question, d.method, kind, rules, run.round, blank=g, grade=d.grade if g else "")
-        t.score = builtins.round(sum(removal(run, t, ct.shares(run)).values()), 3)
+        sh = ct.shares(run)
+        t.score = builtins.round(info_gain(run, t, sh) if info(run) else sum(removal(run, t, sh).values()), 3)
         made.append(t.id)
     entries = [(p, "strong") for tid in made for r in s.atests[tid].rules for p in r["rule_out"]] + \
               [(p, "lean") for tid in made for r in s.atests[tid].rules for p in r["weaken"]]
@@ -392,6 +394,33 @@ def removal(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
     return out
 
 
+def info(run: Any) -> bool:
+    return str(run.param("pick_score", "removal")) == "info"
+
+
+def _entropy(w: list[float]) -> float:
+    tot = sum(w)
+    return -sum(x / tot * math.log2(x / tot) for x in w if x > 0) if tot > 0 else 0.0
+
+
+def info_gain(run: Any, t: Any, sh: dict[str, float]) -> float:
+    """`pick_score: info`: the expected drop, in bits, of the entropy of each touched group's live odds
+    over the test's outcomes, summed over groups. Outcome `r` comes with the chance `p_rules` gives it;
+    after it, a piece it rules out has odds 0 and a piece it weakens half its odds."""
+    pr = p_rules(run, t, sh)
+    total = 0.0
+    for g in _groups_of(run, t):
+        live = [h.id for h in ct._live(run, g)]
+        prior = [sh.get(p, 0.0) for p in live]
+        after = 0.0
+        for r in t.rules:
+            out, weak = set(r["rule_out"]), set(r["weaken"])
+            post = [0.0 if p in out else (0.5 * w if p in weak else w) for p, w in zip(live, prior)]
+            after += pr[r["id"]] * _entropy(post)
+        total += _entropy(prior) - after
+    return total
+
+
 def pick(run: Any, k: int) -> list[Any]:
     s = run.state
     ran = _ran(run)
@@ -399,9 +428,21 @@ def pick(run: Any, k: int) -> list[Any]:
     skipped = [t.id for t in s.atests.values() if t.status == "proposed" and t not in pool]
     sh = ct.shares(run)
     rem = {t.id: removal(run, t, sh) for t in pool}
-    chosen, gains = ct.greedy(pool, rem, k, lambda t, ch: any(
-        ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
-        or _repeat(run, t, x) for x in ch))
+
+    def clash(t: Any, ch: list[Any]) -> bool:
+        return any(ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
+                   or _repeat(run, t, x) for x in ch)
+
+    if info(run):
+        # Each test is scored alone: the gain of a set is not its joint gain; clash keeps repeats out.
+        bits = {t.id: info_gain(run, t, sh) for t in pool}
+        chosen, gains = [], {}
+        for t in sorted(pool, key=lambda x: -bits[x.id]):
+            if len(chosen) < k and bits[t.id] > 1e-9 and not clash(t, chosen):
+                chosen.append(t)
+                gains[t.id] = builtins.round(bits[t.id], 3)
+    else:
+        chosen, gains = ct.greedy(pool, rem, k, clash)
     for t in chosen:
         t.status = "picked"
     if len(chosen) < k:

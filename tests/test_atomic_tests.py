@@ -545,3 +545,33 @@ def test_configs_58():
         assert c.params["pick_score"] == "survive" and c.params["test_guidance"] and c.params["n_tests"] == 9
         assert c.params["contender_k"] == 5 and len(c.tasks.split(",")) == 6 and c.max_rounds == 5
     assert a.tag != b.tag
+
+
+# ---- pick_score: info (expected entropy drop of the candidate odds) ----
+
+def test_info_scores_a_half_cut_at_one_bit():
+    run = _at(pick_score="info")
+    p, none = _pool(run, 7)  # 8 live, equal odds: 3 bits
+    half, rest = p[:4], p[4:] + [none]
+    [cut] = _write(run, _draft("what share?", [{"when": "above 10%", "rule_out": rest},
+                                               {"when": "10% or below", "rule_out": half}]))
+    assert cut.score == pytest.approx(1.0, abs=1e-6)
+
+
+def test_info_prefers_a_half_cut_over_a_one_piece_cut():
+    run = _at(pick_score="info")
+    p, none = _pool(run, 7)
+    half, rest = p[:4], p[4:] + [none]
+    [cut, one] = _write(run, _draft("what share?", [{"when": "above 10%", "rule_out": rest},
+                                                    {"when": "10% or below", "rule_out": half}]),
+                        _draft("is S0 present?", [{"when": "no", "rule_out": [p[0]]}, {"when": "yes", "rule_out": []}]))
+    assert cut.score > one.score > 0
+    assert at.pick(run, 1) == [cut]
+
+
+def test_info_gives_nothing_for_a_test_whose_rules_remove_nobody():
+    run = _at(pick_score="info")
+    p, none = _pool(run, 3)
+    [t] = _write(run, _draft("what share?", [{"when": "high", "rule_out": []}, {"when": "low", "rule_out": []}]))
+    assert t.score == pytest.approx(0.0, abs=1e-9)
+    assert at.pick(run, 1) == []
