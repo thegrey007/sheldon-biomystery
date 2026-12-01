@@ -575,3 +575,41 @@ def test_info_gives_nothing_for_a_test_whose_rules_remove_nobody():
     [t] = _write(run, _draft("what share?", [{"when": "high", "rule_out": []}, {"when": "low", "rule_out": []}]))
     assert t.score == pytest.approx(0.0, abs=1e-9)
     assert at.pick(run, 1) == []
+
+
+# ---- final_check (the last piece must have survived a test that could remove it) ----
+
+def _last_piece(run):
+    p, none = _pool(run, 2)  # S0, S1 + none of these
+    run.state.reject(run.state.hypotheses[p[1]], ["o0"], "r", 1)
+    run.state.reject(run.state.hypotheses[none], ["o0"], "r", 1)
+    return p[0]
+
+
+def test_final_check_reopens_a_group_whose_last_piece_no_test_could_have_removed():
+    run = _at(final_check=True)
+    last = _last_piece(run)
+    assert ct.settled(run)
+    assert ct.check_final(run) == ["sig"]
+    assert not ct.settled(run) and "sig" in ct.needed(run)[0]
+    assert ct.contenders_step(run, later=True).context["unsupported"] == "sig"
+    run.state.reopen_now.discard("sig")
+    assert ct.check_final(run) == []  # once per group
+    assert last in {h.id for h in run.state.live_pieces("sig")}
+
+
+def test_final_check_accepts_a_last_piece_that_survived_a_test():
+    run = _at(final_check=True)
+    last = _last_piece(run)
+    [t] = _write(run, _draft("is it above 10%?", [{"when": "yes", "rule_out": []}, {"when": "no", "rule_out": [last]}]))
+    _answer(run, t, "yes", "r1")
+    assert not at.corroborated(run, last)  # an answer counts once it is applied
+    ct.whittle(run)
+    assert at.corroborated(run, last)
+    assert ct.check_final(run) == [] and ct.settled(run)
+
+
+def test_without_the_switch_nothing_is_reopened():
+    run = _at()
+    _last_piece(run)
+    assert ct.check_final(run) == [] and ct.settled(run)

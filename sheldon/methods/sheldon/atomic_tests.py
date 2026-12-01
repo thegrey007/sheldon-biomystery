@@ -523,6 +523,20 @@ def _robust(run: Any, t: Any) -> Any:
     return o if o is not None and o.tier == "robust" else None
 
 
+def corroborated(run: Any, pid: str) -> bool:
+    """A robust answer kept the piece while another rule of the same test would have ruled it out or
+    weakened it: the piece survived a test that could have removed it."""
+    for t in run.state.atests.values():
+        fired = next((r for r in t.rules if r["id"] == t.fired), None)
+        if not t.applied or fired is None or _robust(run, t) is None:
+            continue
+        if pid in fired["rule_out"] or pid in fired["weaken"]:
+            continue
+        if any(pid in r["rule_out"] or pid in r["weaken"] for r in t.rules if r is not fired):
+            return True
+    return False
+
+
 def weigh(run: Any, w: dict[str, float]) -> None:
     """Evidence odds from robust answers: x2 for a piece the fired rule keeps that another rule
     would have ruled out, x1.5 if another rule would only have weakened it, x0.5 for a piece the

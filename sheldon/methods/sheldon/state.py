@@ -283,6 +283,8 @@ class State:
         self.reopened: dict[str, int] = {}
         #: groups a conflict asks to reopen next round
         self.reopen_now: set[str] = set()
+        #: `final_check`: groups already reopened once because their last piece had no test in its favour
+        self.final_reopened: set[str] = set()
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it

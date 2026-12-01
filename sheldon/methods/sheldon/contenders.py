@@ -100,6 +100,31 @@ def sets(run: Any) -> bool:
     return bool(run.param("contender_sets", False))
 
 
+def final_check(run: Any) -> bool:
+    """`final_check`: before the loop stops on one piece per group, each last piece must have survived a
+    robust test that could have removed it; a group whose last piece has not is listed again once, for
+    pieces of other kinds, as if the answer were "none of these". Atomic tests only."""
+    return bool(run.param("final_check", False)) and bool(run.param("atomic_tests", False))
+
+
+def check_final(run: Any) -> list[str]:
+    """`final_check`: the groups reopened now because their last piece has no test in its favour."""
+    from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
+
+    s, opened = run.state, []
+    if not final_check(run) or not settled(run):
+        return opened
+    for g in s.groups:
+        [h] = _live(run, g)
+        if g not in s.final_reopened and not atomic_tests.corroborated(run, h.id):
+            s.final_reopened.add(g)
+            s.reopen_now.add(g)
+            opened.append(g)
+    if opened:
+        run.ctx.trace.log("contenders.final_check", round=run.round, reopened=opened)
+    return opened
+
+
 def _open_piece(h: Any) -> bool:
     """A piece a later round must narrow: a range not yet fine enough, or any set."""
     return (h.form == "range" and not h.precise) or h.form == "set"
@@ -199,7 +224,7 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
         named = [h for h in live if h.form != NONE_FORM]
         if live and not named:
             groups.append(g)
-        elif widen == "evidence" and g in s.reopen_now:
+        elif (widen == "evidence" or final_check(run)) and g in s.reopen_now:
             groups.append(g)
         elif widen == "small" and (g in s.reopen_now or (len(named) <= 1 and len(live) > len(named)
                                                          and run.round - s.reopened.get(g, -9) > 2)):
@@ -276,6 +301,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
     ctx = dict(situation=run.situation(), later=later, pieces=render_pieces(run),
                observations=s.render_observations(), groups=", ".join(groups) or "none",
                ranges=", ".join(ranges) or "none", kinds=kinds(run), sets=sets(run),
+               unsupported=", ".join(g for g in groups if g in s.final_reopened and g in s.reopen_now),
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)))
     schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
     return Step("contenders", ctx, schema, tool, "contenders",
@@ -795,7 +821,7 @@ def settled(run: Any) -> bool:
         return False
     for g in s.groups:
         live = _live(run, g)
-        if widen_mode(run) == "evidence" and g in s.reopen_now:  # the results went against its list
+        if (widen_mode(run) == "evidence" or final_check(run)) and g in s.reopen_now:  # the list is reopened
             return False
         if len(live) != 1 or live[0].form == NONE_FORM or _open_piece(live[0]):
             return False
