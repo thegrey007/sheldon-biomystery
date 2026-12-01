@@ -92,6 +92,11 @@ class Hypothesis:
     #: `contender_soft`: the piece's log weight from robust results; it is dormant (shelved, revivable)
     #: while it is far enough under its group's leader
     log_weight: float = 0.0
+    #: `net_strikes`: robust answers that kept this piece where another outcome of the same test
+    #: would have counted against it (test id -> 1 if that outcome rules it out, 1/2 if it weakens
+    #: it), and the measurements that already struck or supported it (key -> test id)
+    support: dict[str, float] = field(default_factory=dict)
+    measured: dict[str, str] = field(default_factory=dict)
 
     @property
     def best(self) -> float | None:
@@ -206,6 +211,25 @@ class AtomicTest:
     observation: str = ""
     applied: bool = False
     score: float = 0
+    #: `net_strikes`: the quantity the method computes, without filters or thresholds
+    measures: str = ""
+    #: `contender_update: bayes`: the denoise check's reruns of the method ([{variant, value,
+    #: rule}]), how many landed on the fired rule with a printed value, and the reliability code
+    #: computed from them (-1: not yet checked; 0: the answer moves nothing)
+    reruns: list[dict[str, Any]] = field(default_factory=list)
+    agree: int = 0
+    reliability: float = -1.0
+    #: the denoise check's results for this answer ([{check, result}]), shown to the rule judge
+    checks: list[dict[str, Any]] = field(default_factory=list)
+    #: `rule_judge`: the verdict ({mode, applied, quote, because, ...}); under rewrite the judged
+    #: rule table used in place of `rules`; under dials how much the answer counts for and against
+    judge: dict[str, Any] = field(default_factory=dict)
+    judged_rules: list[dict[str, Any]] = field(default_factory=list)
+    dial_for: float = 1.0
+    dial_against: float = 1.0
+    #: `rule_judge: row`: the judge's edited row for the answer that came up (candidate id -> 1 / 0.7 /
+    #: 0.05; an unlisted candidate is 1); empty when it kept the writer's row
+    judged_row: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -285,6 +309,9 @@ class State:
         self.reopen_now: set[str] = set()
         #: `final_check`: groups already reopened once because their last piece had no test in its favour
         self.final_reopened: set[str] = set()
+        #: `contender_widen: bayes`: group -> the round its list restarted (only tests from that
+        #: round on update its chances)
+        self.restart: dict[str, int] = {}
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -547,10 +574,10 @@ class State:
         return c
 
     def add_atest(self, question: str, method: str, answer_type: str, rules: list[dict[str, Any]],
-                  round_i: int, blank: str = "", grade: str = "strong") -> AtomicTest:
+                  round_i: int, blank: str = "", grade: str = "strong", measures: str = "") -> AtomicTest:
         t = AtomicTest(id=self._next("t", self.atests), question=question.strip(), method=method.strip(),
                        answer_type=answer_type, rules=[dict(r) for r in rules], blank=blank, grade=grade,
-                       round=round_i)
+                       round=round_i, measures=measures.strip())
         self.atests[t.id] = t
         return t
 
@@ -573,8 +600,23 @@ class State:
                                         f"weakens {name(r['weaken'])}" if r.get("weaken") else "") if x)
             then = f"; then: {r['then']}" if r.get("then") else ""
             out.append(f"- [{t.id}] {t.question} (method: {t.method}) -> {t.answer} ({t.fired}: {r['when']}{tier})"
-                       f"{': ' + hit if hit else ''}{then}")
+                       f"{': ' + hit if hit else ''}{then}{self._judge_note(t)}")
         return "\n".join(out) or "(none yet)"
+
+    def _judge_note(self, t: AtomicTest) -> str:
+        """`rule_judge`: what the judge changed about this answer, if anything."""
+        j = t.judge
+        if not j or not j.get("applied"):
+            return ""
+        if j.get("mode") == "dials":
+            return f" [judge: counts {j.get('for_side')} for, {j.get('against_side')} against: {j.get('because', '')}]"
+        r = next((x for x in t.judged_rules if x["id"] == t.fired), None)
+        if r is None:
+            return ""
+        name = lambda ids: ", ".join(self.hypotheses[i].subject for i in ids if i in self.hypotheses)  # noqa: E731
+        hit = "; ".join(x for x in (f"rules out {name(r['rule_out'])}" if r.get("rule_out") else "",
+                                    f"weakens {name(r['weaken'])}" if r.get("weaken") else "") if x)
+        return f" [judge rewrote the rules; this answer now {hit or 'removes and weakens nothing'}: {j.get('because', '')}]"
 
     def pieces(self, group: str | None = None) -> list[Hypothesis]:
         return [h for h in self.hypotheses.values() if h.group and (group is None or h.group == group)]
@@ -582,9 +624,10 @@ class State:
     def live_pieces(self, group: str | None = None) -> list[Hypothesis]:
         return [h for h in self.pieces(group) if h.status != SHELVED]
 
-    def render_pieces(self, shares: dict[str, float] | None = None) -> str:
-        """Every group and its pieces; with `shares` (contender_odds: evidence), each live piece's
-        chance of being the answer on the robust results so far."""
+    def render_pieces(self, shares: dict[str, float] | None = None, label: str = "evidence share") -> str:
+        """Every group and its pieces; with `shares` (contender_odds: evidence, or the Bayes chances
+        under `contender_update: bayes`, labelled "chance"), each live piece's chance of being the
+        answer on the results so far."""
         out = []
         for g, blank in self.groups.items():
             out.append(f"- group `{g}`: {blank}")
@@ -594,8 +637,10 @@ class State:
                     if h.form == "range" else (" (set: narrow it into named members)" if h.form == "set" else "")
                 hit = f"; {len(h.strikes)} strike{'s' if len(h.strikes) != 1 else ''}: {', '.join(h.strikes)}" \
                     if h.strikes else ""
+                if h.support:
+                    hit += f"; support {sum(h.support.values()):g}: {', '.join(h.support)}"
                 kind = f" (kind: {h.kind})" if h.kind else ""
-                share = f"; evidence share {shares[h.id]:.2f}" if shares and h.id in shares else ""
+                share = f"; {label} {shares[h.id]:.2f}" if shares and h.id in shares else ""
                 out.append(f"  - [{h.id}] {h.statement}{kind}{rng} -- robust for {sup}, against {ref}{hit}{share}")
             gone = [h for h in self.pieces(g) if h.status == SHELVED]
             for h in gone:
@@ -1086,6 +1131,7 @@ class State:
             "claims": [asdict(c) for c in self.claims.values()],
             "atests": [asdict(t) for t in self.atests.values()],
             "groups": dict(self.groups),
+            "restart": dict(self.restart),
         }
 
     @classmethod
@@ -1127,4 +1173,5 @@ class State:
         for x in snap.get("atests") or []:
             s.atests[x["id"]] = AtomicTest(**{k: v for k, v in x.items() if k in AtomicTest.__annotations__})
         s.groups = {str(k): str(v) for k, v in (snap.get("groups") or {}).items()}
+        s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
         return s

@@ -509,7 +509,7 @@ def apply_exploit(run: Run, out: ReviseOut | None) -> dict[str, list[str]]:
 #: `evidence`: the task statement as the benchmark gives it, the hypotheses in
 #: no order, the observations, and everything retrieved, in full. `ranked`
 #: unless a config says otherwise.
-FINALIZE_MODES = ("ranked", "evidence")
+FINALIZE_MODES = ("ranked", "evidence", "contenders")
 
 #: The most evidence, in characters, the `evidence` finalize is shown whole.
 EVIDENCE_CHARS = 100_000
@@ -533,6 +533,8 @@ def final_step(run: Run) -> Step:
         raise ValueError(f"sheldon: unknown finalize {how!r}; use one of {FINALIZE_MODES}")
     if how == "evidence":
         return final_evidence_step(run)
+    if how == "contenders":
+        return final_contenders_step(run)
     s = run.state
     question = run.situation()
     deliverable, hint = run.deliverable(), answer_format_hint(run.ctx)
@@ -554,6 +556,39 @@ def final_step(run: Run) -> Step:
         program=bool(run.param("finalize_program", False)),
     )
     return Step("finalize", ctx, FinalOut, SUBMIT_FINAL, "finalize",
+                steps=int(run.param("finalize_probe_calls", 6)), required=True)
+
+
+def _judge_scale(run: Run) -> str:
+    """How finalize is told the row judge's numbers work, for the arm in use."""
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+    vals = [float(v) for v in (run.param("judge_values", None) or [])]
+    cap = run.param("judge_cap", None)
+    if bayes.share_row_mode(run):
+        s = "1 = the answer fits the candidate as well as the best-fitting one, a lower number pushes its odds down in proportion"
+    elif vals and 0.05 not in vals:
+        s = "1 leaves a candidate's odds as they are, 0.7 pushes them down"
+    else:
+        s = "1 leaves a candidate's odds as they are, 0.7 pushes them down, 0.05 pushes them down severely"
+    return s + (f"; its edits are capped at {float(cap) * 100:g}% per number, except making a test neutral" if cap is not None else "")
+
+
+def final_contenders_step(run: Run) -> Step:
+    """`finalize: contenders`: the task as the benchmark states it, the candidates by chance, the
+    tests in order and the raw outputs (`final_contenders`)."""
+    from sheldon.methods.sheldon import final_contenders as fc  # noqa: PLC0415
+    from sheldon.methods.sheldon.schemas import SUBMIT_FINAL_CONTENDERS, FinalContendersOut  # noqa: PLC0415
+
+    record = run.visible_record()
+    ctx = dict(
+        run.base_context(), task=run.task.question, answer_hint=answer_format_hint(run.ctx),
+        candidates=fc.candidates_text(run), tests=fc.tests_text(run),
+        judge=str(run.param("rule_judge", "") or "").lower(),
+        judge_scale=_judge_scale(run),
+        retrievals=(render_retrievals(record) if has_retrievals(record) and finalize_retrievals(run) else ""),
+    )
+    return Step("finalize_contenders", ctx, FinalContendersOut, SUBMIT_FINAL_CONTENDERS, "finalize",
                 steps=int(run.param("finalize_probe_calls", 6)), required=True)
 
 

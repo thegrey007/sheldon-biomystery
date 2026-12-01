@@ -1,0 +1,11 @@
+# 60e: config 60a + a rule judge that keeps the rules but may turn each side down.
+#   rule_judge: dials     after denoise, one no-tools call per round sets, per counted test, how much
+#                         its answer counts for the candidates it favours and against those it hits:
+#                         full, half or none (never more than written). Where the rules read the
+#                         answer wrongly it sets both to none, so the test changes nothing. A change
+#                         needs a quote found in that test's check notes or printed finding.
+extends: 60a_bayes_prune.yaml
+tag: bmb-e-atests-bayes-judge-dials
+notes: Config 60a + rule judge that may turn each test's for / against side down to half or none (cited); 5 rounds.
+params:
+  rule_judge: dials

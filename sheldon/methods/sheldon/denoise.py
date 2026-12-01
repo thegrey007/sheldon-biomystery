@@ -116,6 +116,24 @@ class DenoiseOut(BaseModel):
     findings: list[DenoiseFinding] = Field(default_factory=list)
 
 
+class Rerun(BaseModel):
+    """`contender_update: bayes`: one rerun of a test's method."""
+
+    variant: str = Field(default="", description="What this rerun changed: the resample, or the analysis choice")
+    value: str = Field(default="", description="The value it printed, as printed")
+    rule: str = Field(default="", description="The id of the rule whose condition the value meets (r1, r2, ...), "
+                      "or none")
+
+
+class DenoiseBayesFinding(DenoiseFinding):
+    reruns: list[Rerun] = Field(default_factory=list, description="For an observation from a test: each rerun of "
+                                "the test's method, with the rule its value meets")
+
+
+class DenoiseBayesOut(BaseModel):
+    findings: list[DenoiseBayesFinding] = Field(default_factory=list)
+
+
 class JudgeVerdict(BaseModel):
     finding: str = Field(default="", description="The finding's id")
     hypothesis: str = Field(default="", description="The hypothesis's id")
@@ -128,6 +146,7 @@ class JudgeOut(BaseModel):
 
 
 SUBMIT_DENOISE = submit_tool("submit_denoise", "Submit the checked observations.", DenoiseOut)
+SUBMIT_DENOISE_BAYES = submit_tool("submit_denoise", "Submit the checked observations.", DenoiseBayesOut)
 SUBMIT_JUDGE = submit_tool("submit_judgement", "Submit a verdict for every finding and hypothesis.", JudgeOut)
 
 
@@ -248,9 +267,32 @@ def check_step(run: Any, obs: list[Any]) -> Any:
 
     steps = int(run.param("denoise_probe_calls", 15))
     ids = [o.id for o in obs]
-    ctx = dict(situation=run.situation(), steps=steps,
-               findings=[{"id": o.id, "content": o.content, "sources": o.sources} for o in obs])
-    return Step("denoise", ctx, DenoiseOut, SUBMIT_DENOISE, "denoise", steps=steps, require=_filed(ids))
+    findings = [{"id": o.id, "content": o.content, "sources": o.sources, "test": None} for o in obs]
+    if not _bayes(run):
+        ctx = dict(situation=run.situation(), steps=steps, findings=findings, bayes=False, reruns=0)
+        return Step("denoise", ctx, DenoiseOut, SUBMIT_DENOISE, "denoise", steps=steps, require=_filed(ids))
+    tests = _tests_of(run)
+    for f in findings:
+        t = tests.get(f["id"])
+        if t is not None:
+            f["test"] = {"id": t.id, "question": t.question, "method": t.method, "answer": t.answer or "?",
+                         "rule": t.fired or "none",
+                         "conditions": "; ".join(f"{r['id']}: {r['when']}" for r in t.rules)}
+    k = int(run.param("bayes_reruns", 10))
+    ctx = dict(situation=run.situation(), steps=steps, findings=findings, bayes=True, reruns=k)
+    return Step("denoise", ctx, DenoiseBayesOut, SUBMIT_DENOISE_BAYES, "denoise", steps=steps,
+                require=_filed(ids, [i for i in ids if i in tests], k))
+
+
+def _bayes(run: Any) -> bool:
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+    return bayes.on(run)
+
+
+def _tests_of(run: Any) -> dict[str, Any]:
+    """Atomic tests by the observation their answer was filed as."""
+    return {t.observation: t for t in run.state.atests.values() if t.observation}
 
 
 WEAK_POINT_NUDGE = (
@@ -262,14 +304,17 @@ WEAK_POINT_NUDGE = (
 )
 
 
-def _filed(ids: list[str]) -> handin.Require:
+def _filed(ids: list[str], tested: list[str] | None = None, k: int = 0) -> handin.Require:
     """Every observation needs an entry; a fragile one needs a weak point that
     can make it fragile. The weak-point message goes back once per check call:
-    a second hand-in is kept as filed (and logged, `weak_point_missing`)."""
+    a second hand-in is kept as filed (and logged, `weak_point_missing`). Under
+    `contender_update: bayes`, an observation from a test (`tested`) with fewer
+    than `k` reruns is sent back once too."""
     sent = False
+    sent_reruns = False
 
     def need(out: Any) -> str | None:
-        nonlocal sent
+        nonlocal sent, sent_reruns
         found = getattr(out, "findings", None) or []
         got = {f.observation.strip() for f in found}
         missing = [i for i in ids if i not in got]
@@ -280,6 +325,14 @@ def _filed(ids: list[str]) -> handin.Require:
         if weak and not sent:
             sent = True
             return WEAK_POINT_NUDGE.format(ids=", ".join(weak), verb="is" if len(weak) == 1 else "are")
+        short = [f.observation.strip() for f in found if f.observation.strip() in (tested or [])
+                 and len(getattr(f, "reruns", None) or []) < k]
+        if short and not sent_reruns:
+            sent_reruns = True
+            return (f"{', '.join(short)} {'has' if len(short) == 1 else 'have'} fewer than {k} reruns. Rerun each "
+                    f"test's method {k} times (resampled samples or replicates, and other defensible analysis "
+                    "choices), print each value, and give each rerun's variant, value and rule in `reruns`. Then "
+                    "call `submit_denoise` again.")
         return None
     return need
 
@@ -333,10 +386,33 @@ def apply_check(run: Any, out: DenoiseOut | None, retrievals: list[Any]) -> dict
         o.weak_point = f.weak_point.model_dump() if (f.weak_point.check or f.weak_point.result) else {}
         o.checked_by = [x for x in f.sources if x in own] or [r.id for r in retrievals]
         tiers[o.id] = tier
+        if _bayes(run):
+            _reliability(run, o, f, tier, outputs, bool(retrievals))
     run.ctx.trace.log("denoise.done", round=run.round, tiers=tiers, downgraded=downgraded,
                       weak_point_missing=no_weak_point, commands=len(retrievals),
                       checks={f.observation: [c.model_dump() for c in f.checks] for f in (out.findings if out else [])})
     return tiers
+
+
+def _reliability(run: Any, o: Any, f: Any, tier: str, outputs: str, ran: bool) -> None:
+    """`contender_update: bayes`: the test behind `o` gets r from its reruns: the share of
+    `bayes_reruns` that met the fired rule with a value this check printed, rescaled so chance
+    agreement is 0; an artifact tier, or a check that ran nothing, is 0."""
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+    t = _tests_of(run).get(o.id)
+    if t is None:
+        return
+    k = max(1, int(run.param("bayes_reruns", 10)))
+    reruns = [x.model_dump() for x in (getattr(f, "reruns", None) or [])]
+    want = re.sub(r"\s+", "", t.fired.lower())
+    agree = sum(1 for x in reruns[:k] if want and re.sub(r"\s+", "", x["rule"].lower()) == want
+                and traced(x["value"], outputs))
+    r = 0.0 if tier == "artifact" or not ran or not t.fired else bayes.reliability_of(agree / k, len(t.rules))
+    t.reruns, t.agree, t.reliability = reruns, agree, round(r, 4)
+    t.checks = [c.model_dump() for c in (getattr(f, "checks", None) or [])]
+    run.ctx.trace.log("bayes.reliability", round=run.round, test=t.id, observation=o.id, tier=tier,
+                      reruns=len(reruns), agree=agree, k=k, outcomes=len(t.rules), reliability=t.reliability)
 
 
 # -- the judge -----------------------------------------------------------------------
@@ -465,6 +541,8 @@ def extend(run: Any, tag: str, prompt: Prompt) -> Prompt:
     if not run.state.denoise_on:
         return prompt
     stage = tag.split(".")[0]
+    if stage == "finalize" and str(run.param("finalize", "ranked")) == "contenders":
+        return prompt  # the checks are in the tests block
     if stage not in _STAGE:
         return prompt
     return Prompt(system=prompt.system, user=f"{prompt.user}\n\n{_HEAD}\n\n{_STAGE[stage]}")

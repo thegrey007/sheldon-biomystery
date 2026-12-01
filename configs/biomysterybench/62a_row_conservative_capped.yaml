@@ -1,0 +1,13 @@
+# 62a: config 61 (direct-read rows, row judge, contender finalize) made conservative:
+#   writer_conservative: true  the writer names a candidate only where an answer clearly bears on it,
+#                              and uses rule out (0.05) sparingly
+#   judge_values: [1, 0.7]     the judge may only use 1 and 0.7 (no 0.05)
+#   judge_cap: 0.25            each judged number stays within 25% of the row it was given (neutral,
+#                              every candidate 1, is not capped); unlisted candidates keep their number
+extends: 61_finalize_contenders.yaml
+tag: bmb-e-atests-final-a
+notes: Config 61 + conservative writer + judge on 1 / 0.7 only + judge edits capped at 25% (neutral uncapped); 5 rounds.
+params:
+  writer_conservative: true
+  judge_values: [1, 0.7]
+  judge_cap: 0.25

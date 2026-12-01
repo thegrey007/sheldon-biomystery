@@ -1,0 +1,11 @@
+# 60d: config 60a + a rule judge that may rewrite each checked test's rule table.
+#   rule_judge: rewrite   after denoise, one no-tools call per round sees each counted test's rules,
+#                         answer and denoise notes (not the chances) and returns the whole rule
+#                         table: which candidates every answer rules out or weakens; it may move a
+#                         candidate to another answer (a flip), drop or add it. A change needs a
+#                         quote found in that test's check notes or printed finding.
+extends: 60a_bayes_prune.yaml
+tag: bmb-e-atests-bayes-judge-rewrite
+notes: Config 60a + rule judge that may rewrite each test's rules (cited); 5 rounds.
+params:
+  rule_judge: rewrite

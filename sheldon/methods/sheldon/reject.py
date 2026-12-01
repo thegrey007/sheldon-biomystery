@@ -148,7 +148,7 @@ def extend(run: Any, tag: str, prompt: Prompt) -> Prompt:
     if not getattr(run.state, "reject_on", False):
         return prompt
     stage = tag.split(".")[0]
-    if stage not in _STAGE:
+    if stage not in _STAGE or (stage == "finalize" and str(run.param("finalize", "ranked")) == "contenders"):
         return prompt
     return Prompt(system=prompt.system, user=f"{prompt.user}\n\n{_STAGE[stage]}")
 

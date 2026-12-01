@@ -209,6 +209,46 @@ In the 12 runs of 55/56 (378 tests run), per kind: yes/no 35 run, 21 robust, 14 
 
 `test_kinds` limits the answer kinds; set, it also turns which-tests off. 58a allows yes/no and category: a measurement is asked as "which of a few named outcomes (with bounds) does it fall in?". 58b also allows a single number with range rules. Left out, every kind is allowed and the prompts render exactly as before.
 
+### 7.5 Net strikes and widen off (`net_strikes`, configs 59a / 59b)
+
+Two weak strikes used to cross a piece off however much robust evidence backed it (58a hb041: tomato, the right answer, had 2 strikes and 3.5 support). Now, from robust answers only: support = the fired rule kept the piece where another outcome would have ruled it out (1) or weakened it (½); a piece goes when strikes − support ≥ 2; a rule-out still removes at once. Each test names its measurement (`measures`) and a piece takes at most one strike and one support per measurement (word overlap of whole methods cannot tell near-copies apart: hb003 t37 vs t47 overlap 0.45, different measurements t25 vs t47 0.54). Config 59 also turns widening off: reopening fired 4 times in 14 runs and never fixed a wrong answer.
+
+Replay of the 15 recorded runs through the real `whittle` (part 1 only; old runs name no measurement): right answer lost in 9 runs with the switch off, 5 with it on (saves tomato in 55 and 58a, diabetes in 56, ITGAV in 58a; loses none new); wrong candidates crossed off 251 → 205 of 371.
+
+59a (hb028, hb003): 0/2, but the right answer was never crossed off (diabetic cardiomyopathy and ITGAV live at the end). The loop barely narrowed: 12 of 13 and 20 of 27 candidates were left, and finalize picked a wrong survivor.
+
+### 7.6 Bayesian chances with rerun-agreement reliability (`contender_update: bayes`, configs 60a / 60b / 60c)
+
+Every live candidate carries a chance of being its blank's answer; checked test answers move the chances instead of striking candidates (`bayes.py`). The chances are recomputed from the tests each time.
+
+- **Prior:** equal over each blank's live candidates.
+- **Likelihood:** per test and candidate, a weight per outcome (1 keep, `bayes_weaken` weaken, `bayes_rule_out` rule out), divided by the candidate's weights summed over the test's outcomes. A candidate every outcome keeps gets 1/K and does not move; one that bet on the outcome that came up gains (the "support" of §7.5, from the maths).
+- **Reliability r, computed:** denoise reruns each test's method `bayes_reruns` (10) times, mixing resampled data (bootstrap) and other defensible analysis choices, and reports the rule each rerun meets. Code counts the reruns that land on the fired rule with a value the check printed (missing or untraced count as not agreeing): r = (share − 1/K) / (1 − 1/K), floored at 0. An artifact tier sets r = 0 (reruns agree on a pattern that singles nothing out).
+- **Noise:** L' = r · L + (1 − r) / K, so r = 0 moves nothing.
+- **Near-copies:** tests with the same `measures` (same phrase or ≥ 0.8 word overlap) count once (geometric mean).
+- **Pick:** `pick_score: info`, the up-to-5 tests with the largest expected information gain under the current chances and the run's mean r so far (`bayes_expect_r` 0.8 before any), skipping same-measure tests.
+- **Prune:** 60a removes a candidate at 20× below its blank's leader (`bayes_prune: 0.05`; never the leader). One perfect rule-out leaves a candidate at exactly 0.05 × a fully kept leader, so removal needs a second hit. 60b removes nothing (`bayes_prune: 0`).
+- **Stop:** every leader at ≥ 90% (`bayes_settle`) and not "none of these", or 5 rounds. Finalize sees the chances and answers with the leader unless a robust finding says otherwise.
+- **"None of these":** off in 60a/60b (`contender_none: false`): in 18 recorded runs it was never the answer and never earned support, and under Bayes it only soaks up chance. 60c turns it on with `contender_widen: bayes`: when it holds ≥ 50% of a blank, the next list step sees every test and brings back removed candidates (`bring_back`) or adds new ones, at most 5 in all; the blank then restarts with every live candidate (and "none of these") at an equal chance, and only tests from then on count (`State.restart`).
+
+**Weight tuning** (`analysis/contender_explainer/tune_bayes.py`, no spend): the 18 recorded atomic-tests runs replayed through the real `bayes` code, robust = r 1, others 0, "none of these" dropped; score = log of the right answer's final chance (removed = log 1e-4). Train hb048, recx4, hb041, recsvh (8 runs where the right answer was listed); held out hb028, hb003 (9 runs).
+
+| weaken / rule_out | Train: right answer lost (60a) | Train mean log-chance (60a) | Held out: lost (60a) | Held-out mean log-chance (60a) |
+|---|---|---|---|---|
+| 0.35 / 0.05 (default) | 1 | −2.68 | 3 | −4.98 |
+| **0.7 / 0.05 (chosen)** | **0** | **−2.11** | **1** | **−3.37** |
+
+0.7 is the edge of the grid (0.2–0.7): weak weakens helped because weakens often hit the right answer in these runs.
+
+**Rule judge (`rule_judge`, configs 60d / 60e).** 60a and 60b on recx4 both answered SRSF1. The deciding tests were robust and reproducible, but their rules were wrong: "SRSF1-201 lost" was read as for SRSF1, though denoise noted that only one isoform collapses and that it does not show SRSF1 was knocked down; "MBNL1 missing from the files" was read as against MBNL1. Reruns and tiers rate the measurement, not the rule's reading of it, so no weighting fixed it: 60a's 22 tests under rerun r, tier weights or both all leave MBNL1 second.
+
+After denoise, a no-tools judge sees each counted test's rules (with candidate names), answer, denoise notes, check results and rerun agreement, but not the chances.
+- **60d (`rewrite`):** returns the whole rule table; it may move a candidate to another answer (a flip), drop it or add it.
+- **60e (`dials`):** keeps the rules and sets how much the answer counts for the favoured and against the hit candidates (full / half / none; never more). Where the rules misread the answer it sets both to none.
+- Every change must quote that test's notes, or it is ignored.
+
+Replay with one hand-written verdict: 60a t10 none/none → SRSF1 31.7 → 16.7%, MBNL1 10.9 → 13.3%; 60b t1 none/none → 25.3 / 13.3%; 60b t1 flipped → 28.0 / 25.4%.
+
 ## 8. Hyperparameters
 
 Defaults are the code defaults. A switch that is off adds nothing to the run. "53 / 54" is the resolved value in the latest configs.
@@ -231,6 +271,17 @@ Defaults are the code defaults. A switch that is off adds nothing to the run. "5
 | `pick_score` | removal | survive (57) | `survive` discounts each rule by the share of the group it touches, so half-cut tests score best (§7.3). |
 | `test_guidance` | false | true (57) | Writer bullets on "not seen", rankings and near-copies; an off-list which answer strikes nobody (§7.3). |
 | `test_kinds` | all (+ which-tests) | [yes/no, category] (58a), + number (58b) | Allowed answer kinds; set, which-tests are off (§7.4). |
+| `net_strikes` | false | true (59a/b) | Strikes − support ≥ 2 to cross off; one strike / support per measurement (§7.5). |
+| `contender_update` | strikes | bayes (60) | Chances instead of strikes (§7.6). Needs `atomic_tests`. |
+| `bayes_weaken` / `bayes_rule_out` | 0.35 / 0.05 | 0.7 / 0.05 (60) | Rule weights for weaken / rule out (keep = 1), tuned on replays (§7.6). |
+| `bayes_reruns` | 10 | 10 (60) | Reruns denoise makes of each test's method; r comes from their agreement. |
+| `bayes_prune` | 0 | 0.05 (60a, 60c), 0 (60b) | Remove a candidate below this fraction of its blank's leader. |
+| `bayes_settle` | 0.9 | 0.9 (60) | Stop when every leader holds this chance. |
+| `bayes_expect_r` | 0.8 | 0.8 (60) | r assumed by the picker before any test is checked. |
+| `pick_score: info` | – | info (60) | Expected information gain under the chances; needs `contender_update: bayes`. |
+| `contender_none` | true | false (60a/b), true (60c) | Add a "none of these" candidate per blank. |
+| `rule_judge` | false | rewrite (60d), dials (60e) | Judge after denoise rewrites each counted test's rules or turns its sides down; changes must quote the notes. |
+| `contender_widen: bayes` | – | 60c | Widen when "none of these" ≥ `bayes_widen_at` (0.5); bring back / add ≤ `bayes_widen_k` (5); restart at equal chances. |
 | `evidence_floor` | 0.2 | – / 0.2 | Share spread evenly in evidence mode. |
 | `contenders_probe_calls` | 15 | 15 | Tool calls the listing step may make. |
 | `claims_probe_calls` | 4 | 4 | Tool calls the claim writer may make. |

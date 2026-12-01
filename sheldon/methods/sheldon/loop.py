@@ -67,7 +67,8 @@ async def finalize(run: Run) -> tuple[list[Any], Usage]:
         if extra is not None and all(extra != a for a in attempts):
             attempts.append(extra)
     run.ctx.trace.log("finalize", source=source, answer=str(value) if value is not None else None,
-                      file_path=(out.file_path if out else ""), stopped_by=asked.stopped_by)
+                      file_path=(out.file_path if out else ""), stopped_by=asked.stopped_by,
+                      **({"reason": out.reason, "confidence": out.confidence} if out is not None and hasattr(out, "reason") else {}))
     return attempts[:k], asked.usage
 
 
@@ -199,6 +200,9 @@ class Sheldon(Method):
             # What the last round found is checked before the answer rests on it.
             usage += await denoise.run_pass(run, "final")
             if run.state.contenders_on:
+                from sheldon.methods.sheldon import rule_judge  # noqa: PLC0415
+
+                usage += await rule_judge.run_pass(run)
                 contenders.whittle(run)
             attempts, u = await finalize(run)
             usage += u

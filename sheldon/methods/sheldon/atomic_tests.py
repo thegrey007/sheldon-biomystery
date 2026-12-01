@@ -22,16 +22,18 @@ from __future__ import annotations
 
 import asyncio
 import builtins
-import math
 import re
 from typing import Any
 
 from sheldon.core.types import Usage
+from sheldon.methods.sheldon import bayes
 from sheldon.methods.sheldon import contenders as ct
 from sheldon.methods.sheldon.schemas import (
     SUBMIT_TEST_RESULT,
     SUBMIT_TESTS,
+    SUBMIT_TESTS_NET,
     AtomicResultOut,
+    AtomicTestsNetOut,
     AtomicTestsOut,
 )
 
@@ -249,6 +251,15 @@ def _need_tests(run: Any) -> Any:
                 "whose answer names a piece."), pieces=list(dict.fromkeys(naming)))
             if problem:
                 return problem
+        if measured(run):
+            bare_m = [i for i, t in enumerate(out.tests, 1) if not str(getattr(t, "measures", "") or "").strip()]
+            if bare_m:
+                problem = soft("measures", (
+                    f"test{'s' if len(bare_m) > 1 else ''} {', '.join(map(str, bare_m))} name no measurement. In "
+                    "`measures`, name the quantity each method computes in a few words, without its filters, "
+                    "cut-offs, normalisation or thresholds; tests of the same quantity count once."), tests=bare_m)
+                if problem:
+                    return problem
         n = int(run.param("n_tests", 12))
         if len(out.tests) < n:
             problem = soft("few", (f"the form has {len(out.tests)} tests; write {n}, each a different question or "
@@ -289,8 +300,11 @@ def tests_step(run: Any) -> Any:
     s = run.state
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
                pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
-               survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run))
-    return Step("tests", ctx, AtomicTestsOut, SUBMIT_TESTS, "tests",
+               survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
+               net=measured(run), info=info(run),
+               rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
+    return Step("tests", ctx, AtomicTestsNetOut if measured(run) else AtomicTestsOut,
+                SUBMIT_TESTS_NET if measured(run) else SUBMIT_TESTS, "tests",
                 steps=int(run.param("claims_probe_calls", 4)), require=_need_tests(run))
 
 
@@ -318,9 +332,10 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
                     continue
                 rules.append({"id": f"r{j}", "when": r.when.strip(), "rule_out": _ids(run, r.rule_out)[0],
                               "weaken": _ids(run, r.weaken)[0], "then": r.then.strip(), "match": ""})
-        t = s.add_atest(d.question, d.method, kind, rules, run.round, blank=g, grade=d.grade if g else "")
-        sh = ct.shares(run)
-        t.score = builtins.round(info_gain(run, t, sh) if info(run) else sum(removal(run, t, sh).values()), 3)
+        t = s.add_atest(d.question, d.method, kind, rules, run.round, blank=g, grade=d.grade if g else "",
+                        measures=str(getattr(d, "measures", "") or ""))
+        t.score = builtins.round(bayes.info_gain(run, t, ct.shares(run), bayes.expected_r(run)) if info(run)
+                                 else sum(removal(run, t, ct.shares(run)).values()), 3)
         made.append(t.id)
     entries = [(p, "strong") for tid in made for r in s.atests[tid].rules for p in r["rule_out"]] + \
               [(p, "lean") for tid in made for r in s.atests[tid].rules for p in r["weaken"]]
@@ -365,6 +380,11 @@ def survive(run: Any) -> bool:
     return str(run.param("pick_score", "removal")) == "survive"
 
 
+def info(run: Any) -> bool:
+    """`pick_score: info` (with `contender_update: bayes`): pick by expected information gain."""
+    return str(run.param("pick_score", "removal")) == "info"
+
+
 def _touched(run: Any, r: dict[str, Any], sh: dict[str, float]) -> dict[str, float]:
     """`pick_score: survive`: per group, the share of its live odds that rule `r` touches (ruled out
     or weakened, both counted in full): the chance the answer is among them."""
@@ -394,55 +414,21 @@ def removal(run: Any, t: Any, sh: dict[str, float]) -> dict[str, float]:
     return out
 
 
-def info(run: Any) -> bool:
-    return str(run.param("pick_score", "removal")) == "info"
-
-
-def _entropy(w: list[float]) -> float:
-    tot = sum(w)
-    return -sum(x / tot * math.log2(x / tot) for x in w if x > 0) if tot > 0 else 0.0
-
-
-def info_gain(run: Any, t: Any, sh: dict[str, float]) -> float:
-    """`pick_score: info`: the expected drop, in bits, of the entropy of each touched group's live odds
-    over the test's outcomes, summed over groups. Outcome `r` comes with the chance `p_rules` gives it;
-    after it, a piece it rules out has odds 0 and a piece it weakens half its odds."""
-    pr = p_rules(run, t, sh)
-    total = 0.0
-    for g in _groups_of(run, t):
-        live = [h.id for h in ct._live(run, g)]
-        prior = [sh.get(p, 0.0) for p in live]
-        after = 0.0
-        for r in t.rules:
-            out, weak = set(r["rule_out"]), set(r["weaken"])
-            post = [0.0 if p in out else (0.5 * w if p in weak else w) for p, w in zip(live, prior)]
-            after += pr[r["id"]] * _entropy(post)
-        total += _entropy(prior) - after
-    return total
-
-
 def pick(run: Any, k: int) -> list[Any]:
     s = run.state
     ran = _ran(run)
     pool = [t for t in s.atests.values() if t.status == "proposed" and not any(_repeat(run, t, x) for x in ran)]
     skipped = [t.id for t in s.atests.values() if t.status == "proposed" and t not in pool]
     sh = ct.shares(run)
-    rem = {t.id: removal(run, t, sh) for t in pool}
 
     def clash(t: Any, ch: list[Any]) -> bool:
         return any(ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
-                   or _repeat(run, t, x) for x in ch)
+                   or _similar(_words(t), _words(x)) for x in ch)
 
     if info(run):
-        # Each test is scored alone: the gain of a set is not its joint gain; clash keeps repeats out.
-        bits = {t.id: info_gain(run, t, sh) for t in pool}
-        chosen, gains = [], {}
-        for t in sorted(pool, key=lambda x: -bits[x.id]):
-            if len(chosen) < k and bits[t.id] > 1e-9 and not clash(t, chosen):
-                chosen.append(t)
-                gains[t.id] = builtins.round(bits[t.id], 3)
-    else:
-        chosen, gains = ct.greedy(pool, rem, k, clash)
+        return _pick_info(run, k, pool, skipped, sh, clash)
+    rem = {t.id: removal(run, t, sh) for t in pool}
+    chosen, gains = ct.greedy(pool, rem, k, clash)
     for t in chosen:
         t.status = "picked"
     if len(chosen) < k:
@@ -450,6 +436,32 @@ def pick(run: Any, k: int) -> list[Any]:
     run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen], gains=gains,
                       expected={t.id: builtins.round(sum(rem[t.id].values()), 3) for t in pool},
                       repeats=skipped, odds=ct.odds(run), score=str(run.param("pick_score", "removal")))
+    return chosen
+
+
+def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[str, float], clash: Any) -> list[Any]:
+    """`pick_score: info`: the `k` tests with the largest expected information gain under the current
+    chances, skipping a test that repeats one already taken or measures the same quantity."""
+    r = bayes.expected_r(run)
+    gain = {t.id: bayes.info_gain(run, t, sh, r) for t in pool}
+    chosen: list[Any] = []
+    for t in sorted(pool, key=lambda t: -gain[t.id]):
+        if len(chosen) >= k:
+            break
+        if gain[t.id] <= 1e-9 or clash(t, chosen):
+            continue
+        key = measure_key(t)
+        if any(same_measure(key, measure_key(x)) for x in chosen):
+            continue
+        chosen.append(t)
+    for t in chosen:
+        t.status = "picked"
+    if len(chosen) < k:
+        run.ctx.trace.log("contenders.pick_short", round=run.round, picked=len(chosen), k=k, pool=len(pool))
+    run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen],
+                      gains={t.id: builtins.round(gain[t.id], 4) for t in chosen},
+                      expected={t.id: builtins.round(gain[t.id], 4) for t in pool}, repeats=skipped,
+                      odds="bayes", score="info", expected_r=builtins.round(r, 3))
     return chosen
 
 
@@ -537,6 +549,46 @@ def corroborated(run: Any, pid: str) -> bool:
     return False
 
 
+def net(run: Any) -> bool:
+    return bool(run.param("net_strikes", False))
+
+
+def measured(run: Any) -> bool:
+    """Tests name their measurement (`measures`): under `net_strikes` and `contender_update: bayes`."""
+    return net(run) or bayes.on(run)
+
+
+def _kept_against(t: Any, fired: dict[str, Any]) -> dict[str, float]:
+    """Pieces the fired rule keeps that another outcome of the same test would have counted
+    against: 1 if that outcome rules them out, 1/2 if it only weakens them."""
+    hit = set(fired["rule_out"]) | set(fired["weaken"])
+    out = {p for r in t.rules if r is not fired for p in r["rule_out"]} - hit
+    weak = {p for r in t.rules if r is not fired for p in r["weaken"]} - hit - out
+    return {p: 1.0 for p in out} | {p: 0.5 for p in weak}
+
+
+def measure_key(t: Any) -> str:
+    """The test's measurement, normalised: lowercase words of `measures` without numbers or
+    punctuation; a test that names none is its own measurement."""
+    ws = sorted({w for w in re.sub(r"[^a-z ]+", " ", t.measures.lower()).split() if w})
+    return " ".join(ws) or f"#{t.id}"
+
+
+def same_measure(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    if a.startswith("#") or b.startswith("#"):
+        return False
+    x, y = set(a.split()), set(b.split())
+    return len(x & y) / len(x | y) >= REPEAT
+
+
+def _seen(h: Any, kind: str, key: str) -> str:
+    """The test that already struck (kind s) or supported (kind p) this piece with the same
+    measurement, or ""."""
+    return next((tid for k, tid in h.measured.items() if k[:2] == kind + ":" and same_measure(k[2:], key)), "")
+
+
 def weigh(run: Any, w: dict[str, float]) -> None:
     """Evidence odds from robust answers: x2 for a piece the fired rule keeps that another rule
     would have ruled out, x1.5 if another rule would only have weakened it, x0.5 for a piece the
@@ -545,22 +597,20 @@ def weigh(run: Any, w: dict[str, float]) -> None:
         fired = next((r for r in t.rules if r["id"] == t.fired), None)
         if not t.applied or fired is None or _robust(run, t) is None:
             continue
-        out = {p for r in t.rules if r is not fired for p in r["rule_out"]}
-        weak = {p for r in t.rules if r is not fired for p in r["weaken"]}
+        kept = _kept_against(t, fired)
         for p in w:
             if p in fired["weaken"]:
                 w[p] *= 0.5
-            elif p in fired["rule_out"]:
-                continue
-            elif p in out:
-                w[p] *= 2.0
-            elif p in weak:
-                w[p] *= 1.5
+            elif p in kept:
+                w[p] *= 2.0 if kept[p] == 1.0 else 1.5
 
 
 def whittle(run: Any) -> list[str]:
     """Every tiered answer not yet applied: a robust one removes the fired rule's rule_out pieces
-    and strikes its weaken pieces (`contenders.apply_result`); any other tier removes nothing."""
+    and strikes its weaken pieces (`contenders.apply_result`); any other tier removes nothing.
+    Under `contender_update: bayes` the checked answers move the chances instead (`_bayes_update`)."""
+    if bayes.on(run):
+        return _bayes_update(run)
     s, removed = run.state, []
     for t in s.atests.values():
         o = s.observations.get(t.observation) if t.observation else None
@@ -576,15 +626,59 @@ def whittle(run: Any) -> list[str]:
         live = {h.id for h in ct._live(run)}
         firm = [p for p in fired["rule_out"] if p in live]
         lean = [p for p in fired["weaken"] if p in live]
+        if net(run):
+            lean = _net_marks(run, t, fired, live, lean)
         removed += ct.apply_result(run, t.id, t.question, o, firm, lean,
                                    lambda p, t=t, f=fired: f"{t.id} answered {t.answer}; {f['id']} ({f['when']})")
     return removed
 
 
+def _bayes_update(run: Any) -> list[str]:
+    """`contender_update: bayes`: mark the checked answers applied, log the chances they lead to,
+    prune (`bayes_prune`) and mark groups to widen (`contender_widen: bayes`)."""
+    s, applied = run.state, []
+    for t in s.atests.values():
+        o = s.observations.get(t.observation) if t.observation else None
+        if t.applied or o is None or not o.tier:
+            continue
+        t.applied = True
+        applied.append({"test": t.id, "rule": t.fired, "tier": o.tier, "agree": t.agree,
+                        "reliability": builtins.round(max(t.reliability, 0.0), 3)})
+    run.ctx.trace.log("bayes.update", round=run.round, tests=applied, chances=bayes.snapshot(run))
+    removed = bayes.prune(run)
+    bayes.widen(run)
+    return removed
+
+
+def _net_marks(run: Any, t: Any, fired: dict[str, Any], live: set[str], lean: list[str]) -> list[str]:
+    """`net_strikes`: record support from this robust answer and keep only strikes from a
+    measurement the piece has not already been struck by. Returns the strikes that count."""
+    s, key, keep = run.state, measure_key(t), []
+    for p, v in _kept_against(t, fired).items():
+        h = s.hypotheses.get(p)
+        if p not in live or h is None:
+            continue
+        if (dup := _seen(h, "p", key)):
+            run.ctx.trace.log("contenders.same_measure", round=run.round, test=t.id, piece=p, mark="support", like=dup)
+            continue
+        h.support[t.id] = v
+        h.measured["p:" + key] = t.id
+        run.ctx.trace.log("contenders.support", round=run.round, test=t.id, piece=p, value=v,
+                          support=sum(h.support.values()))
+    for p in lean:
+        h = s.hypotheses[p]
+        if (dup := _seen(h, "s", key)):
+            run.ctx.trace.log("contenders.same_measure", round=run.round, test=t.id, piece=p, mark="strike", like=dup)
+            continue
+        h.measured["s:" + key] = t.id
+        keep.append(p)
+    return keep
+
+
 # -- the round --------------------------------------------------------------------------------------
 
 async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
-    from sheldon.methods.sheldon import denoise  # noqa: PLC0415
+    from sheldon.methods.sheldon import denoise, rule_judge  # noqa: PLC0415
     from sheldon.methods.sheldon.run import staged  # noqa: PLC0415
 
     usage = Usage()
@@ -601,5 +695,6 @@ async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
             usage += got.usage
             apply_answer(run, t, got.parsed, got.retrievals)
         usage += await denoise.run_pass(run)
+        usage += await rule_judge.run_pass(run)
         ct.whittle(run)
     return usage

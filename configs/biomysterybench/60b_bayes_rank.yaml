@@ -1,0 +1,6 @@
+# 60b: config 60a with nothing removed: every piece keeps its chance and finalize gets the ranking.
+extends: 60a_bayes_prune.yaml
+tag: bmb-e-atests-bayes-rank
+notes: Config 60a with bayes_prune 0 (rank only, nothing removed); 5 rounds.
+params:
+  bayes_prune: 0

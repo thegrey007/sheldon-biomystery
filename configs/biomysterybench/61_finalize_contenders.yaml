@@ -1,0 +1,22 @@
+# 61: config 60d (Bayes chances, rerun reliability, rule judge that rewrites rules) with a closing
+# call built for the contender loop:
+#   finalize: contenders   the task as the benchmark states it (question, data, rules; no plan split),
+#                          the candidates ordered by their chance of being the answer, the tests in
+#                          the order they ran (answer, rule, denoise check and reruns, the judge's
+#                          verdict and reasoning, how the chances moved), and the raw command
+#                          outputs; it answers with the answer, a reason naming the robust tests
+#                          behind it, and a confidence
+#   judge_reasoning: true  the rule judge writes a few sentences of reasoning per test
+#   bayes_score: row       after a test runs, only the row of the answer that came up is used: each
+#                          candidate's number (1 / 0.7 / 0.05) multiplies its odds, softened by the
+#                          reruns' reliability
+#   rule_judge: row        the judge sees that row and keeps it or edits the numbers (1 leave, 0.7 push
+#                          down, 0.05 push down severely; all 1 = the test counts for nothing)
+extends: 60d_bayes_judge_rewrite.yaml
+tag: bmb-e-atests-final
+notes: Config 60d's loop + row scoring + row judge + finalize contenders (adhere to the chances, judge is final authority); 5 rounds.
+params:
+  finalize: contenders
+  judge_reasoning: true
+  bayes_score: row
+  rule_judge: row

@@ -69,7 +69,8 @@ def tag_runs(label: str, tag: str) -> list[dict]:
     seen = {}  # task -> latest run folder that finished it
     for d in runs:
         for f in (d / "traces").glob("*.jsonl"):
-            seen[f.stem] = d
+            if '"round.done"' in f.read_text():  # skip finalize-only replays (resumed with 0 rounds)
+                seen[f.stem] = d
     for d in runs:
         out += one_run(label, d, [t for t, dd in seen.items() if dd == d])
     return out
@@ -82,6 +83,109 @@ def results2() -> list[dict]:
     order = list(GOLD)
     out.sort(key=lambda r: (order.index(r["task_id"]) if r["task_id"] in order else 99, r["arm"] != "yes/no + category"))
     return out
+
+
+BAYES_ARMS = (("60a prune", "bmb-e-atests-bayes-prune"), ("60b rank only", "bmb-e-atests-bayes-rank"),
+              ("60c none + widen", "bmb-e-atests-bayes-widen"), ("60d judge rewrites", "bmb-e-atests-bayes-judge-rewrite"),
+              ("60e judge dials", "bmb-e-atests-bayes-judge-dials"),
+              ("61 row judge + new finalize", "bmb-e-atests-final"),
+              ("62a conservative, capped", "bmb-e-atests-final-a"), ("62b whole table, capped", "bmb-e-atests-final-b"))
+GOLD_MATCH = {"hb048": lambda s: s == "diphenhydramine", "hb028": lambda s: "diabet" in s,
+              "recx4bsaa5zoxy3nv": lambda s: "mbnl1" in s, "hb041": lambda s: s == "tomato",
+              "recsvhviava5okg19": lambda s: s == "sbs3", "hb003": lambda s: s in ("itgav", "f3")}
+
+
+def results3() -> list[dict]:
+    """Configs 60a-60e: Bayesian chances (prune, rank only, none + widen, rule judge)."""
+    out = []
+    for label, tag in BAYES_ARMS:
+        out += tag_runs(label, tag)
+    order = [a for a, _ in BAYES_ARMS]
+    out.sort(key=lambda r: (r["task_id"], order.index(r["arm"]) if r["arm"] in order else 99))
+    return out
+
+
+def bayes_trail(d: Path, ev: list[dict], fin: dict) -> dict:
+    """Chances replayed with the real `bayes` code: per round the chances at its start, after each
+    test (in pick order) and at its end, plus what each test did to each candidate."""
+    import sys  # noqa: PLC0415
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    sys.path.insert(0, str(ROOT))
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+    from sheldon.methods.sheldon.state import State  # noqa: PLC0415
+
+    cfg = json.loads((d / "config.json").read_text())["config"]
+    params = cfg.get("method_params") or cfg.get("params") or {}
+    st = State.restore(fin)
+    st.contenders_on = True
+    run = SimpleNamespace(state=st, param=lambda k, dflt=None: params.get(k, dflt), round=0)
+    H = {h.id: h for h in st.hypotheses.values() if h.group}
+    pruned = {e["piece"]: e["round"] for e in ev if e["kind"] == "bayes.prune"}
+    added_at, first = {}, True
+    for e in ev:
+        if e["kind"] == "contenders.listed":
+            for pid in e["added"]:
+                added_at.setdefault(pid, 0 if first else e["round"])
+            first = False
+    restart = dict(st.restart)
+    rel = {t.id: t.reliability for t in st.atests.values()}
+    picks = {e["round"]: e["picked"] for e in ev if e["kind"] == "contenders.pick"}
+    gold = [pid for pid, h in H.items() if GOLD_MATCH.get(fin.get("task", ""), lambda s: False)((h.subject or "").lower())]
+
+    def state_at(r: int, done: set[str], after_prune: bool) -> dict[str, float]:
+        for pid, h in H.items():
+            gone = pid in pruned and (pruned[pid] < r or (after_prune and pruned[pid] == r))
+            h.status = "shelved" if gone or added_at.get(pid, 0) > r else "tested"
+        st.restart = {g: x for g, x in restart.items() if x <= r}
+        for t in st.atests.values():
+            t.reliability = rel[t.id] if t.id in done else -1.0
+        ch = bayes.chances(run)
+        return {H[p].subject: round(v, 4) for p, v in ch.items() if p in H}
+
+    rounds, done = {}, set()
+    wk, wo = float(params.get("bayes_weaken", 0.35)), float(params.get("bayes_rule_out", 0.05))
+    for r in sorted(picks):
+        start = state_at(r, done, False)
+        steps = []
+        for tid in picks[r]:
+            t = st.atests.get(tid)
+            if t is None or not t.fired or rel.get(tid, -1) <= 0:
+                steps.append(dict(test=tid, counted=False))
+                continue
+            before = state_at(r, done, False)
+            done.add(tid)
+            after = state_at(r, done, False)
+            fired = next(x for x in bayes.rules_of(t) if x["id"] == t.fired)
+            others = [x for x in bayes.rules_of(t) if x["id"] != t.fired]
+            rowmode = bayes.row_mode(run)
+            moves = []
+            for pid, h in H.items():
+                if h.subject not in after or h.subject not in before or before[h.subject] <= 0:
+                    continue
+                f = after[h.subject] / before[h.subject]
+                if rowmode:
+                    w = bayes.row_weight(t, pid, wk, wo)
+                    how = (f"row {w:g}" + (" (judge's row)" if t.judged_row else "")) if w != 1 else \
+                        ("row 1 (judge's row)" if t.judged_row else "row 1")
+                else:
+                    how = ("rules out" if pid in fired["rule_out"] else "weakens" if pid in fired["weaken"] else
+                           "kept where another answer hits it" if any(pid in x["rule_out"] + x["weaken"] for x in others)
+                           else "untouched")
+                if abs(f - 1) > 0.02:
+                    moves.append(dict(name=h.subject, factor=round(f, 3), how=how))
+            moves.sort(key=lambda m: -abs(m["factor"] - 1))
+            steps.append(dict(test=tid, counted=True, r=round(rel[tid], 2), agree=t.agree, after=after, moves=moves,
+                              judge=t.judge or {}))
+        # tests tiered in this round but checked later (e.g. the final pass) are added at the end
+        for t in st.atests.values():
+            if int(t.round) == r and t.id not in done and rel.get(t.id, -1) > 0 and t.id not in picks[r]:
+                done.add(t.id)
+        end = state_at(r, done, True)
+        rounds[r] = dict(start=start, steps=steps, end=end)
+    for h in H.values():
+        h.status = "tested"
+    return dict(rounds=rounds, gold=[H[p].subject for p in gold])
 
 
 def atest_results() -> list[dict]:
@@ -282,7 +386,22 @@ def one_run(label: str, d: Path, tasks: list[str]) -> list[dict]:
                        why=h.get("reason", "")[:200], added_round=added_at.get(pid, 0),
                        out_round=out_at.get(pid), out_by=by(h) if pid in out_at else "")
                   for pid, h in H.items() if h.get("group")]
-        out.append(dict(arm=label, run=d.name.split("__")[-2] + "__" + d.name.split("__")[-1],
+        bt = None
+        if any(e["kind"] == "bayes.update" for e in ev):
+            bt = bayes_trail(d, ev, dict(fin, task=task))
+            for x in rounds:
+                b = bt["rounds"].get(x["round"])
+                if b:
+                    x["bayes"] = b
+                    by_test = {s["test"]: s for s in b["steps"]}
+                    for t in x["tests"]:
+                        t["bayes"] = by_test.get(t["id"])
+        fz = [e for e in ev if e["kind"] == "finalize"]
+        fin_reason = (fz[-1].get("reason") or "") if fz else ""
+        fin_conf = fz[-1].get("confidence") if fz else None
+        out.append(dict(arm=label, run=d.name.split("__")[-2] + "__" + d.name.split("__")[-1], bayes=bool(bt),
+                        final_reason=fin_reason, final_confidence=fin_conf,
+                        gold_names=bt["gold"] if bt else [],
                         task=SHORT.get(task, task), task_id=task,
                         gold=GOLD.get(task, ""), answer=str(pr.get("answer") or "")[:200],
                         correct=sc.get("correct", sc.get("score")), stop=fin.get("stop_reason"),
@@ -290,8 +409,101 @@ def one_run(label: str, d: Path, tasks: list[str]) -> list[dict]:
     return out
 
 
+NOW_TAG, NOW_TASK = "bmb-e-atests-two-kinds", "hb041"
+
+
+def _scores(t: dict, live: set[str], H: dict) -> tuple[float, float]:
+    """A test's expected removal under equal odds: today's score (pick_score: removal) and the
+    half-cut score (survive: each rule's term x (1 - share of the group it touches))."""
+    groups = [t["blank"]] if t.get("blank") else list(dict.fromkeys(
+        H[p]["group"] for r in t["rules"] for p in r["rule_out"] + r["weaken"] if p in H))
+    pr = {r["id"]: 0.0 for r in t["rules"]}
+    for g in groups:
+        lv = [p for p in live if H.get(p, {}).get("group") == g]
+        for p in lv:
+            keep = [r for r in t["rules"] if p not in r["rule_out"] and p not in r["weaken"]]
+            for r in keep:
+                pr[r["id"]] += 1 / len(lv) / len(keep)
+    pr = {k: v / len(groups) for k, v in pr.items()} if groups else pr
+    old = new = 0.0
+    for r in t["rules"]:
+        hit = (set(r["rule_out"]) | set(r["weaken"])) & live
+        f = {}
+        for g in groups:
+            lv = [p for p in live if H.get(p, {}).get("group") == g]
+            f[g] = len([p for p in lv if p in hit]) / max(len(lv), 1)
+        for p, w in [(p, 1.0) for p in r["rule_out"]] + [(p, 0.5) for p in r["weaken"]]:
+            if p in live:
+                old += w * pr[r["id"]]
+                new += w * pr[r["id"]] * (1 - f.get(H[p]["group"], 0))
+    return round(old, 3), round(new, 3)
+
+
+def current_example() -> dict:
+    """The running example of the How it works tab: one task of config 58a (yes/no + category
+    tests, half-cut pick score, writer guidance), round by round."""
+    runs = sorted(Path(ROOT / "runs").glob(f"biomysterybench__sheldon__full__{NOW_TAG}__*"),
+                  key=lambda x: x.stat().st_mtime)
+    f = next((d / "traces" / f"{NOW_TASK}.jsonl" for d in reversed(runs)
+              if (d / "traces" / f"{NOW_TASK}.jsonl").exists()), None)
+    if f is None:
+        return {}
+    ev = [json.loads(x) for x in f.open()]
+    fin = next((e for e in ev if e["kind"] == "sheldon.final"), None)
+    if fin is None:
+        return {}
+    H, O = hyps(fin), {o["id"]: o for o in fin["observations"]}
+    name = lambda ids: [H[p]["subject"] for p in ids if p in H]  # noqa: E731
+    T = {t["id"]: t for t in fin["atests"]}
+    rounds, end = [], set()
+    for e in [e for e in ev if e["kind"] == "contenders.round"]:
+        r = e["round"]
+        rv = [x for x in ev if x.get("round") == r]
+        # the event's live set is taken after the round's removals: start = last round's end + new
+        live = end | {p for x in ev if x["kind"] == "contenders.listed" and x["round"] == r for p in x["added"]}
+        end = {p for g in e["live"].values() for p in g}
+        pick = next((x for x in rv if x["kind"] == "contenders.pick"), {})
+        tests = []
+        for t in [t for t in fin["atests"] if int(t["round"]) == r]:
+            old, new = _scores(t, live, H)
+            o = O.get(t.get("observation", ""), {})
+            tests.append(dict(
+                id=t["id"], kind=t.get("answer_type", ""), question=t["question"], method=t["method"],
+                rules=[dict(id=x["id"], when=x["when"], out=name(x["rule_out"]), weak=name(x["weaken"]))
+                       for x in t["rules"]],
+                old=old, new=new, logged=pick.get("expected", {}).get(t["id"]), picked=t["id"] in pick.get("picked", []),
+                answer=t.get("answer", ""), fired=t.get("fired", ""), tier=o.get("tier", ""), status=t["status"],
+                checks=next((x.get("checks", {}).get(t.get("observation", ""), []) for x in rv
+                             if x["kind"] == "denoise.done"), [])))
+        rounds.append(dict(
+            round=r, live=name(sorted(live, key=lambda p: int(p[1:]))), tests=tests,
+            picked=pick.get("picked", []), short=any(x["kind"] == "contenders.pick_short" for x in rv),
+            removed=name(p for x in rv if x["kind"] == "contenders.whittle" for p in x["removed"]),
+            strikes=[dict(test=x["claim"], piece=H[x["piece"]]["subject"], n=len(x["strikes"]))
+                     for x in rv if x["kind"] == "contenders.strike"],
+            reopen=[x["why"] for x in rv if x["kind"] == "contenders.reopen"],
+            added=name(p for x in ev if x["kind"] == "contenders.listed" and x["round"] == r + 1 and r > 0
+                       for p in x["added"]),
+            dropped=[x["question"] for x in rv if x["kind"] == "atomic_tests.kind_dropped"]))
+    pred = {}
+    for line in (f.parents[1] / "predictions.jsonl").open() if (f.parents[1] / "predictions.jsonl").exists() else []:
+        x = json.loads(line)
+        if x["task_id"] == NOW_TASK:
+            pred = x
+    sc = {}
+    if (f.parents[1] / "scores.jsonl").exists():
+        for line in (f.parents[1] / "scores.jsonl").open():
+            x = json.loads(line)
+            if x["task_id"] == NOW_TASK:
+                sc = x
+    return dict(task=NOW_TASK, run=f.parents[1].name.split("__")[-1], question=question(ev),
+                group=list(fin["groups"].items())[0], rounds=rounds, stop=fin.get("stop_reason"),
+                answer=str(pred.get("answer") or ""), correct=sc.get("correct", sc.get("score")),
+                cost=round(cost(ev), 3), gold=GOLD.get(NOW_TASK, ""))
+
+
 def main() -> None:
-    out: dict = {"results": atest_results(), "results2": results2()}
+    out: dict = {"results": atest_results(), "results2": results2(), "results3": results3(), "now": current_example()}
 
     # every task's question and its blank (all real tasks have one blank)
     blanks = []
