@@ -1,0 +1,14 @@
+# Config 61 with the list call (and its later widen calls) and the test-writing call on Opus 5.5; pick stays code;
+# the blind test runs, denoise and finalize stay on Haiku 5.5. Each problem pairs with config 61 at the same seed.
+extends: 61_atomic_two_kinds_haiku_cli.yaml
+tag: exp252
+notes: config 61 with list and test writing on claude-opus-5-5, the rest on claude-haiku-5-5; 22 problems; 5 rounds.
+params:
+  contenders_engine: claude-cli
+  contenders_engine_params:
+    model: claude-opus-5-5
+    max_steps: 200
+  tests_engine: claude-cli
+  tests_engine_params:
+    model: claude-opus-5-5
+    max_steps: 200

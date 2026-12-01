@@ -1,0 +1,45 @@
+# Config 58b (58a plus single-number tests) in the environment of config 61.
+extends: 58b_atomic_with_number.yaml
+
+engine: claude-cli
+provider: claude-cli
+model: claude-haiku-5-5
+effort: null
+thinking: true
+max_tokens: 16000
+max_rounds: 5
+max_calls: null
+# The CLI reports list-price cost (total_cost_usd). At Haiku 5.5's list price the 5-round
+# contender loop and the 4-round baseline cost well under $1 per task, so this cap only stops
+# a run that goes wrong; it does not end a normal run before round 5.
+max_usd: 5.0
+max_seconds: 14400
+concurrency: 2
+cache: false
+
+tag: exp251
+notes: config 58b (two answer kinds plus single numbers) on claude-haiku-5-5 via claude-cli; 22 problems; 5 rounds.
+
+tasks: hb012,hb024,hb025,hb026,hb028,hb030,hb045,hb047,hb048,hb050,rec5xuqc70ithi19c,rec6urlqzwqkhmhaj,recaikavdwoimjy3b,recartntbrx7kwzkv,reccslfjnjcfdpgak,rece8yuamgclcpj9i,recjgwpbyodqoihqc,recmp75e1chtpzx3c,recn5sa8gwpqsx15g,recnayu0v8zttjlgf,recsvhviava5okg19,rectaxd8eganpl4lw
+
+params:
+  mode: staged
+  finalize_allowance_usd: 0.25
+  network_jail: false
+  engine_params:
+    max_steps: 200
+  benchmark_opts:
+    isolate: true
+    egress: true
+    package_hosts: true
+    proxy: null
+    judge_model: claude-opus-5-5
+    judge_effort: null
+    shell_timeout: 1800
+    # hb010's question with examples that are not its answer, in place of
+    # upstream's (16S, 18S, ITS), which are. `meta.question_replaced` marks it.
+    questions:
+      hb010: >-
+        What amplicon sequencing primer(s) was/were used to characterize the microbial
+        community of this dataset? List the target marker gene region(s) (e.g., 12S,
+        trnL, rbcL) used for amplicon sequencing.
