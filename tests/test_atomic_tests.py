@@ -609,6 +609,26 @@ def test_final_check_accepts_a_last_piece_that_survived_a_test():
     assert ct.check_final(run) == [] and ct.settled(run)
 
 
+def test_final_check_before_the_last_round_reopens_an_unsettled_group_with_no_supported_piece():
+    run = _at(final_check=True)
+    p, _none = _pool(run, 2)
+    assert not ct.settled(run)
+    assert ct.check_final(run) == []  # not settled, and not the round before the last
+    assert ct.check_final(run, last_round_next=True) == ["sig"]
+    assert not ct.settled(run) and "sig" in ct.needed(run)[0]
+    run.state.reopen_now.discard("sig")
+    assert ct.check_final(run, last_round_next=True) == []  # once per group
+
+
+def test_final_check_before_the_last_round_accepts_a_group_with_a_supported_piece():
+    run = _at(final_check=True)
+    p, _none = _pool(run, 2)
+    [t] = _write(run, _draft("is it above 10%?", [{"when": "yes", "rule_out": [p[1]]}, {"when": "no", "rule_out": [p[0]]}]))
+    _answer(run, t, "yes", "r1")
+    ct.whittle(run)
+    assert ct.check_final(run, last_round_next=True) == []
+
+
 def test_without_the_switch_nothing_is_reopened():
     run = _at()
     _last_piece(run)

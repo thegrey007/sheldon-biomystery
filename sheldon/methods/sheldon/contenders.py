@@ -107,16 +107,18 @@ def final_check(run: Any) -> bool:
     return bool(run.param("final_check", False)) and bool(run.param("atomic_tests", False))
 
 
-def check_final(run: Any) -> list[str]:
-    """`final_check`: the groups reopened now because their last piece has no test in its favour."""
+def check_final(run: Any, last_round_next: bool = False) -> list[str]:
+    """`final_check`: the groups reopened now because no live named piece has a test in its favour.
+    It runs when the loop has settled, and before the last round (`last_round_next`), when a run
+    that never settles would otherwise answer with a piece no test could have removed."""
     from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
 
     s, opened = run.state, []
-    if not final_check(run) or not settled(run):
+    if not final_check(run) or not (settled(run) or last_round_next):
         return opened
     for g in s.groups:
-        [h] = _live(run, g)
-        if g not in s.final_reopened and not atomic_tests.corroborated(run, h.id):
+        named = [h for h in _live(run, g) if h.form != NONE_FORM]
+        if g not in s.final_reopened and not any(atomic_tests.corroborated(run, h.id) for h in named):
             s.final_reopened.add(g)
             s.reopen_now.add(g)
             opened.append(g)
