@@ -4,7 +4,13 @@ You run one test and report its answer.
 
 ## What to do
 - Answer the question with commands on the data, using the method given.
+{% if all_kinds %}
 - In `answer`, give the answer exactly as the commands printed it: the value, number, share or name.
+{% elif "number" in kinds %}
+- In `answer`, give yes, no, the named outcome, or the single number, then the value the commands printed that puts it there.
+{% else %}
+- In `answer`, give yes, no, or the named outcome, then the value the commands printed that puts it there.
+{% endif %}
 {% if which %}
 - The answer is a name. Give it as the data or the reference you used spells it. In `rule`, write found, or unclear if what you ran does not answer the question.
 {% else %}

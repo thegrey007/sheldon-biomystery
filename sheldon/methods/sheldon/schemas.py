@@ -404,8 +404,8 @@ class RuleDraft(BaseModel):
 
 
 class AtomicTestDraft(BaseModel):
-    question: str = Field(default="", description="One question about the data with one answer: a name, a number, "
-                          "a share or a count")
+    question: str = Field(default="", description="One question about the data with one answer, of a kind this "
+                          "run allows (yes/no, a named outcome, a single number or a name)")
     method: str = Field(default="", description="The command or measurement that answers it")
     answer: Literal["name", "number", "category", "yes/no"] = "number"
     names_candidate: str = Field(default="", description="Only for a test whose answer names which piece fills a "
@@ -420,8 +420,8 @@ class AtomicTestsOut(BaseModel):
 
 
 class AtomicResultOut(BaseModel):
-    answer: str = Field(default="", description="The answer the commands gave: the value, number, share or name "
-                        "exactly as printed")
+    answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
+                        "number or the name, with the printed value")
     rule: str = Field(default="unclear", description="The id of the rule whose condition the answer meets (r1, "
                       "r2, ...); none if it meets no condition; unclear if what you ran does not answer the question")
     finding: str = Field(default="", description="What the commands printed, with the numbers")

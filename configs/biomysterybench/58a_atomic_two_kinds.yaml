@@ -1,0 +1,9 @@
+# Config 57 (atomic tests, half-cut pick score, writer guidance, 9 written / 5 run) with the tests
+# limited to yes/no and category answers: no which-tests, no names, no bare numbers. A measurement
+# is asked as "which of a few named outcomes (with bounds) does the result fall in?".
+# The arm to start from; 58b adds single-number tests.
+extends: 57_atomic_tests_guided.yaml
+tag: bmb-e-atests-two-kinds
+notes: Config 57 + test_kinds [yes/no, category]; 5 rounds; the 6 test tasks.
+params:
+  test_kinds: [yes/no, category]

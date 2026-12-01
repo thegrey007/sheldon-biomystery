@@ -55,6 +55,8 @@ docker/biomystery/run.sh run -c configs/biomysterybench/55_atomic_tests_equal.ya
 - `tasks` is your list;
 - `atomic_tests: true`;
 - `contender_odds` is `equal` (55) or `evidence` (56).
+- **Start from config 58a.** It is config 57 with every test limited to a yes/no or category answer (no "which candidate is it?" tests, no names, no bare numbers; `test_kinds: [yes/no, category]`). Config 58b also allows single-number tests (`test_kinds: [yes/no, category, number]`).
+- Config 57 is 55 with 9 tests written and 5 run per round, plus two fixes: `pick_score: survive` (the picker favours tests that cut the candidates about in half) and `test_guidance: true` (the test writer is told not to count "not seen" as evidence against, to prefer numbers and cuts over "which is top?", and not to write near-copies).
 
 ## 4. Run both arms on any tasks
 Pick tasks with `--task id,id,...` (comma-separated, any number). Run each arm as its own command:

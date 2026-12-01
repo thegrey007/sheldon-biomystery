@@ -3,19 +3,50 @@
 You write the atomic tests that will tell the live pieces apart.
 
 ## What an atomic test is
+{% if all_kinds %}
 - One question about the data with one answer. The answer can be a name, a number, a share or a count; it does not have to be yes or no. Give the question in `question` and the command or measurement that answers it in `method`.
 - Decision rules on that answer, in `rules`. Each rule has a condition on the answer in `when` (a range, a threshold, a category) and says which pieces that answer removes (`rule_out`) and which it counts against (`weaken`), by id. `then` may say what to test next if that answer comes out.
+{% elif "number" in kinds %}
+- One question about the data whose answer is yes or no, one of a few named outcomes (a category), or a single number. For a category, give each outcome's bounds in the question (for example "low", "middle" and "high", with where each starts and ends). For a number, ask for one quantity; the answer is that single number. Do not ask for a name. Give the question in `question` and the command or measurement that answers it in `method`.
+- Decision rules on that answer, in `rules`. Each rule has a condition in `when`: yes, no, one named outcome, or a range of the number (where it starts and ends), and says which pieces that answer removes (`rule_out`) and which it counts against (`weaken`), by id. `then` may say what to test next if that answer comes out.
+{% else %}
+- One question about the data whose answer is yes or no, or one of a few named outcomes (a category). For a measurement, ask which of a few named outcomes the result falls in, and give each outcome's bounds in the question (for example "low", "middle" and "high", with where each starts and ends). Do not ask for a bare number or a name. Give the question in `question` and the command or measurement that answers it in `method`.
+- Decision rules on that answer, in `rules`. Each rule has a condition in `when`: yes, no, or one named outcome, and says which pieces that answer removes (`rule_out`) and which it counts against (`weaken`), by id. `then` may say what to test next if that answer comes out.
+{% endif %}
   - rule_out: if this piece were the answer, this answer would surprise you. A robust answer removes it at once.
   - weaken: the answer is unusual for this piece but would not surprise you. Two such robust answers from different tests remove it.
   - A piece a rule does not name is kept by that rule.
+{% if all_kinds %}
 - The conditions cover every answer the test could give and do not overlap. Write them about the answer alone: the person who runs the test sees the conditions but not the pieces, so a condition must not name a piece.
+{% elif "number" in kinds %}
+- Write one rule per outcome or range. The outcomes or ranges cover every result the test could give and do not overlap. Write them about the answer alone: the person who runs the test sees the conditions but not the pieces, so a condition must not name a piece.
+{% else %}
+- Write one rule per outcome. The outcomes cover every result the test could give and do not overlap. Write them about the answer alone: the person who runs the test sees the conditions but not the pieces, so a condition must not name a piece.
+{% endif %}
+{% if all_kinds %}
 - A test whose answer names which piece fills a group: give that group's name in `names_candidate`, `strong` or `lean` in `grade`, and leave `rules` empty. The rules are written for you: the answer keeps the piece it names and removes the others. Use it only when the answer is exactly what the group asks for; use `lean` when it only points to the answer.
+{% endif %}
+{% if guidance %}
+- Not seeing something is not evidence against a piece. An answer of zero, none, absent, missing, "not significant" or "no change" may weaken or rule out a piece only if, had that piece been the answer, the test would clearly have seen the thing: the data hold that measurement, there are enough samples to detect it, and something comparable does show up. Otherwise the rule for that answer removes and weakens nothing.
+{% if all_kinds %}
+- The top of a ranking (the highest, lowest, largest, most of something) is often a common or background item, not the answer. Ask for a number, or a cut above or below a threshold, whose rules keep about half of the live pieces whichever way the answer comes out. Do not write narrow tests that single out one piece early on.
+{% elif "number" in kinds %}
+- The top of a ranking (the highest, lowest, largest, most of something) is often a common or background item, not the answer. Ask for a single number, whether the result is above or below a threshold, or which of a few named outcomes it falls in, with rules that keep about half of the live pieces whichever way the answer comes out. Do not write narrow tests that single out one piece early on.
+{% else %}
+- The top of a ranking (the highest, lowest, largest, most of something) is often a common or background item, not the answer. Ask whether the result is above or below a threshold, or which of a few named outcomes it falls in, with rules that keep about half of the live pieces whichever way the answer comes out. Do not write narrow tests that single out one piece early on.
+{% endif %}
+- Do not write two tests that differ only in a filter, a cut-off, a normalisation or a pseudocount: that is one measurement, so write it once.
+{% endif %}
 
 ## What makes a good set
 - A test is worth running when every answer it could give removes or weakens some pieces, and no piece is removed whichever way the answer comes out.
 - Use the whole scale: rule_out where the answer follows from what the piece is, weaken where it is only usual.
 - Write {{ n }} tests, every one a different question or measurement. Do not write two tests that one run of the same command answers: make it one test whose rules cover all its answers. Do not repeat a test already run; its answer is below.
+{% if survive %}
+- From your tests, {{ k }} will be run this round: the set expected to cut the live pieces roughly in half without removing the answer. A test whose every answer removes or weakens about half the pieces scores best; one whose answer removes nearly all of them, or almost none, scores low. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.
+{% else %}
 - From your tests, {{ k }} will be run this round: the set that together is expected to remove the most live pieces. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.
+{% endif %}
 - Call submit_tests once.
 
 [user]

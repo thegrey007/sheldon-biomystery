@@ -1,0 +1,7 @@
+# Config 58a plus single-number tests: a test may ask for one quantity and get back a single number,
+# with the writer's rules as ranges on it. Still no which-tests and no names.
+extends: 57_atomic_tests_guided.yaml
+tag: bmb-e-atests-with-number
+notes: Config 57 + test_kinds [yes/no, category, number]; 5 rounds; the 6 test tasks.
+params:
+  test_kinds: [yes/no, category, number]

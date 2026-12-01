@@ -1,0 +1,35 @@
+{
+  "patterns": {
+    "A": "not seen = against (0, no, not significant, missing)",
+    "B": "which-test on a stand-in ranking",
+    "C": "a rival's own signal used against the others",
+    "D": "one feature read by the textbook",
+    "E": "how a database names things"
+  },
+  "labels": {
+    "first version (claims)|hb028|c11": "D",
+    "first version (claims)|hb028|c45": "A",
+    "first version (claims)|hb041|c7": "D",
+    "first version (claims)|recsvh|c2": "C",
+    "evidence odds|hb048|t6": "A",
+    "equal odds|hb028|t9": "D",
+    "equal odds|hb028|t10": "A",
+    "equal odds|hb028|t3": "D",
+    "evidence odds|hb028|t10": "A",
+    "evidence odds|hb028|t20": "A",
+    "evidence odds|hb028|t13": "A",
+    "equal odds|recx4|t2": "C",
+    "equal odds|recx4|t14": "A",
+    "evidence odds|recx4|t13": "A",
+    "evidence odds|recx4|t25": "B",
+    "equal odds|hb041|t6": "E",
+    "equal odds|hb041|t47": "E",
+    "evidence odds|hb041|t39": "A",
+    "equal odds|recsvh|t1": "B",
+    "evidence odds|recsvh|t16": "C",
+    "equal odds|hb003|t39": "B",
+    "evidence odds|hb003|t37": "B",
+    "evidence odds|hb003|t47": "B",
+    "evidence odds|hb003|t48": "B"
+  }
+}
