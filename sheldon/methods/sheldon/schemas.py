@@ -328,12 +328,12 @@ class PieceDraft(BaseModel):
     group: str = Field(default="", description="The name of the group it belongs to")
     statement: str = Field(default="", description="One short, self-contained statement of this piece as the answer")
     value: str = Field(default="", description="The one value it names")
-    form: Literal["value", "position", "method", "range"] = Field(
+    form: Literal["value", "position", "method", "range", "set"] = Field(
         default="value", description="value, position (found in the data), method (a value with the method that "
-        "produces it), or range")
+        "produces it), range, or set (a rule computed on the data that keeps many candidates at once)")
     precise: bool = Field(default=False,
                           description="Ranges only: true if the range is already as fine as the question asks")
-    narrows: str = Field(default="", description="Later rounds: the id of the range this piece narrows")
+    narrows: str = Field(default="", description="Later rounds: the id of the range or set this piece narrows")
     why: str = Field(default="", description="Later rounds: the id of the observation that raised it")
 
 

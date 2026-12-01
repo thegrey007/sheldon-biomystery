@@ -589,7 +589,7 @@ class State:
             for h in self.live_pieces(g):
                 sup, ref = self.counts(h.id)
                 rng = (" (range, fine enough)" if h.precise else " (range, not yet fine enough)") \
-                    if h.form == "range" else ""
+                    if h.form == "range" else (" (set: narrow it into named members)" if h.form == "set" else "")
                 hit = f"; {len(h.strikes)} strike{'s' if len(h.strikes) != 1 else ''}: {', '.join(h.strikes)}" \
                     if h.strikes else ""
                 kind = f" (kind: {h.kind})" if h.kind else ""

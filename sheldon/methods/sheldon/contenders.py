@@ -94,6 +94,17 @@ def widen_mode(run: Any) -> str:
     return "evidence" if str(v).lower() == "evidence" else "small"
 
 
+def sets(run: Any) -> bool:
+    """`contender_sets`: a piece may be a set, a rule computed on the data that keeps many candidates;
+    a set is never final and is narrowed in later rounds like a range. Off: a set piece is a value."""
+    return bool(run.param("contender_sets", False))
+
+
+def _open_piece(h: Any) -> bool:
+    """A piece a later round must narrow: a range not yet fine enough, or any set."""
+    return (h.form == "range" and not h.precise) or h.form == "set"
+
+
 def kinds(run: Any) -> int:
     """`contender_kinds`: how many kinds of answer each group must span (0: off)."""
     return int(run.param("contender_kinds", 0) or 0)
@@ -194,7 +205,7 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
                                                          and run.round - s.reopened.get(g, -9) > 2)):
             groups.append(g)
         for h in live:
-            if h.form == "range" and not h.precise:
+            if _open_piece(h):
                 ranges.append(h.id)
                 if g not in groups:
                     groups.append(g)
@@ -264,7 +275,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
     groups, ranges = needed(run) if later else ([], [])
     ctx = dict(situation=run.situation(), later=later, pieces=render_pieces(run),
                observations=s.render_observations(), groups=", ".join(groups) or "none",
-               ranges=", ".join(ranges) or "none", kinds=kinds(run),
+               ranges=", ".join(ranges) or "none", kinds=kinds(run), sets=sets(run),
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)))
     schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
     return Step("contenders", ctx, schema, tool, "contenders",
@@ -277,6 +288,8 @@ def _piece(run: Any, group: str, statement: str, value: str, form: str, precise:
     h = s.add(statement, why, "", run.round)
     if h is None:
         return None
+    if form == "set" and not sets(run):
+        form = "value"
     h.group, h.subject, h.form, h.precise, h.kind = group, value.strip(), form, bool(precise), kind.strip()
     s.tested(h, run.round)
     return h
@@ -309,7 +322,7 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
             continue
         added.append(h.id)
         parent = s.hypotheses.get(_pid(p.narrows))
-        if parent is not None and parent.form == "range" and parent.status != SHELVED:
+        if parent is not None and parent.form in ("range", "set") and parent.status != SHELVED:
             narrowed.setdefault(parent.id, []).append(h.id)
     for pid, kids in narrowed.items():
         s.shelve(s.hypotheses[pid], f"narrowed into {', '.join(kids)}", r)
@@ -784,7 +797,7 @@ def settled(run: Any) -> bool:
         live = _live(run, g)
         if widen_mode(run) == "evidence" and g in s.reopen_now:  # the results went against its list
             return False
-        if len(live) != 1 or live[0].form == NONE_FORM or (live[0].form == "range" and not live[0].precise):
+        if len(live) != 1 or live[0].form == NONE_FORM or _open_piece(live[0]):
             return False
     return True
 

@@ -9,6 +9,9 @@ You list every answer this task could have, before anything is tested.
 - If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
 - Each piece is one short, self-contained statement naming one value (`value`), in the group it belongs to (`group`).
 - For an answer that is a number or a position, write the pieces in whichever form fits: positions found in the data (one piece per candidate position), a value together with the method that produces it (one piece per method), or ranges that together cover every possible value (mark `precise` on a range already as fine as the question asks).
+{% if sets %}
+- When the candidates are too many to name one by one, first compute on the data a rule that keeps only the ones that can fit, and write it as one piece with form `set`: the statement names the rule and the members it keeps. A set is never a final answer: a later round narrows it into named members.
+{% endif %}
 {% if kinds %}
 - Spread the net across kinds of answer, not only across members of one kind. In each group, list pieces of at least {{ kinds }} different kinds, with no kind holding more than half the pieces, and give each piece its kind in `kind`. The first strong signal in the data is one lead among several: also list kinds of answer that would explain the data another way.
 {% endif %}
@@ -29,5 +32,5 @@ You list every answer this task could have, before anything is tested.
 
 {{ observations }}
 
-Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.{% if widen == "evidence" %} In a group listed here because the results went against its named pieces, add pieces of kinds not yet listed that the findings leave open.{% elif widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
+Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. {% if sets %}For each range or set listed here, write finer ranges or the named members that cover it, each naming the range or set it narrows in `narrows`{% else %}For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`{% endif %}: {{ ranges }}.{% if widen == "evidence" %} In a group listed here because the results went against its named pieces, add pieces of kinds not yet listed that the findings leave open.{% elif widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
 {% endif %}
