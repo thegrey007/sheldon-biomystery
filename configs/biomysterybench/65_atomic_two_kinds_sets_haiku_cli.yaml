@@ -1,0 +1,7 @@
+# Config 61 (58a in the Claude CLI environment) with contender_sets (a candidate may be a set, a rule computed on the data that keeps many candidates; narrowed into named members later).
+# Each problem pairs with config 61 (exp250) at the same seed.
+extends: 61_atomic_two_kinds_haiku_cli.yaml
+tag: exp254
+notes: config 61 with contender_sets: true; 22 problems; 5 rounds.
+params:
+  contender_sets: true

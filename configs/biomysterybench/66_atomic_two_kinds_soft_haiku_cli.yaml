@@ -1,0 +1,7 @@
+# Config 61 (58a in the Claude CLI environment) with contender_soft (a robust rule_out multiplies a piece's weight by 1/4, a weaken by 2/3; dormant under 1/10 of the group leader, live again above it).
+# Each problem pairs with config 61 (exp250) at the same seed.
+extends: 61_atomic_two_kinds_haiku_cli.yaml
+tag: exp255
+notes: config 61 with contender_soft: true; 22 problems; 5 rounds.
+params:
+  contender_soft: true

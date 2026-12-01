@@ -1,0 +1,7 @@
+# Config 61 (58a in the Claude CLI environment) with pick_score: info (each test scored by the expected entropy drop of its groups' candidate odds).
+# Each problem pairs with config 61 (exp250) at the same seed.
+extends: 61_atomic_two_kinds_haiku_cli.yaml
+tag: exp253
+notes: config 61 with pick_score: info; 22 problems; 5 rounds.
+params:
+  pick_score: info
