@@ -29,5 +29,13 @@ You list every answer this task could have, before anything is tested.
 
 {{ observations }}
 
+{% if widen == "bayes" %}
+**Tests run**
+
+{{ tests }}
+
+The tests so far make it likely that the answer for these groups is not among their listed pieces: {{ groups }}. Bring back or add at most {{ widen_k }} pieces in all, the ones that fit every test run best: removed pieces by id in `bring_back`, new pieces in `pieces`, each new piece with the tests or observations that point to it in `why`. Each of these groups then starts again: every piece listed in it starts with an equal chance, and only tests run from now on count. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.
+{% else %}
 Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.{% if widen == "evidence" %} In a group listed here because the results went against its named pieces, add pieces of kinds not yet listed that the findings leave open.{% elif widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
+{% endif %}
 {% endif %}

@@ -1,0 +1,14 @@
+# 60c: config 60a with "none of these" back and a Bayes widen:
+#   contender_none: true     each group has a "none of these" piece (never pruned, never settles)
+#   contender_widen: bayes   when "none of these" holds bayes_widen_at (50%) of a group's chance,
+#                            the next round's list step brings back removed pieces or adds new ones
+#                            (bayes_widen_k = 5 in all) given every test run; the group then
+#                            restarts: every live piece at an equal chance, only new tests count
+extends: 60a_bayes_prune.yaml
+tag: bmb-e-atests-bayes-widen
+notes: Config 60a + "none of these" + widen at 50% none chance (bring back or add up to 5, restart at equal chances); 5 rounds.
+params:
+  contender_none: true
+  contender_widen: bayes
+  bayes_widen_at: 0.5
+  bayes_widen_k: 5

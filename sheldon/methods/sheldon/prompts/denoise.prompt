@@ -15,12 +15,19 @@ You are checking measurements, not answering the question. You will not be told 
 5. **Technical explanation.** Could depth, batch, missingness, file format or a processing step produce it? Test whether it persists after accounting for that factor. Never exclude data on a technical explanation you have not tested.
 6. **Detection floor** (only if the observation has a measured size): is the effect above what this measurement can resolve?
 
+{% if bayes %}
+7. **Reruns** (only for an observation from a test, shown with its question, method and rule conditions): rerun the test's method {{ reruns }} times. Mix resampled data (draw the samples, replicates or items again at random, with replacement) and other defensible analysis choices (normalization, pseudocount, cut-off, aggregation). Use one script that prints each rerun's value on its own line. For each rerun, say which rule's condition its value meets.
+
+{% endif %}
 Not every check applies to every observation; say which ones you ran. A check you could not run does not change the tier; name it in `not_established`. You have about {{ steps }} commands for all of them together: check the observations in the order listed, the first ones matter most, and share a command between observations when one serves several.
 
 ## The observations
 
 {% for o in findings %}
 - [{{ o.id }}] {{ o.content }}  (reported from retrievals: {{ o.sources | join(", ") or "-" }})
+{% if o.test %}
+  - Test {{ o.test.id }}: {{ o.test.question }} Method: {{ o.test.method }} Reported answer: {{ o.test.answer }} (rule {{ o.test.rule }}). Rule conditions: {{ o.test.conditions }}
+{% endif %}
 {% endfor %}
 
 ## What to submit
@@ -40,5 +47,8 @@ Call `submit_denoise` once, with one entry in `findings` per observation above, 
 - `not_established`: what this observation does not show, even if the statement is true.
 - `checks`: each check you ran, and what it found, with the numbers.
 - `sources`: the retrieval ids of the commands you ran in this step that the statement rests on.
+{% if bayes %}
+- `reruns`: for an observation from a test, one entry per rerun ({{ reruns }} in all): what it changed (`variant`), the value it printed, exactly as printed (`value`), and the id of the rule whose condition that value meets (`rule`, or none).
+{% endif %}
 
 Every number you write in `statement` must appear in the output of a command you ran in this step. A statement with numbers no command of yours printed is recorded as unconfirmed.

@@ -1,0 +1,31 @@
+# 60a: config 59a's tests (yes/no + category, 9 written / up to 5 run, widen off) with Bayesian
+# chances in place of strikes:
+#   contender_update: bayes  every live piece has a chance; each checked answer multiplies it by
+#                            the piece's likelihood (rule weights 1 / bayes_weaken / bayes_rule_out,
+#                            divided by their sum over the test's outcomes), blended with a coin
+#                            flip by the test's reliability r, then rescaled; near-copies (same
+#                            `measures`) count once
+#   reliability              denoise reruns each test's method bayes_reruns times (resamples and
+#                            other defensible analysis choices); r = the share landing on the
+#                            fired rule with a printed value, rescaled so chance agreement is 0;
+#                            an artifact tier is 0
+#   pick_score: info         the tests with the largest expected information gain
+#   bayes_weaken: 0.7        tuned on recorded runs (analysis/contender_explainer/tune_bayes.py: train
+#                            hb048, recx4, hb041, recsvh; held out hb028, hb003); rule_out 0.05
+#   bayes_prune: 0.05        a piece at 20x below its group's leader is removed
+#   bayes_settle: 0.9        stop when every leader holds 90%
+#   contender_none: false    no "none of these" piece
+extends: 59a_net_two_kinds.yaml
+tag: bmb-e-atests-bayes-prune
+notes: Config 59a's tests with Bayesian chances, rerun-agreement reliability, info-gain pick, prune at 20x below the leader, no "none of these"; 5 rounds.
+params:
+  contender_update: bayes
+  net_strikes: false
+  pick_score: info
+  contender_none: false
+  bayes_weaken: 0.7
+  bayes_rule_out: 0.05
+  bayes_reruns: 10
+  bayes_prune: 0.05
+  bayes_settle: 0.9
+  denoise_probe_calls: 20

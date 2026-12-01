@@ -34,7 +34,10 @@ def _draft(q, rules=None, method=None, **kw):
 
 
 def _form(*tests):
-    return AtomicTestsOut(tests=list(tests))
+    from sheldon.methods.sheldon.schemas import AtomicTestsNetOut  # noqa: PLC0415
+
+    net = any(isinstance(t, dict) and "measures" in t for t in tests)
+    return (AtomicTestsNetOut if net else AtomicTestsOut)(tests=list(tests))
 
 
 def _write(run, *tests):
@@ -545,3 +548,115 @@ def test_configs_58():
         assert c.params["pick_score"] == "survive" and c.params["test_guidance"] and c.params["n_tests"] == 9
         assert c.params["contender_k"] == 5 and len(c.tasks.split(",")) == 6 and c.max_rounds == 5
     assert a.tag != b.tag
+
+
+# ---- net_strikes ----
+
+def _mark(run, measures, hit, kept_by_other, q=None):
+    """A robust two-outcome test whose first outcome weakens `hit` and whose second would rule out
+    `kept_by_other`; the first outcome comes up."""
+    [t] = _write(run, _draft(q or f"is {measures} high?", [{"when": "high", "weaken": hit},
+                                                           {"when": "low", "rule_out": kept_by_other}],
+                             method=f"measure {measures} {len(run.state.atests)}", measures=measures))
+    _answer(run, t, "high", "r1")
+    ct.whittle(run)
+    return t
+
+
+def test_support_is_recorded_from_robust_answers_only_once_per_test():
+    run = _at(net_strikes=True)
+    p, none = _pool(run, 3)
+    [t] = _write(run, _draft("high or low?", [{"when": "high", "weaken": [p[0]]},
+                                              {"when": "low", "rule_out": [p[1]], "weaken": [p[2]]}], measures="level"))
+    _answer(run, t, "high", "r1")
+    ct.whittle(run)
+    H = run.state.hypotheses
+    assert H[p[1]].support == {t.id: 1.0} and H[p[2]].support == {t.id: 0.5}  # ruled out vs weakened elsewhere
+    assert H[none].support == {} and H[p[0]].strikes == [t.id]  # never at risk / struck
+    ct.whittle(run)  # applied once
+    assert H[p[1]].support == {t.id: 1.0}
+    run2 = _at(net_strikes=True)
+    q, _ = _pool(run2, 3)
+    [u] = _write(run2, _draft("high or low?", [{"when": "high", "weaken": [q[0]]}, {"when": "low", "rule_out": [q[1]]}],
+                              measures="level"))
+    _answer(run2, u, "high", "r1", tier="fragile")
+    ct.whittle(run2)
+    assert not run2.state.hypotheses[q[1]].support and not run2.state.hypotheses[q[0]].strikes
+
+
+def test_strikes_minus_support_decides_and_a_rule_out_still_removes():
+    run = _at(net_strikes=True)
+    p, none = _pool(run, 3)
+    H = run.state.hypotheses
+    _mark(run, "backing quantity", [p[1]], [p[0]])  # p0 gets support 1
+    assert sum(H[p[0]].support.values()) == 1
+    _mark(run, "first quantity", [p[0]], [p[1]])
+    _mark(run, "second quantity", [p[0]], [p[1]])
+    assert len(H[p[0]].strikes) == 2 and H[p[0]].status != SHELVED  # 2 - 1 = 1: kept
+    _mark(run, "third quantity", [p[0]], [p[1]])
+    assert H[p[0]].status == SHELVED and "support 1" in H[p[0]].reason  # 3 - 1 = 2: crossed off
+    [t] = _write(run, _draft("is it there?", [{"when": "yes", "rule_out": [p[2]]}, {"when": "no", "weaken": [none]}],
+                             measures="presence"))
+    H[p[2]].support["tx"] = 5.0
+    _answer(run, t, "yes", "r1")
+    ct.whittle(run)
+    assert H[p[2]].status == SHELVED  # support never stops a rule-out
+
+
+def test_one_strike_per_measurement():
+    run = _at(net_strikes=True)
+    p, none = _pool(run, 3)
+    H = run.state.hypotheses
+    _mark(run, "ratio of knockout to control", [p[0]], [p[1]])
+    _mark(run, "ratio of knockout to control", [p[0]], [p[1]])  # same measurement: does not count
+    assert len(H[p[0]].strikes) == 1 and H[p[0]].status != SHELVED
+    assert any(k == "contenders.same_measure" for k, _ in run.events)
+    assert len(H[p[1]].support) == 1  # the support from the copy does not count either
+    _mark(run, "share of ids in a range", [p[0]], [p[1]])  # a different measurement does
+    assert H[p[0]].status == SHELVED
+    assert at.same_measure("knockout control ratio gene", "knockout control ratio gene")
+    assert not at.same_measure("knockout control ratio gene", "absolute drop raw counts")
+
+
+def test_net_strikes_off_keeps_two_strikes_and_no_support():
+    run = _at()
+    p, none = _pool(run, 3)
+    H = run.state.hypotheses
+    _mark(run, "backing quantity", [p[1]], [p[0]])
+    _mark(run, "first quantity", [p[0]], [p[1]])
+    _mark(run, "first quantity", [p[0]], [p[1]])
+    assert not H[p[0]].support and H[p[0]].status == SHELVED  # today's rule: any 2 strikes
+
+
+def test_measures_field_schema_prompt_and_soft_check():
+    run = _at(net_strikes=True)
+    p, none = _pool(run, 3)
+    step = at.tests_step(run)
+    assert step.schema.__name__ == "AtomicTestsNetOut"
+    assert "`measures`" in render("tests", **step.context).system
+    msg = at._need_tests(run)(AtomicTestsOut.model_validate({"tests": [
+        {"question": "q?", "method": "m", "rules": [{"when": "a", "rule_out": [p[0]]}, {"when": "b", "weaken": [p[1]]}]}]}))
+    assert msg and "name no measurement" in msg
+    off = _at()
+    _pool(off, 3)
+    s2 = at.tests_step(off)
+    assert s2.schema.__name__ == "AtomicTestsOut" and "`measures`" not in render("tests", **s2.context).system
+    [t] = _write(run, _draft("q?", [{"when": "a", "rule_out": [p[0]]}, {"when": "b", "weaken": [p[1]]}], measures="a level"))
+    back = State.restore(json.loads(json.dumps(run.state.snapshot())))
+    assert back.atests[t.id].measures == "a level"
+
+
+def test_support_survives_a_snapshot_and_config_59():
+    from sheldon.core.config import Config  # noqa: PLC0415
+
+    run = _at(net_strikes=True)
+    p, none = _pool(run, 3)
+    _mark(run, "backing quantity", [p[1]], [p[0]])
+    back = State.restore(json.loads(json.dumps(run.state.snapshot())))
+    assert back.hypotheses[p[0]].support == run.state.hypotheses[p[0]].support and back.hypotheses[p[0]].measured
+    cfg = Config.load(Path(__file__).resolve().parents[1] / "configs/biomysterybench/59a_net_two_kinds.yaml")
+    assert cfg.params["net_strikes"] is True and cfg.params["contender_widen"] is False
+    assert cfg.params["test_kinds"] == ["yes/no", "category"] and cfg.params["pick_score"] == "survive"
+    b = Config.load(Path(__file__).resolve().parents[1] / "configs/biomysterybench/59b_net_with_number.yaml")
+    assert b.params["test_kinds"] == ["yes/no", "category", "number"] and b.params["net_strikes"] is True
+    assert b.params["contender_widen"] is False and b.tag != cfg.tag

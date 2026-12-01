@@ -1,0 +1,298 @@
+"""`contender_update: bayes` (with `atomic_tests`): every live piece carries a chance of being its
+group's answer, and each checked test answer moves the chances instead of striking pieces.
+
+    prior        equal over each group's live pieces
+    likelihood   per test and piece, a weight per outcome (rule): 1 if the rule keeps the piece,
+                 `bayes_weaken` if it weakens it, `bayes_rule_out` if it rules it out; divided by
+                 the piece's weights summed over the test's outcomes, so a piece every outcome
+                 keeps gets 1/K (no change) and one that bet on the outcome that came up gains
+    reliability  r from the denoise check's reruns of the method (`denoise.apply_check`): the share
+                 of `bayes_reruns` reruns that landed on the fired rule with a printed value,
+                 rescaled so chance agreement (1/K) is 0; an artifact tier is 0
+    noise        L' = r * L + (1 - r) / K: r = 0 moves nothing
+    near-copies  tests whose `measures` match (`atomic_tests.same_measure`) form one cluster that
+                 contributes the geometric mean of its tests' L'
+    chance       prior x product over clusters, rescaled within each group's live pieces
+
+The chances are recomputed from the tests each time; nothing is stored but each test's r.
+`bayes_prune` > 0 removes a piece whose chance falls below that fraction of its group's leader
+(never the leader, never "none of these"). `bayes_settle`: a run settles when every group's leader
+holds that chance and is not "none of these". `pick_score: info` picks the tests with the largest
+expected information gain. `contender_widen: bayes` reopens a group whose "none of these" holds
+`bayes_widen_at` or more; its list then restarts at equal chances (`State.restart`).
+
+No prompt text here gives a worked example from any domain.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from sheldon.methods.sheldon import contenders as ct
+
+
+def on(run: Any) -> bool:
+    return str(run.param("contender_update", "strikes")).lower() == "bayes"
+
+
+def _weights(run: Any) -> tuple[float, float]:
+    return float(run.param("bayes_weaken", 0.35)), float(run.param("bayes_rule_out", 0.05))
+
+
+def likelihood(t: Any, p: str, wk: float, wo: float) -> dict[str, float]:
+    """L(outcome | p) for each rule of `t`: the rule's weight for `p` over the sum of its weights."""
+    w = {r["id"]: wo if p in r["rule_out"] else wk if p in r["weaken"] else 1.0 for r in t.rules}
+    tot = sum(w.values()) or 1.0
+    return {k: v / tot for k, v in w.items()}
+
+
+def blended(t: Any, p: str, r: float, wk: float, wo: float) -> dict[str, float]:
+    """L'(outcome | p) = r * L + (1 - r) / K."""
+    k = len(t.rules) or 1
+    return {o: r * v + (1 - r) / k for o, v in likelihood(t, p, wk, wo).items()}
+
+
+def reliability_of(share: float, k: int) -> float:
+    """Rerun agreement rescaled so chance agreement (1/K) is 0 and full agreement is 1."""
+    if k < 2:
+        return 0.0
+    return max(0.0, (share - 1 / k) / (1 - 1 / k))
+
+
+def rules_of(t: Any) -> list[dict[str, Any]]:
+    """The rules a test's answer is read by: the judge's table under `rule_judge: rewrite`."""
+    return t.judged_rules or t.rules
+
+
+def effective_log(t: Any, p: str, wk: float, wo: float) -> float:
+    """log L'(fired | p) for the update: the judged rules if any; under `rule_judge: dials` each
+    candidate's push away from no information (1/K) times the dial of its side."""
+    view = t if not t.judged_rules else _View(t)
+    k = len(view.rules) or 1
+    lp = math.log(blended(view, p, t.reliability, wk, wo)[t.fired])
+    delta = lp - math.log(1 / k)
+    dial = t.dial_for if delta > 0 else t.dial_against
+    return math.log(1 / k) + dial * delta
+
+
+ROW_VALUES = (1.0, 0.7, 0.05)
+
+
+def row_mode(run: Any) -> bool:
+    """`bayes_score: row`: after a test runs, only the row of the answer that came up is used, its
+    numbers applied directly (default `share`: every answer's weights, then each candidate's share)."""
+    return str(run.param("bayes_score", "share")) == "row"
+
+
+def share_row_mode(run: Any) -> bool:
+    """`bayes_score: share_row`: the update comes from the whole table (each candidate's share for the
+    answer that came up), shown to the judge as one row scaled so the best-fitting candidate is 1."""
+    return str(run.param("bayes_score", "share")) == "share_row"
+
+
+def share_row(t: Any, live: list[str], wk: float, wo: float) -> tuple[dict[str, float], float]:
+    """The table's row for the answer that came up: each candidate's share over the max share, and the max."""
+    ls = {p: likelihood(t, p, wk, wo)[t.fired] for p in live}
+    top = max(ls.values()) if ls else 1.0
+    return ({p: (v / top if top > 0 else 1.0) for p, v in ls.items()}, top)
+
+
+def given_row(run: Any, t: Any, live: list[str]) -> dict[str, float]:
+    """The row the judge is shown: the table-derived row under share_row, else the writer's row."""
+    wk, wo = _weights(run)
+    return share_row(t, live, wk, wo)[0] if share_row_mode(run) else writer_row(t, live, wk, wo)
+
+
+def share_row_logs(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float]:
+    """log L' per candidate under share_row: r * w * top + (1 - r) / K, with w the judge's row if it
+    edited one, else the table's row (so a kept row scores exactly like `share`)."""
+    row, top = share_row(t, live, wk, wo)
+    k, r = len(t.rules) or 1, t.reliability
+    return {p: math.log(r * (t.judged_row.get(p, 1.0) if t.judged_row else row[p]) * top + (1 - r) / k)
+            for p in live}
+
+
+def snap(w: float) -> float:
+    """A judged row number, snapped to 1 / 0.7 / 0.05 (0 reads as 0.05)."""
+    return min(ROW_VALUES, key=lambda v: abs(v - max(float(w), 0.05)))
+
+
+def row_weight(t: Any, p: str, wk: float, wo: float) -> float:
+    """Candidate p's number in the row of the answer that came up: the judge's edited row if any
+    (an unlisted candidate is 1), else the writer's rule (keep 1, weaken wk, rule out wo)."""
+    if t.judged_row:
+        return t.judged_row.get(p, 1.0)
+    rule = next((r for r in t.rules if r["id"] == t.fired), None)
+    if rule is None:
+        return 1.0
+    return wo if p in rule["rule_out"] else wk if p in rule["weaken"] else 1.0
+
+
+def writer_row(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float]:
+    rule = next((r for r in t.rules if r["id"] == t.fired), None)
+    return {p: (wo if rule and p in rule["rule_out"] else wk if rule and p in rule["weaken"] else 1.0) for p in live}
+
+
+def row_log(t: Any, p: str, wk: float, wo: float) -> float:
+    """log of r * w + (1 - r): the row number softened by the reruns' reliability."""
+    r = t.reliability
+    return math.log(r * row_weight(t, p, wk, wo) + (1 - r))
+
+
+class _View:
+    """A test read by its judged rule table."""
+
+    def __init__(self, t: Any) -> None:
+        self.rules, self.fired, self.id = t.judged_rules, t.fired, t.id
+
+
+def counted(run: Any) -> list[Any]:
+    """Tests whose answer moves the chances: a rule fired and the check gave a reliability > 0."""
+    return [t for t in run.state.atests.values()
+            if t.status == "done" and t.fired and t.reliability > 0 and len(t.rules) >= 2
+            and any(r["id"] == t.fired for r in t.rules)]
+
+
+def _clusters(tests: list[Any]) -> list[list[Any]]:
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+
+    out: list[tuple[str, list[Any]]] = []
+    for t in tests:
+        key = at.measure_key(t)
+        for k, members in out:
+            if at.same_measure(k, key):
+                members.append(t)
+                break
+        else:
+            out.append((key, [t]))
+    return [m for _, m in out]
+
+
+def chances(run: Any) -> dict[str, float]:
+    """Each live piece's chance of being its group's answer, from every counted test (from the
+    group's restart round on)."""
+    s, (wk, wo) = run.state, _weights(run)
+    clusters = _clusters(counted(run))
+    out: dict[str, float] = {}
+    for g in s.groups:
+        live = [h.id for h in ct._live(run, g)]
+        if not live:
+            continue
+        since = s.restart.get(g, 0)
+        logp = dict.fromkeys(live, 0.0)
+        for members in clusters:
+            ts = [t for t in members if int(t.round) >= since]
+            if not ts:
+                continue
+            if share_row_mode(run):
+                logs = [share_row_logs(t, live, wk, wo) for t in ts]
+                for p in live:
+                    logp[p] += sum(lg[p] for lg in logs) / len(ts)
+                continue
+            for p in live:
+                score = row_log if row_mode(run) else effective_log
+                logp[p] += sum(score(t, p, wk, wo) for t in ts) / len(ts)
+        top = max(logp.values())
+        e = {p: math.exp(v - top) for p, v in logp.items()}
+        tot = sum(e.values())
+        out |= {p: v / tot for p, v in e.items()}
+    return out
+
+
+def _leader(run: Any, g: str, ch: dict[str, float]) -> Any:
+    live = ct._live(run, g)
+    return max(live, key=lambda h: ch.get(h.id, 0.0)) if live else None
+
+
+def prune(run: Any) -> list[str]:
+    """`bayes_prune` > 0: remove each live piece whose chance is below that fraction of its group's
+    leader; never the leader and never "none of these"."""
+    frac = float(run.param("bayes_prune", 0.0) or 0.0)
+    if frac <= 0:
+        return []
+    s, ch, removed = run.state, chances(run), []
+    for g in s.groups:
+        lead = _leader(run, g, ch)
+        if lead is None:
+            continue
+        top = ch.get(lead.id, 0.0)
+        for h in ct._live(run, g):
+            if h is lead or h.form == ct.NONE_FORM or ch.get(h.id, 0.0) >= frac * top:
+                continue
+            against = [t.observation for t in counted(run) if t.observation and any(
+                r["id"] == t.fired and (h.id in r["rule_out"] or h.id in r["weaken"]) for r in rules_of(t))]
+            s.reject(h, against, f"chance {ch.get(h.id, 0.0):.3f} fell below {frac:g} x the leader "
+                                 f"{lead.subject or lead.id} ({top:.3f})", run.round)
+            removed.append(h.id)
+            run.ctx.trace.log("bayes.prune", round=run.round, group=g, piece=h.id,
+                              chance=round(ch.get(h.id, 0.0), 4), leader=lead.id, leader_chance=round(top, 4))
+    return removed
+
+
+def widen(run: Any) -> list[str]:
+    """`contender_widen: bayes`: mark each group whose "none of these" holds `bayes_widen_at` or
+    more to reopen next round."""
+    if ct.widen_mode(run) != "bayes":
+        return []
+    s, ch, at = run.state, chances(run), float(run.param("bayes_widen_at", 0.5))
+    marked = []
+    for g in s.groups:
+        nones = [h.id for h in ct._live(run, g) if h.form == ct.NONE_FORM]
+        share = sum(ch.get(n, 0.0) for n in nones)
+        if nones and share >= at:
+            s.reopen_now.add(g)
+            marked.append(g)
+            run.ctx.trace.log("bayes.widen", round=run.round, group=g, none_chance=round(share, 4), at=at)
+    return marked
+
+
+def settled(run: Any) -> bool:
+    s, ch, at = run.state, chances(run), float(run.param("bayes_settle", 0.9))
+    for g in s.groups:
+        lead = _leader(run, g, ch)
+        if lead is None or lead.form == ct.NONE_FORM or ch.get(lead.id, 0.0) < at or g in s.reopen_now:
+            return False
+        if lead.form == "range" and not lead.precise:
+            return False
+    return bool(s.groups)
+
+
+def expected_r(run: Any) -> float:
+    """The mean reliability of this run's checked tests, or `bayes_expect_r` before any."""
+    rs = [t.reliability for t in run.state.atests.values() if t.reliability >= 0]
+    return sum(rs) / len(rs) if rs else float(run.param("bayes_expect_r", 0.8))
+
+
+def _entropy(ps: list[float]) -> float:
+    return -sum(p * math.log(p) for p in ps if p > 0)
+
+
+def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
+    """Expected drop in the entropy of the chances from running `t` (reliability r), summed over the
+    groups its rules name."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+
+    wk, wo = _weights(run)
+    gain = 0.0
+    for g in at._groups_of(run, t):
+        live = [h.id for h in ct._live(run, g)]
+        tot = sum(ch.get(p, 0.0) for p in live)
+        if not live or tot <= 0:
+            continue
+        pi = {p: ch.get(p, 0.0) / tot for p in live}
+        lk = {p: blended(t, p, r, wk, wo) for p in live}
+        after = 0.0
+        for rule in t.rules:
+            o = rule["id"]
+            po = sum(pi[p] * lk[p][o] for p in live)
+            if po > 0:
+                after += po * _entropy([pi[p] * lk[p][o] / po for p in live])
+        gain += _entropy(list(pi.values())) - after
+    return gain
+
+
+def snapshot(run: Any) -> dict[str, dict[str, float]]:
+    """The chances by group, rounded, for the trace."""
+    ch = chances(run)
+    return {g: {h.id: round(ch.get(h.id, 0.0), 4) for h in ct._live(run, g)} for g in run.state.groups}

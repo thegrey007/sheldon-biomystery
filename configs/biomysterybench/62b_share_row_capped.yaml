@@ -1,0 +1,13 @@
+# 62b: config 61's loop, judge and finalize, but scored from the whole table as in 60d:
+#   bayes_score: share_row  each candidate's update comes from its share of the table for the answer that
+#                           came up; the judge is shown that as one row scaled so the best-fitting
+#                           candidate is 1 (a kept row scores exactly as 60d's share scoring)
+#   judge_cap: 0.25         each judged number stays within 25% of the computed row (neutral uncapped);
+#                           unlisted candidates keep their number
+# The test writer is back to 60d's instructions (rows mark who an answer contradicts).
+extends: 61_finalize_contenders.yaml
+tag: bmb-e-atests-final-b
+notes: Config 61 with whole-table scoring shown to the judge as a row, judge edits capped at 25% (neutral uncapped); 5 rounds.
+params:
+  bayes_score: share_row
+  judge_cap: 0.25

@@ -1,0 +1,6 @@
+# 59b: config 59a with single-number tests allowed too (as 58b vs 58a).
+extends: 59a_net_two_kinds.yaml
+tag: bmb-e-atests-net-with-number
+notes: Config 59a + test_kinds [yes/no, category, number]; 5 rounds.
+params:
+  test_kinds: [yes/no, category, number]

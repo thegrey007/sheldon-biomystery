@@ -81,6 +81,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .chip.cut{background:var(--bad);color:#fff;border-color:var(--bad)}
 .chip.t{background:var(--okbg);border-color:var(--ok)} .chip.f{background:var(--badbg);border-color:var(--bad)} .chip.n{background:var(--chip);color:var(--mut)}
 .chip.lean{border-style:dashed}
+.chip.pb{color:var(--fg)} .chip.pb b{font-weight:600;margin-left:4px}
+.chip.gold{box-shadow:0 0 0 2px var(--acc) inset}
+.steps2{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ramp{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--bad),var(--panel) 50%,var(--ok));border:1px solid var(--line);width:180px}
 .chip.miss{background:var(--warnbg);border-color:var(--warn)}
 .claim{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:5px;font-size:13px;background:var(--panel)}
 .claim .k{font:500 10.5px var(--f-mono);text-transform:uppercase;color:var(--mut);letter-spacing:.05em}
@@ -120,8 +124,8 @@ input[type=range]{accent-color:var(--acc);width:180px}
 <div class="wrap">
   <header>
     <h1>Contender Loop Design</h1>
-    <p class="sub" id="sub">How the loop finds an answer: list every candidate, test yes/no claims, cross candidates off. Click a step to see what it does on a real run.</p>
-    <nav class="ptabs" role="tablist"><button class="ptab" role="tab" id="tHow">How it works</button><button class="ptab" role="tab" id="tRes">Results</button><button class="ptab" role="tab" id="tRes2">Results 2</button></nav>
+    <p class="sub" id="sub">How the loop finds an answer (config 61): list every candidate, test yes/no and category questions about the data, re-check each answer, let a judge read what it really implies, and move each candidate's chance. Click a step; one made-up example runs through every step.</p>
+    <nav class="ptabs" role="tablist"><button class="ptab" role="tab" id="tHow">How it works</button><button class="ptab" role="tab" id="tRes">Results</button><button class="ptab" role="tab" id="tRes2">Results 2</button><button class="ptab" role="tab" id="tRes3">Results 3</button></nav>
   </header>
 
   <section class="panel" style="gap:6px" id="howbar">
@@ -140,27 +144,26 @@ const D=JSON.parse(document.getElementById("data").textContent);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const cut=(s,n)=>{s=String(s||"");return s.length>n?s.slice(0,n)+"…":s};
-const H=D.hb041, C=Object.fromEntries(H.claims.map(c=>[c.id,c]));
-const PIECES=H.pieces, GOLD="tomato";
-
+/* ---------- HOW IT WORKS (config 61), one made-up example throughout ---------- */
 const STEPS=[
-  {id:"blanks",label:"Blanks",d:"what the answer must name",who:"i",w:"idea"},
   {id:"list",label:"List candidates",d:"every possible answer per blank",who:"m",w:"model"},
-  {id:"claims",label:"Write claims",d:"yes/no facts + what each candidate expects",who:"m",w:"model"},
-  {id:"pick",label:"Pick",d:"choose the 8 claims that cross off the most",who:"c",w:"code"},
-  {id:"test",label:"Test",d:"run each claim, blind to the candidates",who:"m",w:"model"},
-  {id:"denoise",label:"Denoise",d:"re-check: is the result robust?",who:"m",w:"model"},
-  {id:"whittle",label:"Cross off",d:"robust results remove candidates",who:"c",w:"code"},
-  {id:"stop",label:"Stop",d:"one candidate left per blank",who:"c",w:"code"},
+  {id:"write",label:"Write tests",d:"9 yes/no or category questions, a row per answer",who:"m",w:"model"},
+  {id:"pick",label:"Pick",d:"up to 5 with the most expected information",who:"c",w:"code"},
+  {id:"test",label:"Test",d:"run each, blind to the candidates",who:"m",w:"model"},
+  {id:"denoise",label:"Denoise",d:"re-check + 10 reruns → reliability",who:"m",w:"model"},
+  {id:"judge",label:"Judge",d:"keep or edit the row that came up",who:"m",w:"model"},
+  {id:"update",label:"Update chances",d:"multiply by the row, rescale",who:"c",w:"code"},
+  {id:"stop",label:"Prune & stop",d:"drop 20× behind; stop at 90% or 5 rounds",who:"c",w:"code"},
+  {id:"final",label:"Finalize",d:"follow the chances, leader first",who:"m",w:"model"},
 ];
 const THREADS=[
-  {id:"grades",label:"Grade scale (strong / lean)",uses:["claims","pick","whittle"]},
-  {id:"odds",label:"Odds of each result",uses:["pick"]},
-  {id:"settings",label:"Settings of the current config",uses:[]},
+  {id:"row",label:"The row: 1 / 0.7 / 0.05",uses:["write","judge","update"]},
+  {id:"rel",label:"Reliability from reruns",uses:["denoise","update"]},
+  {id:"settings",label:"Settings (config 61)",uses:[]},
 ];
-const HOW=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)], IDS=[...HOW,"results","results2"];
-let lastHow="blanks";
-let cur="blanks";
+const HOW=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)], IDS=[...HOW,"results","results2","results3"];
+let lastHow="list";
+let cur="list";
 
 function drawBar(){
   const th=THREADS.find(t=>t.id===cur);
@@ -169,312 +172,257 @@ function drawBar(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
   const i=HOW.indexOf(cur);$("#prev").disabled=i<=0;$("#next").disabled=i===HOW.length-1;
 }
-function where(hits){return `<div class="where">Where it happens:${STEPS.map(s=>`<i class="${hits.includes(s.id)?"hit":""}">${s.label}</i>`).join("")}</div>`}
-function pool(state){ // state: {gone:[], cut:[], tag:{piece:cls}}
-  return `<div class="grid">${PIECES.map(p=>{let c="chip";if(p===GOLD)c+=" gold";if(state.gone&&state.gone.includes(p))c+=" gone";if(state.cut&&state.cut.includes(p))c+=" cut";if(state.tag&&state.tag[p])c+=" "+state.tag[p];return `<span class="chip ${c.slice(5)}">${esc(p)}</span>`}).join("")}</div>`}
 function tabs(name,opts,sel){return `<div class="tabs" role="group">${opts.map(([k,l])=>`<button class="btn" data-${name}="${k}" aria-pressed="${k===sel}">${l}</button>`).join("")}</div>`}
 const realTag=`<span class="tag real">real run</span>`, toyTag=`<span class="tag toy">made-up example</span>`;
-const side=e=>String(e).endsWith("true")?"true":String(e).endsWith("false")?"false":"";
-const lvl=e=>!side(e)?"":String(e).startsWith("lean")||String(e).startsWith("likely")?"lean":"strong";
 
-/* ---------- BLANKS ---------- */
-const TOY_BLANKS={
-  one:{q:null},
-  two:{q:"Which drug was the patient given, and at what dose?",blanks:[["drug",["ibuprofen","naproxen","aspirin","…"]],["dose",["low","standard","high","…"]]],join:"drug at dose",note:"Two blanks. Drugs only compete with drugs, doses only with doses. The answer joins one survivor from each."},
-  three:{q:"Which gene was knocked down, in which cell line, and which pathway went up as a result?",blanks:[["gene",["MBNL1","SRSF1","QKI","…"]],["cell line",["K562","HepG2","HeLa","…"]],["pathway",["splicing","hypoxia","apoptosis","…"]]],join:"gene in cell line; pathway up",note:"Three blanks, three separate candidate lists. A claim can speak about one blank or several."},
-  tmpl:{q:"Which tissue did each of samples S1, S2 and S3 come from?",blanks:[["tissue of S1",["liver","heart","brain","muscle"]],["tissue of S2",["liver","heart","brain","muscle"]],["tissue of S3",["liver","heart","brain","muscle"]]],join:"S1 = …, S2 = …, S3 = …",note:"A template: one list of values (tissues) copied into one blank per item (sample). The model writes the list once; code makes the three blanks."},
+// ---- the made-up example ----
+const EX={
+  task:"Which fruit was this methylation sample taken from?",
+  blank:"the fruit",
+  cands:["tomato","pepper","apple","grape","banana"],
+  answer:"tomato",
 };
-let blankSel="one", blankTask="hb041";
-function pBlanks(){
-  const real=D.blanks;
-  const t=real.find(b=>b.task===blankTask);
-  let ex;
-  if(blankSel==="one"){
-    ex=`<div class="box real">${realTag}<p class="q">${esc(t.question.split(". The candidate list")[0])}</p>
-      <div class="blanks">${t.groups.map(g=>`<div class="blank"><b>${esc(g.name)}</b><span class="cap">${g.n} candidates listed</span></div>`).join("")}</div>
-      <p class="cap">The model names the blank and says what it holds: “${esc(cut(t.groups[0].means,120))}”.</p></div>
-      <div class="box"><h3>All six tasks have one blank</h3><div class="tbl"><table><thead><tr><th>Task</th><th>Question</th><th>Blank</th><th>Candidates</th></tr></thead><tbody>
-      ${real.map(b=>`<tr class="click${b.task===blankTask?" sel":""}" data-bt="${b.task}"><td class="mono">${b.task}</td><td>${esc(cut(b.question.split(". The candidate list")[0],90))}</td><td>${esc(b.groups.map(g=>g.name).join(", "))}</td><td class="n">${b.groups.map(g=>g.n).join(", ")}</td></tr>`).join("")}
-      </tbody></table></div><p class="cap">Click a row to see its blank. Candidate counts include ones added in later rounds.</p></div>`;
-  }else{
-    const x=TOY_BLANKS[blankSel];
-    ex=`<div class="box toy">${toyTag}<p class="q">${esc(x.q)}</p>
-      <div class="blanks">${x.blanks.map(([n,v],i)=>`${i?'<span class="join">+</span>':""}<div class="blank"><b>${esc(n)}</b><div class="grid">${v.map(c=>`<span class="chip">${esc(c)}</span>`).join("")}</div></div>`).join("")}</div>
-      <p class="cap">Answer = <span class="mono">${esc(x.join)}</span>. ${x.note}</p></div>`;
+// Each test: question, kind, method, rules per answer (rows: candidate -> 1 / 0.7 / 0.05, unnamed = 1),
+// the answer that came up, the check, reruns, the judge's verdict, and (optional) the judge's row.
+const TX=[
+  {id:"t1",round:1,q:"Do most of the gene IDs belong to the nightshade family (Solanaceae)?",kind:"yes/no",
+   method:"Look up each gene ID's species in NCBI Gene and count the Solanaceae share.",
+   rules:{"yes":{apple:0.05,grape:0.05,banana:0.05},"no":{tomato:0.05,pepper:0.05}},
+   came:"yes",tier:"robust",held:"5,157 of 5,157 gene IDs resolve to a Solanaceae species.",notheld:"Which Solanaceae species.",
+   agree:10,reruns:10,judge:{verdict:"keep",reasoning:"The answer is exactly what the row assumes: apple, grape and banana are not nightshades, so ruling them out fits; tomato and pepper both fit."}},
+  {id:"t2",round:1,q:"Is the capsaicin-pathway gene set high (above 5 TPM), low (1–5) or absent (below 1)?",kind:"category",
+   method:"Sum expression over the capsaicin-pathway genes in every sample.",
+   rules:{"high":{tomato:0.7,apple:0.05,grape:0.05,banana:0.05},"low":{},"absent":{pepper:0.7}},
+   came:"absent",tier:"fragile",held:"The pathway genes sum to 0.3 TPM.",notheld:"Whether these genes are measured at all: most of them sit at the detection floor in every sample.",
+   weak:"detection floor: comparable genes of any pathway are below 1 TPM here.",
+   agree:6,reruns:10,judge:{verdict:"edit",row:{},quote:"most of them sit at the detection floor in every sample",
+   because:"An absent signal at the detection floor says nothing about pepper or tomato.",reasoning:"The check shows the measurement cannot see these genes in any sample, so 'absent' is expected whatever the fruit is. The row's push against pepper is not supported; the test should not count."}},
+  {id:"t3",round:2,q:"Do the fruit-ripening marker genes (shared by tomato, not by pepper) show high, medium or low methylation change?",kind:"category",
+   method:"Average the fold change over the ripening marker genes.",
+   rules:{"high":{pepper:0.05,apple:0.7,grape:0.7,banana:0.7},"medium":{pepper:0.7},"low":{tomato:0.7}},
+   came:"high",tier:"robust",held:"Ripening markers average a 3.1-fold change; 9 of 9 samples agree.",notheld:"The exact ripening stage.",
+   agree:10,reruns:10,judge:{verdict:"keep",reasoning:"A high change in tomato-specific ripening markers is what tomato predicts and would surprise you for pepper."}},
+];
+const K=t=>Object.keys(t.rules).length;
+const relOf=t=>t.tier==="artifact"?0:Math.max(0,(t.agree/10-1/K(t))/(1-1/K(t)));
+const rowOf=(t,useJudge=true)=>{const base=t.rules[t.came]||{};const j=useJudge&&t.judge&&t.judge.verdict==="edit"?t.judge.row:null;const r={};EX.cands.forEach(c=>r[c]=(j?(j[c]??1):(base[c]??1)));return r};
+const fmt=v=>(100*v).toFixed(1)+"%";
+// replay the chances test by test (row scoring), with pruning after each round
+function replay(){
+  let ch={};EX.cands.forEach(c=>ch[c]=1/EX.cands.length);let live=[...EX.cands];const steps=[];
+  const rounds=[...new Set(TX.map(t=>t.round))];
+  for(const r of rounds){
+    for(const t of TX.filter(x=>x.round===r)){
+      const rel=relOf(t),row=rowOf(t),before={...ch};
+      live.forEach(c=>ch[c]=ch[c]*(rel*row[c]+(1-rel)));
+      const tot=live.reduce((a,c)=>a+ch[c],0);live.forEach(c=>ch[c]/=tot);
+      steps.push({t,rel,row,before,after:{...ch},live:[...live]});
+    }
+    const top=Math.max(...live.map(c=>ch[c]));const gone=live.filter(c=>ch[c]<0.05*top*(1-1e-9));
+    live=live.filter(c=>!gone.includes(c));const tot=live.reduce((a,c)=>a+ch[c],0);live.forEach(c=>ch[c]/=tot);gone.forEach(c=>ch[c]=0);
+    steps.push({prune:r,gone,after:{...ch},live:[...live]});
   }
-  return `<h2>Blanks: what the answer has to name</h2>
-  <p class="lead">A <b>blank</b> (in the code: a <i>group</i>) is one thing the answer must name. Each blank gets its own list of candidates. The loop is done when every blank has exactly one candidate left.</p>
-  ${where(["list"])}
-  ${tabs("bl",[["one","1 blank (every real task)"],["two","2 blanks"],["three","3 blanks"],["tmpl","1 blank per item (template)"]],blankSel)}
-  ${ex}`;
+  return steps;
 }
+const RP=replay();
+function chanceChips(after,live,gone=[]){
+  const n=live.length;return EX.cands.map(c=>{const v=after[c]||0,isLive=live.includes(c);
+    const lg=isLive?Math.max(-3,Math.min(3,Math.log2(Math.max(v,1e-6)*n))):0,pct=Math.round(Math.abs(lg)/3*75);
+    const st=isLive?`background:color-mix(in srgb, var(${lg>=0?"--ok":"--bad"}) ${pct}%, var(--panel))`:"";
+    return `<span class="chip pb${isLive?"":(gone.includes(c)?" out":" gone")}${c===EX.answer?" gold":""}" style="${st}">${esc(c)}<b>${isLive?fmt(v):"out"}</b></span>`}).join(" ")}
+function rowTable(row){return `<div class="tbl"><table><thead><tr><th>Candidate</th>${EX.cands.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody><tr><td>number</td>${EX.cands.map(c=>`<td class="n">${row[c]}</td>`).join("")}</tr></tbody></table></div>`}
+function rulesTable(t){const ans=Object.keys(t.rules);return `<div class="tbl"><table><thead><tr><th>If the answer is…</th>${EX.cands.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${ans.map(a=>`<tr${a===t.came?' class="sel"':""}><td><b>${esc(a)}</b>${a===t.came?" ← came up":""}</td>${EX.cands.map(c=>`<td class="n">${t.rules[a][c]??1}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+const exHead=`<div class="box toy">${toyTag}<p><b>Task:</b> ${esc(EX.task)} &nbsp; <b>Right answer:</b> tomato</p></div>`;
 
 /* ---------- LIST ---------- */
-let listSel="net", kindSel="hb048_off";
-function kindView(list,label){
-  const cnt={};list.forEach(x=>{const k=x.kind||"(no kind asked; all sulfonamides by name)";cnt[k]=(cnt[k]||0)+1});
-  const ks=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
-  const n=list.length, top=ks[0][1], span=ks.length;
-  const pal=["#2d6a8f","#1f7a63","#7a4fb8","#b97800","#c2372f","#4d8a3a","#8a5a2e","#3b7f9e","#9b4f86","#5c6664","#2f8f8a","#a0632b","#6a5acd","#7d8b2a"];
-  const passK=span>=4, passH=top*2<=n;
-  return `<div class="kbar">${ks.map(([k,v],i)=>`<span style="flex:${v};background:${pal[i%pal.length]}" title="${esc(k)}: ${v}">${v}</span>`).join("")}</div>
-  <div class="tbl"><table><thead><tr><th>Kind</th><th>Candidates</th></tr></thead><tbody>${ks.map(([k,v],i)=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${pal[i%pal.length]};margin-right:6px"></span>${esc(cut(k,60))}</td><td>${list.filter(x=>(x.kind||"(no kind asked; all sulfonamides by name)")===k).map(x=>`<span class="chip" style="margin:1px">${esc(cut(x.piece,34))}</span>`).join(" ")}</td></tr>`).join("")}</tbody></table></div>
-  <div class="verdict"><div style="background:${passK?"var(--okbg)":"var(--badbg)"}">Spans <b>${span}</b> kind${span>1?"s":""} (needs ≥ 4) <span class="${passK?"ok":"no"}">${passK?"✓":"✗"}</span></div>
-  <div style="background:${passH?"var(--okbg)":"var(--badbg)"}">Biggest kind holds <b>${top} of ${n}</b> (must be ≤ half) <span class="${passH?"ok":"no"}">${passH?"✓":"✗"}</span></div></div>
-  ${passK&&passH?"":`<div class="msg">Sent back: ${span<4?`blank spans ${span} kind(s). List candidates of at least 4 different kinds, so a lead outside the first family is not missed.`:`one kind holds ${top} of ${n} candidates. No kind may hold more than half; add candidates of other kinds.`}</div>`}
-  <p class="cap">${label}</p>`;
-}
 function pList(){
-  const recx=D.blanks.find(b=>b.task==="recx4");
-  const listed=(recx.question.split("candidate list is:")[1]||"").replace(/\.$/,"").split(",").map(s=>s.trim()).filter(Boolean);
-  const toyKinds=Array.from({length:10},(_,i)=>({piece:`candidate ${i+1}`,kind:i<7?"family A":"family B"}));
-  const body={
-    net:`<p class="lead">Cast a <b>wide net</b>: list at least <b>8 candidates per blank</b>, including unlikely ones that are not yet ruled out. A candidate that is never listed can never win.</p>
-      <div class="two"><div class="box real">${realTag}<p class="q">${esc(H.question)}</p>${pool({})}<p class="cap">${PIECES.length-1} fruits + “none of these” = ${PIECES.length}. That is ≥ 8 named, so the list is accepted.</p></div>
-      <div class="box toy">${toyTag}<p>The model lists only 5 drugs for a blank “drug”.</p><div class="msg">Sent back: blank "drug" has 5 candidates. Cast a wider net: list at least 8 candidates that could fill this blank, including the unlikely ones not yet ruled out.</div><p class="cap">The form goes back to the model until it lists 8. hb048 shows why: in one run its 20 candidates were all one drug family, and the right drug was never listed (see Kinds).</p></div></div>`,
-    offer:`<p class="lead">When the question itself gives the options, <b>every offered option must be copied</b> into the list, word for word. Missing one is a pure loss.</p>
-      <div class="two"><div class="box real">${realTag}<p class="q">${esc(recx.question.split("The candidate list")[0])}<br><span style="background:var(--warnbg)">The candidate list is: ${esc(listed.join(", "))}.</span></p>
-      <p class="cap">Code finds the list after the word “candidate” (a comma list of 4 or more) and checks each item is a candidate:</p>
-      <div class="grid">${listed.map(x=>`<span class="chip t${x==="MBNL1"?" gold":""}">✓ ${esc(x)}</span>`).join("")}<span class="chip n">+ none of these</span></div>
-      <p class="cap">All ${listed.length} copied, plus “none of these” = ${recx.groups[0].n}. MBNL1 is the right answer here.</p></div>
-      <div class="box toy">${toyTag}<p>Suppose the model had skipped MBNL1 because it looked unlikely.</p><div class="msg">Sent back: the question lists candidates that are not among your pieces: MBNL1. Copy every listed candidate into its group, word for word.</div><p class="cap">Without this check the right answer could be lost before a single test is run.</p></div></div>`,
-    none:`<p class="lead">Code adds <b>“none of these”</b> to every blank. It stands for “the answer is not on our list”, so the loop can admit the list is wrong instead of being forced to pick a wrong candidate.</p>
-      <div class="two"><div class="box real">${realTag}<p>hb041, round 2. Claim c6: <i>“${esc(C.c6.text)}”</i></p>
-      <div class="grid"><span class="chip t gold">tomato expects true</span><span class="chip f">none of these expects false</span></div>
-      <p>Came out <b>true</b>, robust → “none of these” is crossed off. Tomato is the only one left.</p>
-      ${pool({gone:PIECES.filter(p=>p!=="tomato"&&p!=="none of these"),cut:["none of these"]})}</div>
-      <div class="box"><h3>How a claim treats it</h3><p>“None of these” expects the result that would rule out the listed candidates. If every listed candidate falls, it is the one left standing, and finalize says the answer was not on the list.</p></div></div>`,
-    kinds:`<p class="lead">Each candidate names its <b>kind</b>: the family, class or mechanism it belongs to. A blank must span <b>at least 4 kinds</b>, and <b>no kind may hold more than half</b> the blank. This stops the list from anchoring on the first strong signal.</p>
-      ${tabs("kd",[["hb048_off","hb048, kinds off"],["hb048_on","hb048, kinds on"],["hb028","hb028, kinds on"],["toy","made up: 2 kinds"]],kindSel)}
-      <div class="box ${kindSel==="toy"?"toy":"real"}">${kindSel==="toy"?toyTag:realTag}${
-        kindSel==="hb048_off"?kindView(D.hb048_off,"Which drug was given? All 20 candidates were sulfonamide antibiotics. The right answer (diphenhydramine) is not one, and it was never listed."):
-        kindSel==="hb048_on"?kindView(D.hb048_on,"Same task with kinds on: candidates spread over many families. Diphenhydramine was still missing, but the net was far wider."):
-        kindSel==="hb028"?kindView(D.hb028.kinds,"Which disease? 17 diseases over 8 kinds; the biggest kind has 3. Both diabetes candidates (the right answer) are listed under “metabolic disease”."):
-        kindView(toyKinds,"10 candidates, 7 of one family and 3 of another: fails both rules.")}</div>`,
-    widen:`<p class="lead"><b>Widen</b> reopens a blank's list for new kinds of candidate when the list looks too narrow:</p>
-      <ul style="margin:0;padding-left:20px;display:grid;gap:4px"><li>the blank is down to <b>one named candidate plus “none of these”</b> (at most once every 3 rounds), or</li><li>a result tried to cross off <b>every</b> candidate in the blank (a <i>conflict</i>, see Cross off).</li></ul>
-      <div class="box toy">${toyTag}
-        <div class="mini"><i>round 3:</i> <span class="chip">X</span><span class="chip n">none of these</span> <span>→ only one named left</span></div>
-        <div class="mini"><i>round 4:</i> <span>the list step runs again and adds new kinds:</span> <span class="chip">X</span><span class="chip t">Y (new kind)</span><span class="chip t">Z (new kind)</span><span class="chip n">none of these</span></div>
-        <p class="cap">Why: when one candidate is left this early, the list was probably too narrow. Adding rivals of other kinds makes the next tests actually compare X against something.</p></div>`
-  };
-  return `<h2>List candidates</h2>
-  <p class="lead">A <b>candidate</b> (in the code: a <i>piece</i>) is one possible value for one blank, like “tomato” for the blank “source fruit”. In round 1 the model looks at the data and lists candidates for every blank. Five rules shape that list; click each one.</p>
-  ${where(["list"])}
-  ${tabs("ls",[["net","Wide net"],["offer","Copy offered options"],["none","None of these"],["kinds","Kinds"],["widen","Widen"]],listSel)}
-  ${body[listSel]}`;
-}
-
-/* ---------- CLAIMS ---------- */
-let claimSel="c2", claimTab="what";
-function expCols(c){
-  const t=[],f=[],n=[];
-  PIECES.forEach(p=>{const e=c.expects[p]??"–";(side(e)==="true"?t:side(e)==="false"?f:n).push([p,e])});
-  const ch=([p,e],cls)=>`<span class="chip ${cls}${lvl(e)==="lean"?" lean":""}${p===GOLD?" gold":""}">${esc(p)}${lvl(e)==="lean"?" (lean)":""}</span>`;
-  return `<div class="cols"><div class="col t"><h4>expects true · ${t.length}</h4><div class="grid">${t.map(x=>ch(x,"t")).join("")}</div></div>
-  <div class="col n"><h4>says nothing (–) · ${n.length}</h4><div class="grid">${n.map(x=>ch(x,"n")).join("")}</div></div>
-  <div class="col f"><h4>expects false · ${f.length}</h4><div class="grid">${f.map(x=>ch(x,"f")).join("")}</div></div></div>
-  <div class="verdict"><div style="background:var(--okbg)">If it comes out <b>true</b>: the ${f.length} that expected false lose.</div><div style="background:var(--badbg)">If it comes out <b>false</b>: the ${t.length} that expected true lose.</div></div>`;
-}
-function claimCard(c){return `<div class="claim"><span class="k">${c.id} · claim</span><div><b>${esc(c.text)}</b></div><span class="k">test</span><div>${esc(c.test)}</div><div class="two" style="gap:8px"><div><span class="k">true if</span><div>${esc(c.true_if)}</div></div><div><span class="k">false if</span><div>${esc(c.false_if)}</div></div></div></div>`}
-function pClaims(){
-  const r1=H.claims.filter(c=>c.round===1);
-  const c=C[claimSel];
-  const h28=D.hb028.claims.find(x=>x.id==="c7");
-  const nsp=Object.values(h28.expects).filter(e=>side(e)).length, ntot=Object.keys(h28.expects).length;
-  const body={
-    what:`<div class="two"><div class="box real">${realTag}<p class="cap">Round 1 of hb041 wrote ${r1.length} claims. Pick one:</p>${tabs("cl",r1.map(x=>[x.id,x.id]),claimSel)}${claimCard(c)}</div>
-      <div class="box"><h3>What makes it a claim</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li><b>One fact</b>, short and self-contained.</li><li><b>One test</b> that gives yes or no.</li><li><b>true if / false if</b>: which result means which, written before the test runs.</li><li>An <b>expects table</b>: what each candidate predicts (next tab).</li></ul></div></div>`,
-    exp:`<div class="box real">${realTag}${tabs("cl",r1.map(x=>[x.id,x.id]),claimSel)}<p><b>${c.id}:</b> ${esc(c.text)}</p>
-      <p class="cap">For every candidate the model asks: <i>if this were the answer, what would the test show?</i></p>${expCols(c)}
-      <p class="cap">${c.id==="c2"?"c2 splits the pool 3 vs 5, so it crosses off candidates whichever way it comes out. Tomato, pepper and melon all have 12 chromosomes.":"A 1 vs 7 claim crosses off 7 if true but only 1 if false."}</p></div>`,
-    rules:`<div class="two">
-      <div class="box"><h3>It must split the candidates</h3><p>A claim where every candidate expects the same result crosses off nothing. It is always sent back:</p><div class="msg">every piece in claim 3 expects the same result, so it removes nothing whichever way it comes out. Replace it with a claim the pieces disagree on.</div></div>
-      <div class="box real">${realTag}<h3>Narrow claims are fine</h3><p>hb028 c7: “${esc(cut(h28.text,110))}” speaks about only <b>${nsp} of ${ntot}</b> candidates. A candidate left out of the table counts as “–”.</p></div>
-      <div class="box"><h3>Write 12, cover everyone</h3><p>The model writes 12 claims a round and is told 8 will be tested. Every live candidate should be on one side of at least one claim. If one is missed, the form goes back once:</p><div class="msg">no claim says what h7 would show, so this round cannot remove it. Add or change claims so every live piece is on one side of at least one claim, then submit again.</div></div>
-      <div class="box"><h3>Don't repeat a test</h3><p>A claim whose test was already run (same wording) is never picked again.</p></div></div>`
-  };
-  return `<h2>Write claims</h2>
-  <p class="lead">A <b>claim</b> is a yes/no fact about the data. Its <b>expects table</b> says, for each candidate, which result it predicts. That table is what lets one test cross off several candidates at once.</p>
-  ${where(["claims"])}
-  ${tabs("ct",[["what","A claim"],["exp","Expects table"],["rules","Rules"]],claimTab)}
-  ${body[claimTab]}`;
-}
-
-/* ---------- GRADES ---------- */
-let gradeDemo="strong", gradeHits=0;
-function pGrades(){
-  const c2=D.hb028.claims.find(x=>x.id==="c2"), k=D.hb028.counts;
-  const t=Object.entries(c2.expects).filter(([,e])=>side(e)==="true").map(([p])=>p), f=Object.entries(c2.expects).filter(([,e])=>side(e)==="false").map(([p])=>p);
-  const demo=gradeDemo==="strong"
-    ?`<div class="mini"><span class="chip t">Obesity: strong true</span> → test comes out <b>false</b>, robust → <span class="chip cut">Obesity removed</span></div><p class="cap">One robust miss on a strong entry is enough.</p>`
-    :`<div class="mini"><span class="chip t lean">Obesity: lean true</span> → claim A comes out <b>false</b>, robust → <span class="chip miss">strike 1 of 2</span></div>
-      <div class="mini" style="opacity:${gradeHits?1:.35}"><span class="chip t lean">Obesity: lean true</span> → a different claim B also comes out <b>false</b>, robust → <span class="chip cut">strike 2: removed</span></div>
-      <button class="btn" data-gh="1">${gradeHits?"Reset":"Run claim B"}</button>`;
-  return `<h2>Grade scale: how firmly a candidate expects a result</h2>
-  <p class="lead">Each entry in an expects table has a <b>direction</b> (true / false) and a <b>firmness</b>. Firmness is judged by surprise: <i>if this candidate were the answer, would the other result surprise you?</i></p>
-  ${where(["claims","pick","whittle"])}
-  <div class="tbl"><table><thead><tr><th>Entry</th><th>Meaning</th><th>Written in</th><th>Pick counts it as</th><th>If a robust result goes against it</th></tr></thead><tbody>
-    <tr><td><span class="chip t">strong true</span> <span class="chip f">strong false</span></td><td>The other result would surprise you</td><td>Write claims</td><td class="n">1 removal</td><td>removed at once</td></tr>
-    <tr><td><span class="chip t lean">lean true</span> <span class="chip f lean">lean false</span></td><td>More likely than not; the other result would not surprise you</td><td>Write claims</td><td class="n">½ removal</td><td>one strike; 2 strikes from different claims remove it</td></tr>
-    <tr><td><span class="chip n">–</span></td><td>Says nothing about this test</td><td>Write claims (or left out)</td><td class="n">0</td><td>nothing</td></tr>
-  </tbody></table></div>
+  return `<h2>List the candidates</h2>
+  <p class="lead">Before anything is tested, the model writes down <b>every answer the task could have</b>. Nothing that is not on this list can win, so the net is wide.</p>
   <div class="two">
-    <div class="box"><h3>Try it</h3>${tabs("gd",[["strong","strong entry misses"],["lean","lean entry misses"]],gradeDemo)}${demo}</div>
-    <div class="box real">${realTag}<h3>Why grades exist</h3><p>On hb028 one robust result against one wrong, firm expectation removed the right answer (type 2 diabetes) for good. With a lean entry it would have needed a second, independent miss.</p></div>
+   <div class="box"><h3>Definitions</h3>
+    <p><b>Blank:</b> one slot the answer must fill. "Which fruit?" has one blank. A question asking for a label per sample has one blank per sample.</p>
+    <p><b>Candidate:</b> one possible value for a blank, e.g. one fruit.</p>
+    <p><b>Chance:</b> how likely each candidate is to be the answer. It starts equal and moves with every test.</p></div>
+   <div class="box"><h3>Rules for the list</h3>
+    <ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li>At least 8 candidates per blank, spanning 4 kinds (families, classes, mechanisms), no kind more than half.</li>
+    <li>If the question lists options, every one is copied word for word.</li>
+    <li>No "none of these" candidate in config 61, and no widening later: the list is fixed after round 1.</li></ul></div>
   </div>
-  <div class="box real">${realTag}<h3>Why the scale is worded by surprise</h3><p>The first version said “must” only when sure, else “likely”. On hb028 the model wrote <b>${k.must}</b> must, <b>${k.likely}</b> likely and <b>${k.dash}</b> “–”, and the old picker only counted “must”, so <b>${D.hb028.tested} claims were tested in ${D.hb028.rounds} rounds</b>. Here is one of its claims, every entry “likely” (now: lean):</p>
-    <p><b>c2:</b> ${esc(c2.text)}</p>
-    <div class="cols"><div class="col t"><h4>lean true · ${t.length}</h4><div class="grid">${t.map(p=>`<span class="chip t lean">${esc(p)}</span>`).join("")}</div></div><div class="col n"><h4>–</h4></div><div class="col f"><h4>lean false · ${f.length}</h4><div class="grid">${f.map(p=>`<span class="chip f lean">${esc(cut(p,28))}</span>`).join("")}</div></div></div>
-    <p class="cap">Now: if every entry in a form uses one level, the form is sent back once and asked to use both. The picker also counts lean entries (½ each) instead of ignoring them.</p></div>`;
+  ${exHead}
+  <div class="box toy">${toyTag}<h3>Blank: ${esc(EX.blank)}. Candidates, equal chances</h3><div class="grid">${chanceChips(Object.fromEntries(EX.cands.map(c=>[c,1/EX.cands.length])),EX.cands)}</div>
+  <p class="cap">5 candidates kept short here for readability; a real run lists 8–20.</p></div>`;
 }
 
-/* ---------- ODDS ---------- */
-let oddsMode="equal", floorV=0.2;
-function pOdds(){
-  const w={tomato:4,"none of these":1};
-  const sh=p=>oddsMode==="equal"?0.5:(1-floorV)*w[p]/5+floorV/2;
-  const r1=[["9 live candidates",PIECES.map(p=>[p,1/9])]];
-  const pt=sh("tomato");
-  return `<h2>Odds of each result</h2>
-  <p class="lead">Before testing, the picker guesses <b>how likely each claim is to come out true</b>. For that it needs each candidate's <b>share</b>: its chance of being the answer. A claim's chance of true = the shares of candidates expecting true, plus half the share of those that say nothing.</p>
-  ${where(["pick"])}
-  <p class="cap"><b>Equal</b> is the default. <b>Evidence</b> is an opt-in switch, run once for comparison. Everything else is the same.</p>
+/* ---------- WRITE TESTS ---------- */
+let wSel="t1";
+function pWrite(){
+  const t=TX.find(x=>x.id===wSel);
+  return `<h2>Write tests</h2>
+  <p class="lead">Each round the model writes <b>9 tests</b>. A test is one question about the data whose answer is <b>yes/no</b> or <b>one of a few named outcomes</b> (a category, with each outcome's bounds). For each possible answer it writes a <b>row</b>: what happens to each candidate if that answer comes up.</p>
   <div class="two">
-    <div class="box real">${realTag}<h3>Equal: share = 1 ÷ number of live candidates</h3><p>hb041 round 1 has 9 live candidates, so each gets 1/9 = 0.11.</p>
-      ${PIECES.map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${100/9*4}%"></i></span><span class="v">0.11</span></div>`).join("")}
-      <p class="cap">Claim c2 (tomato, pepper, melon true; none of these –): P(true) = (3 + ½) / 9 = <b>0.39</b>.</p></div>
-    <div class="box real">${realTag}<h3>Evidence: weights from robust results</h3>
-      <div class="tbl"><table><thead><tr><th>The candidate expected…</th><th>result matched</th><th>result went against it</th></tr></thead><tbody>
-      <tr><td>strong</td><td class="n">weight × 2</td><td>removed</td></tr><tr><td>lean</td><td class="n">× 1.5</td><td>× 0.5 and a strike</td></tr><tr><td>–</td><td class="n">no change</td><td>no change</td></tr></tbody></table></div>
-      <p class="cap">Everyone starts at weight 1, so round 1 looks exactly like equal mode. Only robust results move weights; code does it, the model never guesses.</p></div>
+   <div class="box"><h3>Each row is read on its own</h3>
+    <ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li><b>not named → 1:</b> this answer fits the candidate well; it could still be the answer.</li>
+    <li><b>weaken → 0.7:</b> the answer fits only partly; it is now less likely.</li>
+    <li><b>rule out → 0.05:</b> the answer would surprise you if this were the answer; it is pretty much ruled out.</li>
+    <li>Weakening some candidates automatically strengthens the rest (the chances are rescaled).</li>
+    <li>An answer that fits every candidate equally names no one: a neutral row.</li></ul></div>
+   <div class="box"><h3>Other writer rules</h3>
+    <ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li>For every answer, ask "if it comes out this way, which candidates can still be the answer?" — including an answer only a few predict.</li>
+    <li>Not seeing something counts against a candidate only if the test would clearly have seen it.</li>
+    <li>No narrow tests early; prefer cuts that keep about half either way.</li>
+    <li>Each test names its measurement (<code>measures</code>); near-copies count once.</li>
+    <li>The tester never sees the candidates, so a condition never names one.</li></ul></div>
   </div>
-  <div class="box real">${realTag}<h3>Round 2 of hb041: 2 candidates left</h3>
-    <p>After round 1, tomato had matched two robust results (c1 true, c2 true, both firm): weight 1 × 2 × 2 = <b>4</b>. “None of these” said “–” to both: weight <b>1</b>.</p>
-    ${tabs("om",[["equal","equal odds"],["evidence","evidence odds"]],oddsMode)}
-    ${["tomato","none of these"].map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${sh(p)*100}%"></i></span><span class="v">${sh(p).toFixed(2)}</span></div>`).join("")}
-    <div class="math">${oddsMode==="equal"?"share = 1 / 2 = 0.50 each":`share = (1 − floor) × weight / total weight + floor / live
-tomato = ${(1-floorV).toFixed(2)} × 4/5 + ${floorV.toFixed(2)}/2 = ${sh("tomato").toFixed(2)}
-none   = ${(1-floorV).toFixed(2)} × 1/5 + ${floorV.toFixed(2)}/2 = ${sh("none of these").toFixed(2)}`}</div>
-    ${oddsMode==="evidence"?`<label class="cap">floor ${floorV.toFixed(2)} <input type="range" id="floor" min="0" max="1" step="0.05" value="${floorV}"></label><p class="cap">The floor spreads part of every share evenly (0.2 in the config), so a candidate with little support still gets tested.</p>`:""}
-    <p>Claim c6 (tomato true, none of these false): P(true) = <b>${pt.toFixed(2)}</b>. ${oddsMode==="equal"?"A coin flip.":"The evidence says it will probably come out true, so the picker expects it to cross off “none of these” more than tomato."}</p>
-    <p class="cap">hb041 ran with equal odds; the evidence numbers show what that mode would have computed from the same results.</p></div>`;
+  <div class="box toy">${toyTag}${tabs("ws",TX.map(x=>[x.id,`${x.id} · ${x.kind}`]),wSel)}
+   <p><b>${t.id}:</b> ${esc(t.q)}</p><p class="cap">Method: ${esc(t.method)}</p>${rulesTable(t)}
+   <p class="cap">Each row is a full set of numbers for one answer. Only the row of the answer that comes up is used later.</p></div>`;
 }
 
 /* ---------- PICK ---------- */
-let pickK=8, pickStep=0;
-function pickData(){
-  const live=PIECES, sh=Object.fromEntries(live.map(p=>[p,1/live.length]));
-  const cl=H.claims.filter(c=>c.round===1).map(c=>{
-    const pt=live.reduce((a,p)=>a+sh[p]*({true:1,false:0}[side(c.expects[p]??"–")]??0.5),0);
-    const rem={};live.forEach(p=>{const e=c.expects[p]??"–";if(!side(e))return;const gw=lvl(e)==="lean"?.5:1;rem[p]=gw*(side(e)==="true"?1-pt:pt)});
-    return {c,pt,rem,exp:Object.values(rem).reduce((a,b)=>a+b,0)};
-  });
-  const order=[],surv=Object.fromEntries(live.map(p=>[p,1])),gains=[],survs=[{...surv}];let left=[...cl];
-  while(order.length<Math.min(pickK,cl.length)){let best=null,bg=1e-9;left.forEach(x=>{const g=Object.entries(x.rem).reduce((a,[p,r])=>a+surv[p]*r,0);if(g>bg){bg=g;best=x}});if(!best)break;order.push(best);gains.push(bg);left=left.filter(x=>x!==best);Object.entries(best.rem).forEach(([p,r])=>surv[p]*=1-r);survs.push({...surv})}
-  return {cl,order,gains,survs};
-}
 function pPick(){
-  const {cl,order,gains,survs}=pickData();
-  const s=Math.min(pickStep,order.length), sv=survs[s];
-  const old=H.rounds[0];
-  return `<h2>Pick: which claims get tested</h2>
-  <p class="lead">Testing costs money, so code picks up to <b>8 of the 12</b> claims: the set expected to <b>cross off the most candidates together</b>. Below: hb041 round 1's real claims, worked through with equal odds.</p>
-  ${where(["pick"])}
-  <div class="box real">${realTag}<h3>Step 1 · each claim alone</h3>
-    <div class="tbl"><table><thead><tr><th>Claim</th><th>true / – / false</th><th>P(true)</th><th>crossed off if true</th><th>if false</th><th>expected</th></tr></thead><tbody>
-    ${cl.map(x=>{const t=Object.values(x.c.expects).filter(e=>side(e)==="true").length,f=Object.values(x.c.expects).filter(e=>side(e)==="false").length,n=PIECES.length-t-f;return `<tr><td><b class="mono">${x.c.id}</b> ${esc(cut(x.c.text,70))}</td><td class="n">${t} / ${n} / ${f}</td><td class="n">${x.pt.toFixed(2)}</td><td class="n">${f}</td><td class="n">${t}</td><td class="n"><b>${x.exp.toFixed(2)}</b></td></tr>`}).join("")}
-    </tbody></table></div>
-    <div class="math">P(true) for c2 = (3 true + ½ × 1 “–”) / 9 = 0.39
-expected = 5 × 0.39  (false-expecters lose if true)
-         + 3 × 0.61  (true-expecters lose if false)  = ${cl.find(x=>x.c.id==="c2").exp.toFixed(2)}
-lean entries count half: a lean miss is one of two strikes.</div></div>
-  <div class="box real">${realTag}<h3>Step 2 · build the set, one claim at a time</h3>
-    <p class="cap">Each candidate starts with “survival” 1. Take the claim that adds the most expected cross-offs among candidates still likely to survive, then lower those candidates' survival. A second claim aimed at the same candidates adds little, so claims that reach new candidates win.</p>
-    <div class="tabs"><button class="btn" data-ps="-1" ${s===0?"disabled":""}>← back</button><button class="btn" data-ps="1" ${s>=order.length?"disabled":""}>add next claim →</button><span class="cap" style="align-self:center">picked ${s} of ${order.length}</span></div>
-    <div class="grid">${order.map((x,i)=>`<span class="chip ${i<s?"t":"n"}">${x.c.id} · gain ${gains[i].toFixed(2)}</span>`).join("")}</div>
-    ${PIECES.map(p=>`<div class="sbar"><span>${esc(p)}</span><span class="tr"><i style="width:${sv[p]*100}%;background:${p===GOLD?"var(--new)":"var(--acc)"}"></i></span><span class="v">${sv[p].toFixed(2)}</span></div>`).join("")}
-    <p class="cap">Bars: each candidate's chance of surviving the claims picked so far. All 5 claims fit within 8, so all are tested. Gains shrink as the set grows.</p></div>
-  <div class="two">
-    <div class="box real">${realTag}<h3>What the old picker did</h3><p>It tested only 3 claims, ranked by “candidates sure to be crossed off either way”: picked <b>${old.picked.join(", ")}</b>. It also stopped at the first claim scoring 0, which is why one run tested nothing in 5 rounds (see Grade scale).</p></div>
-    <div class="box"><h3>Rules on top</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Never two claims with the same test.</li><li>Unpicked claims are dropped next round (their tables may be stale).</li><li>Stops early only if no claim adds anything.</li></ul></div></div>`;
+  const cands=[{n:"t1: nightshade family? (splits 2 vs 3)",split:[2,3]},{n:"a test about apple alone (1 vs 4)",split:[1,4]},{n:"a test every candidate passes",split:[5,0]}];
+  const H=p=>-p.reduce((a,x)=>a+(x>0?x*Math.log2(x):0),0);
+  const rows=cands.map(c=>{const n=5,ps=c.split.map(k=>k/n);const gain=H(Array(n).fill(1/n))-ps.reduce((a,p,i)=>a+(p>0?p*H(Array(c.split[i]).fill(1/c.split[i])):0),0);return [c.n,gain]});
+  return `<h2>Pick</h2>
+  <p class="lead">Code picks <b>up to 5</b> of the 9 tests: the ones with the most <b>expected information</b> — how much they are expected to narrow the chances, given the current chances and the run's average reliability so far.</p>
+  <div class="two"><div class="box"><h3>What scores well</h3><p>A test whose answers split the likely candidates about in half. A test that touches only unlikely candidates, or that every candidate passes, scores low. Repeats and tests of the same measurement are skipped.</p></div>
+  <div class="box toy">${toyTag}<h3>Expected information, round 1 (5 equally likely candidates, a clean cut)</h3>
+  ${rows.map(([n,g])=>`<div class="sbar"><span>${esc(n)}</span><span class="tr"><i style="width:${Math.round(100*g/2.33)}%"></i></span><span class="v">${g.toFixed(2)}</span></div>`).join("")}
+  <p class="cap">Bits of uncertainty removed on average (2.32 bits = knowing the answer outright). The split test wins.</p></div></div>`;
 }
 
 /* ---------- TEST ---------- */
 function pTest(){
-  const c=C.c1, o=H.rounds[0];
-  return `<h2>Test: run each picked claim</h2>
-  <p class="lead">Each picked claim goes to its own model call, all at the same time. The tester runs commands on the data and reports <b>true</b>, <b>false</b> or <b>unclear</b>, with the numbers.</p>
-  ${where(["test"])}
-  <div class="two"><div class="box real">${realTag}<h3>What the tester is given</h3>${claimCard(c)}
-    <div class="grid"><span class="chip gone">candidate list</span><span class="chip gone">expects table</span></div>
-    <p class="cap">It never sees which candidates a result would favour, so it cannot lean the reading toward a favourite.</p></div>
-  <div class="box real">${realTag}<h3>What came back</h3><p>Result: <b>${c.status}</b></p><div class="math" style="white-space:pre-wrap">${esc(cut(c.finding.split("Result: "+c.status+".")[1]||c.finding,520))}</div>
-    <p class="cap">Round 1 tested ${o.picked.length} claims in parallel (${o.picked.join(", ")}): ${o.picked.map(id=>`${id} ${C[id].status}`).join(", ")}. An unclear result is filed but crosses off nothing. The current config tests up to 8 at once.</p></div></div>`;
+  return `<h2>Test</h2>
+  <p class="lead">Each picked test runs in its own call with shell access to the data. The tester sees the question, the method and the answer conditions — <b>never the candidates</b> — so it cannot lean the reading toward one. It reports the answer and which condition it meets.</p>
+  <div class="box toy">${toyTag}${TX.map(t=>`<p><b>${t.id}</b> ${esc(cut(t.q,90))} → <b>${esc(t.came)}</b></p>`).join("")}</div>`;
 }
 
 /* ---------- DENOISE ---------- */
-let dnSel="c1";
+let dSel="t2";
 function pDenoise(){
-  const obs=H.obs_of[dnSel], ch=(H.rounds[0].checks[obs]||[]);
-  return `<h2>Denoise: is the result robust?</h2>
-  <p class="lead">A fresh model call, which does not see the candidates, re-checks each result's numbers. It files the result in one tier. <b>Only robust results can cross anything off.</b></p>
-  ${where(["denoise"])}
-  <div class="tbl"><table><thead><tr><th>Tier</th><th>Meaning</th><th>Can cross off?</th></tr></thead><tbody>
-    <tr><td><b>robust</b></td><td>re-derived and holds up under the checks</td><td class="ok">yes</td></tr>
-    <tr><td>fragile</td><td>one check pulls against it</td><td class="no">no</td></tr>
-    <tr><td>artifact</td><td>explained by a technical cause</td><td class="no">no</td></tr>
-    <tr><td>unconfirmed</td><td>the check could not reproduce the numbers</td><td class="no">no</td></tr></tbody></table></div>
-  <div class="box real">${realTag}<h3>hb041 round 1: the checks it ran</h3>${tabs("dn",[["c1","c1 · all genes are tomato genes"],["c2","c2 · 12 chromosomes"]],dnSel)}
-    <div class="tbl"><table><thead><tr><th>Check</th><th>What it found</th></tr></thead><tbody>${ch.map(x=>`<tr><td class="mono">${esc(x.check)}</td><td>${esc(cut(x.result,330))}</td></tr>`).join("")}</tbody></table></div>
-    <p>Tier: <b class="ok">${H.rounds[0].tiers[obs]}</b>. ${dnSel==="c2"?"The base-rate check notes 12 chromosomes fits any tomato data, so it cannot single out a fruit by itself. It still holds as a fact.":"It even fixed the tester's gene count (5157 unique, not 5332) without changing the result."}</p>
-    <p class="cap">About 40% of tests across all runs came back robust. The rest are the ones that would cross off the right answer by accident.</p></div>`;
+  const t=TX.find(x=>x.id===dSel),r=relOf(t);
+  return `<h2>Denoise</h2>
+  <p class="lead">A fresh call, <b>blind to the candidates</b>, re-checks every answer: re-derive it, compare with the base rate, look for independent confirmation, vary the analysis choices, test technical explanations, check the detection floor. It files a tier and notes, and <b>reruns the method 10 times</b> (resampled data and other defensible choices).</p>
+  <div class="two"><div class="box"><h3>What it produces</h3>
+   <ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li><b>Tier:</b> robust / fragile / artifact / unconfirmed.</li><li><b>What held</b> and <b>what it does not establish</b> (and a weak point if fragile).</li>
+   <li><b>Reliability r</b> from the reruns: r = (share agreeing − 1/K) ÷ (1 − 1/K), K = number of answers. Artifact → r = 0.</li></ul></div>
+  <div class="box toy">${toyTag}${tabs("ds",TX.map(x=>[x.id,x.id]),dSel)}
+   <p><b>${t.id} → ${esc(t.came)}</b>, tier <b>${t.tier}</b></p><p><b>What held:</b> ${esc(t.held)}</p><p><b>Does not establish:</b> ${esc(t.notheld)}</p>${t.weak?`<p><b>Weak point:</b> ${esc(t.weak)}</p>`:""}
+   <div class="math">reruns agreeing: ${t.agree} of 10, K = ${K(t)}
+r = (${(t.agree/10).toFixed(1)} − 1/${K(t)}) ÷ (1 − 1/${K(t)}) = ${r.toFixed(2)}</div></div></div>`;
 }
 
-/* ---------- WHITTLE ---------- */
-let wr=1;
-function pWhittle(){
-  const R=H.rounds[wr-1], before=wr===1?[]:H.rounds[0].removed;
-  const done=[...before];
-  const lines=[...R.picked].sort((a,b)=>+a.slice(1)-+b.slice(1)).map(id=>{const c=C[id],t=R.tiers[H.obs_of[id]]||"";
-    if(c.status==="unclear")return `<li><b>${id}</b> came out unclear → nothing crossed off.</li>`;
-    const against=PIECES.filter(p=>side(c.expects[p]??"–")&&side(c.expects[p])!==c.status&&!done.includes(p));
-    const conf=R.conflicts.find(x=>x.claim===id);
-    if(conf)return `<li><b>${id}</b> came out <b>${c.status}</b>, ${t}. It goes against ${against.map(p=>`<span class="chip f">${esc(p)}</span>`).join(" ")}, the <b>only</b> candidate left. Crossing it off would empty the blank, so nothing is removed (a <i>conflict</i>; widen would reopen the list).</li>`;
-    const hit=against.filter(p=>R.removed.includes(p));done.push(...hit);
-    return `<li><b>${id}</b> came out <b>${c.status}</b>, ${t}. ${hit.length?`Crosses off ${hit.map(p=>`<span class="chip cut">${esc(p)}</span>`).join(" ")}`:"Everyone it goes against is already gone."}</li>`});
-  return `<h2>Cross off</h2>
-  <p class="lead">Code applies each robust result: every candidate that expected the <b>other</b> result is crossed off (strong entry) or gets a strike (lean entry, 2 strikes remove). A blank is never emptied.</p>
-  ${where(["whittle"])}
-  ${tabs("wr",[[1,"Round 1"],[2,"Round 2"]],wr)}
-  <div class="box real">${realTag}${pool({gone:before,cut:R.removed})}<ul style="margin:0;padding-left:18px;display:grid;gap:6px">${lines.join("")}</ul>
-    <p class="cap">hb041 ran without grades, so every true/false entry counts as strong: one robust miss removes.</p></div>
-  <div class="two"><div class="box"><h3>Only robust counts</h3><p>Fragile, artifact or unconfirmed results change nothing, even when they look decisive.</p></div>
-  <div class="box"><h3>Never empty a blank</h3><p>If every candidate would go, either the result or the list is wrong. Removing them all would leave no answer.</p></div></div>`;
+/* ---------- JUDGE ---------- */
+let jSel="t2";
+function pJudge(){
+  const t=TX.find(x=>x.id===jSel),edited=t.judge.verdict==="edit";
+  return `<h2>Judge</h2>
+  <p class="lead">A judge reads each checked test and decides what the answer <b>really</b> implies. It sees the candidates, the test, the answer, the check's notes and reruns, and <b>only the row for the answer that came up</b> — not the chances. It <b>keeps</b> the row or <b>edits</b> it.</p>
+  <div class="two"><div class="box"><h3>How it judges</h3>
+   <ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+   <li>Candidates at 1: is this answer what you'd expect if it were the answer?</li>
+   <li>Candidates pushed down: would you be surprised? 0.7 if it fits partly, 0.05 if not at all.</li>
+   <li>Signs the row is unreliable (a common pattern, a result true only in part, a check saying it means something else): make the test <b>neutral (every candidate 1)</b> or edit the numbers.</li>
+   <li>To favour a candidate, push the others down; nothing can be pushed up.</li>
+   <li>Any edit must <b>quote</b> the check's notes; an edit without a valid quote is ignored. It writes <code>because</code> and <code>reasoning</code>.</li></ul></div>
+  <div class="box toy">${toyTag}${tabs("js",TX.map(x=>[x.id,x.id]),jSel)}
+   <p><b>Row as written (${esc(t.came)}):</b></p>${rowTable(rowOf(t,false))}
+   <p><b>Verdict:</b> ${edited?"edit":"keep"}${edited&&Object.keys(t.judge.row).length===0?" → neutral, every candidate 1":""}</p>
+   ${edited?`<p><b>Row used:</b></p>${rowTable(rowOf(t))}<p><b>Quote:</b> "${esc(t.judge.quote)}"<br><b>Because:</b> ${esc(t.judge.because)}</p>`:""}
+   <p class="cap"><b>Reasoning:</b> ${esc(t.judge.reasoning)}</p></div></div>`;
 }
 
-/* ---------- STOP ---------- */
+/* ---------- UPDATE ---------- */
+let uStep=0;
+function pUpdate(){
+  const st=RP.filter(s=>s.t),s=st[Math.min(uStep,st.length-1)],t=s.t;
+  const lines=EX.cands.filter(c=>s.live.includes(c)).map(c=>`${c.padEnd(7)} ${fmt(s.before[c]).padStart(6)} × (${s.rel.toFixed(2)}·${s.row[c]} + ${(1-s.rel).toFixed(2)}) = ${(s.before[c]*(s.rel*s.row[c]+1-s.rel)).toFixed(3)}  → ${fmt(s.after[c])}`).join("\n");
+  return `<h2>Update the chances</h2>
+  <p class="lead">Code multiplies each candidate's chance by its number in the row that was used, softened by the test's reliability, then rescales so the chances add up to 100%. The other answers' rows play no part. Tests of the same measurement count once.</p>
+  <div class="math">new chance ∝ old chance × (r · number + (1 − r))</div>
+  <div class="box toy">${toyTag}${tabs("us",st.map((x,i)=>[String(i),`${x.t.id} (${x.t.came})`]),String(Math.min(uStep,st.length-1)))}
+   <p><b>${t.id}</b>, r = ${s.rel.toFixed(2)}, row: ${EX.cands.map(c=>`${c} ${s.row[c]}`).join(", ")}</p>
+   <div class="math">${esc(lines)}</div><div class="grid">${chanceChips(s.after,s.live)}</div></div>`;
+}
+
+/* ---------- PRUNE & STOP ---------- */
 function pStop(){
-  return `<h2>Stop</h2>
-  <p class="lead">After each round code checks: does <b>every blank have exactly one candidate left</b>, and is it a named one (not “none of these”)? If yes, the run stops as <i>settled</i>. Otherwise it goes round again, up to 5 rounds, then a final call picks one survivor per blank.</p>
-  ${where(["stop"])}
-  <div class="two"><div class="box real">${realTag}<h3>hb041 settled in round ${H.rounds.length}</h3>${pool({gone:PIECES.filter(p=>p!==GOLD)})}<p>Answer: <b>${esc(cut(H.answer,90))}</b> <span class="ok">✓</span> · total cost <b>$${H.cost.toFixed(3)}</b></p></div>
-  <div class="box"><h3>When rounds run out</h3><p>The final call sees the blanks, the survivors, what crossed each one off and, in evidence mode, each survivor's share. It picks the best-supported survivor per blank. recx4 ended this way: a 4-way tie that finalize broke to the right answer.</p></div></div>
-  <div class="box"><h3>Known gaps</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px">
-    <li><b>One test split into many claims.</b> recsvh wrote 6–7 claims “SBSx is the top signature” with the same test. Only one can be picked, though one run would answer all of them.</li>
-    <li><b>The claim prompt grows</b> from 16k to 71k tokens over a run, about 38% of spend.</li></ul></div>`;
+  const pr=RP.filter(s=>s.prune);
+  return `<h2>Prune and stop</h2>
+  <p class="lead">After each round, a candidate whose chance falls <b>below 1/20 of its blank's leader</b> is removed (never the leader). The run stops when every blank's leader holds <b>90% or more</b>, or after <b>5 rounds</b>.</p>
+  <div class="box toy">${toyTag}${pr.map(p=>`<p><b>End of round ${p.prune}:</b> ${p.gone.length?`removed ${p.gone.map(esc).join(", ")}`:"nothing removed"}</p><div class="grid">${chanceChips(p.after,p.live,p.gone)}</div>`).join("")}
+   <p class="cap">Round 1: t1 ruled apple, grape and banana out, but one rule-out at full reliability leaves a candidate at exactly 1/20 of the leader, which is not below it, so a second hit is needed. Round 2: t3 weakened them again and they fall below. Pepper sits at exactly 1/20 of tomato and stays.</p>
+   <p class="cap">${(()=>{const last=pr[pr.length-1],top=Math.max(...last.live.map(c=>last.after[c]));return top>=0.9?`Leader at ${fmt(top)} ≥ 90%: the run stops (settled).`:"No leader at 90% yet: next round."})()}</p></div>`;
 }
 
-/* ---------- SETTINGS ---------- */
+/* ---------- FINALIZE ---------- */
+function pFinal(){
+  const last=RP[RP.length-1];
+  return `<h2>Finalize</h2>
+  <p class="lead">The closing call writes the answer. It is told to <b>adhere to the chances</b>: start with the most likely candidate, reason over it (what pushed it up, what pushed it down), answer with it if it holds up, otherwise go down the list. The judge is the <b>final authority</b> on what each test implies.</p>
+  <div class="two"><div class="box"><h3>What it sees</h3><ol class="walk"><li>The task (question, data, rules).</li><li>The candidates, most likely first, with chances.</li><li>The tests in order: rules as written, the row used, the check and reruns, what held / does not establish, the judge's verdict and reasoning, how the chances moved.</li><li>The raw command outputs.</li></ol>
+   <p class="cap">For ties it compares which tests supported each and may run new commands.</p></div>
+  <div class="box toy">${toyTag}<h3>Answer: tomato</h3><div class="grid">${chanceChips(last.after,last.live)}</div>
+   <p><b>Reason</b> (written by finalize): tomato ${fmt(last.after.tomato)} leads. t1 (robust, r 1.00) ruled out apple, grape and banana. t2 was turned off by the judge (detection floor), so it counts for neither tomato nor pepper. t3 (robust, r 1.00): high ripening-marker change, which rules pepper out. Pepper ${fmt(last.after.pepper)} was passed over because of t3.</p>
+   <p><b>Confidence:</b> 0.9</p></div></div>`;
+}
+
+/* ---------- THREADS ---------- */
+function pRow(){
+  const t=TX[0],r=rowOf(t);
+  return `<h2>The row: 1 / 0.7 / 0.05</h2>
+  <p class="lead">One scale is used everywhere: the writer writes it, the judge keeps or edits it, code multiplies by it.</p>
+  <div class="tbl"><table><thead><tr><th>Number</th><th>Writer's label</th><th>Meaning</th></tr></thead><tbody>
+   <tr><td class="n">1</td><td>not named</td><td>this answer fits the candidate well; it stays as it is</td></tr>
+   <tr><td class="n">0.7</td><td>weaken</td><td>fits only partly; now less likely</td></tr>
+   <tr><td class="n">0.05</td><td>rule out</td><td>would surprise you; pretty much ruled out (0 is read as 0.05)</td></tr>
+   <tr><td class="n">all 1</td><td>names no one</td><td>neutral: the chances stay the same</td></tr></tbody></table></div>
+  <div class="box toy">${toyTag}<p>Only ratios matter. In t1's "yes" row, apple, grape and banana are at 0.05 and tomato, pepper at 1, so tomato and pepper each gain ×20 against the other three — without anything being "pushed up".</p>${rowTable(r)}</div>`;
+}
+function pRel(){
+  return `<h2>Reliability from reruns</h2>
+  <p class="lead">Denoise reruns each test's method 10 times. The share that land on the same answer, rescaled so a coin flip counts 0, is the test's reliability r. It turns the test's effect down without changing its direction: r = 0 moves nothing, r = 1 applies the row in full.</p>
+  <div class="tbl"><table><thead><tr><th>Test</th><th>Answers (K)</th><th>Reruns agreeing</th><th>Tier</th><th>r</th></tr></thead><tbody>${TX.map(t=>`<tr><td>${t.id}</td><td class="n">${K(t)}</td><td class="n">${t.agree} / 10</td><td>${t.tier}</td><td class="n">${relOf(t).toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
+  <p class="cap">Artifact tier → r = 0 whatever the reruns say. A rerun counts only if its value was printed by the check.</p>`;
+}
 function pSettings(){
-  const rows=[["Rounds","5","then finalize"],["Claims written per round","12","n_claims"],["Claims tested per round","8, in parallel","contender_k"],["Candidates per blank in round 1","≥ 8","contender_min"],["Kinds per blank","≥ 4, none over half","contender_kinds"],["Widen","on","contender_widen"],["Grade scale","strong / lean","expect_grades"],["Lean strikes to remove","2, from different claims","likely_strikes"],["Pick","greedy set, expected cross-offs","contender_set"],["Odds","equal (default); evidence is opt-in","contender_odds"],["Evidence floor","0.2","evidence_floor"],["Expects check","off (it could only downgrade)","expects_check"],["Results per denoise pass","up to 12","denoise_max_findings"],["Model","Haiku 5.5, thinking, effort high",""],["Budget per task","$1 + $0.25 to finish","max_usd"],["Tasks","hb048, hb028, 2 at once",""]];
-  return `<h2>Settings of the current config</h2><p class="lead">Built, not yet run. Each row links back to the step that uses it.</p>
-  <div class="tbl"><table><thead><tr><th>Setting</th><th>Value</th><th>Name in config</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mono">${r[2]}</td></tr>`).join("")}</tbody></table></div>`;
+  const rows=[["Model","Haiku 5.5 for every stage (judge on the benchmark side: Opus 5.5)"],["Tests written / run per round","9 / up to 5"],["Answer kinds","yes/no, category"],["Pick","expected information gain"],["Reruns per test","10 (bootstrap + analysis choices)"],["Scoring","row of the answer that came up, × (r · number + 1 − r)"],["Weaken / rule out","0.7 / 0.05"],["Judge","row judge (keep / edit, quote required, reasoning)"],["Prune","below 1/20 of the leader"],["Stop","leader ≥ 90%, or 5 rounds"],["None of these / widen","off"],["Finalize","contender finalize: adhere to the chances, leader first, reason + confidence"],["Budget","$1 per task + $0.25 finalize allowance"]];
+  return `<h2>Settings (config 61)</h2><div class="tbl"><table><tbody>${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</tbody></table></div><p class="cap">Config file: configs/biomysterybench/61_finalize_contenders.yaml (extends 60d).</p>`;
 }
-
 
 /* ---------- RESULTS ---------- */
-let resArm=null, resTask=null, resRound=1;
+let resArm=null, resTask=null, resRound=1, resStep="end";
+function pcol(ch,n){ // green above an even share, red below, white at an even share
+  if(ch==null||!n)return "";
+  const lg=Math.max(-3,Math.min(3,Math.log2(Math.max(ch,1e-6)*n))), pct=Math.round(Math.abs(lg)/3*75);
+  return `background:color-mix(in srgb, var(${lg>=0?"--ok":"--bad"}) ${pct}%, var(--panel))`;
+}
+function chancesAt(b,step){
+  if(step==="start")return b.start; if(step==="end")return b.end;
+  let m=b.start; for(let i=0;i<=+step&&i<b.steps.length;i++){if(b.steps[i].counted)m=b.steps[i].after} return m;
+}
+function candBayes(cur,N){
+  const rd=cur.rounds[N-1], b=rd&&rd.bayes; if(!b)return candRound(cur,N);
+  const step=resStep==="start"||resStep==="end"||(+resStep<b.steps.length)?resStep:"end";
+  const ch=chancesAt(b,step), live=Object.keys(ch).length, gold=new Set(cur.gold_names||[]);
+  const ps=cur.pieces.filter(p=>(p.added_round||0)<=N);
+  const st=p=>p.out_round!=null&&p.out_round<N?"gone":(step==="end"&&p.out_round===N)?"out":(p.name in ch?"live":"gone");
+  const prev={...b.start,...b.end}, last=p=>p.name in ch?ch[p.name]:prev[p.name];
+  const order={live:0,out:1,gone:2};
+  const chips=[...ps].sort((a,c)=>order[st(a)]-order[st(c)]||(last(c)||0)-(last(a)||0)).map(p=>{const s=st(p), v=last(p);
+    const tip=`${p.name}${gold.has(p.name)?" · the right answer":""}${v!=null?" · chance "+(100*v).toFixed(1)+"%":""}${s!=="live"?" · removed in round "+p.out_round:""}`;
+    return `<span class="chip pb${s==="live"?"":" "+s}${gold.has(p.name)?" gold":""}" style="${s==="live"?pcol(v,live):""}" title="${esc(tip)}">${esc(cut(p.name,28))}${v!=null?`<b>${(100*v).toFixed(v<0.1?1:0)}%</b>`:""}</span>`}).join("");
+  const label=step==="start"?"start of the round":step==="end"?"end of the round"+(rd.removed.length?" (after removal)":""):"after "+b.steps[+step].test;
+  const btns=[["start","start"],...b.steps.map((x,i)=>[String(i),x.test+(x.counted?"":" (no effect)")]),["end","end"]]
+    .map(([k,l])=>`<button class="btn" data-rp="${k}" aria-pressed="${String(step)===k}">${esc(l)}</button>`).join("");
+  return `<h3>Candidates in round ${N}: ${label}</h3>
+    <div class="steps2">${btns}</div>
+    <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mut)"><span>less likely</span><span class="ramp"></span><span>more likely than an even share (1/${live})</span><span>· blue outline = the right answer</span></div>
+    <div class="grid">${chips}</div>`;
+}
 function candRound(cur,N){
   const ps=cur.pieces.filter(p=>(p.added_round||0)<=N);
   const st=p=>p.out_round!=null&&p.out_round<N?"gone":p.out_round===N?"out":"live";
@@ -510,7 +458,9 @@ function pMarks(){
 }
 function pResults(){return resPanel(D.results||[],1)}
 function pResults2(){return resPanel(D.results2||[],2)}
+function pResults3(){return resPanel(D.results3||[],3)}
 function resPanel(R,page){
+  if(!R.length&&page===3)return `<h2>Results 3: Bayesian chances</h2><p class="lead">The runs of configs 60a-60e have not finished yet.</p>`;
   if(!R.length)return page===2?`<h2>Results 2: answer kinds</h2><p class="lead">The runs of configs 58a and 58b have not finished yet.</p>`:`<h2>Results</h2><p class="lead">The two runs (equal odds, evidence odds) have not finished yet.</p>`;
   const arms=[...new Set(R.map(r=>r.arm))], tasks=[...new Set(R.map(r=>r.task))];
   if(!resArm||!arms.includes(resArm))resArm=arms[0]; if(!resTask||!tasks.includes(resTask))resTask=tasks[0];
@@ -522,7 +472,7 @@ function resPanel(R,page){
   const W=640,Hh=200,L=40,B=26,maxR=Math.max(...R.map(r=>r.rounds.length),1);
   const maxL=Math.max(...RT.flatMap(r=>[(r.rounds[0]||{}).live_start||0,...r.rounds.map(x=>x.live_end)]),1);
   const X=i=>L+(W-L-20)*i/maxR, Y=v=>10+(Hh-B-10)*(1-v/maxL);
-  const col={"equal odds":"var(--acc)","evidence odds":"var(--new)","first version (claims)":"var(--model)","yes/no + category":"var(--acc)","+ number":"var(--new)"}, dash={};
+  const col={"equal odds":"var(--acc)","evidence odds":"var(--new)","first version (claims)":"var(--model)","yes/no + category":"var(--acc)","+ number":"var(--new)","60a prune":"var(--acc)","60b rank only":"var(--new)","60c none + widen":"var(--model)","60d judge rewrites":"var(--warn)","60e judge dials":"var(--bad)","61 row judge + new finalize":"var(--fg)","62a conservative, capped":"var(--acc)","62b whole table, capped":"var(--new)"}, dash={};
   const lines=RT.map(r=>{
     const pts=[[0,(r.rounds[0]||{}).live_start||0],...r.rounds.map((x,i)=>[i+1,x.live_end])];
     const c=col[r.arm]||"var(--mut)", wd=(r===cur)?3:1.6;
@@ -533,12 +483,27 @@ function resPanel(R,page){
     +[0,Math.round(maxL/2),maxL].map(v=>`<line x1="${L}" x2="${W-20}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}</text>`).join("");
   const runRows=R.map(r=>{const last=r.rounds.length?r.rounds[r.rounds.length-1].live_end:"–";
     return `<tr class="click${r===cur?" sel":""}" data-rs="${esc(r.arm)}|${esc(r.task)}"><td>${esc(r.arm)}</td><td class="mono">${r.task}</td><td>${esc(cut(r.answer,70))}</td><td>${esc(r.gold)}</td><td>${ok(r.correct)}</td><td class="mono">${esc(r.stop)}</td><td class="n">${r.rounds.length}</td><td class="n">${last}</td><td class="n">$${r.cost.toFixed(2)}</td></tr>`}).join("");
+  const gset=new Set(cur.gold_names||[]);
+  const lead=x=>{const e=x.bayes&&x.bayes.end;if(!e)return "";const [n,v]=Object.entries(e).sort((a,b)=>b[1]-a[1])[0]||["–",0];return `${esc(cut(n,18))} ${(100*v).toFixed(0)}%`};
+  const goldCh=x=>{const e=x.bayes&&x.bayes.end;if(!e)return "";const v=[...gset].reduce((a,g)=>a+(e[g]||0),0);return gset.size?(100*v).toFixed(1)+"%":"–"};
   const roundRows=cur.rounds.map(x=>{const re=x.reopened.length?("yes"+(x.added?" (+"+x.added+")":"")):(x.added?"+"+x.added:"");
-    return `<tr class="click${x.round===resRound?" sel":""}" data-rr="${x.round}"><td class="n">${x.round}</td><td class="n">${x.live_start} → ${x.live_end}</td><td class="n">${x.written}</td><td class="n">${x.which}</td><td class="n">${x.tests.length}</td><td class="n">${x.tests.filter(t=>t.tier==="robust").length}</td><td class="n">${x.removed.length}</td><td>${re}</td><td class="n">$${x.cost.toFixed(3)}</td></tr>`}).join("");
+    return `<tr class="click${x.round===resRound?" sel":""}" data-rr="${x.round}"><td class="n">${x.round}</td><td class="n">${x.live_start} → ${x.live_end}</td><td class="n">${x.written}</td>${cur.bayes?"":`<td class="n">${x.which}</td>`}<td class="n">${x.tests.length}</td><td class="n">${x.tests.filter(t=>t.tier==="robust").length}</td><td class="n">${x.removed.length}</td>${cur.bayes?`<td>${lead(x)}</td><td class="n">${goldCh(x)}</td>`:`<td>${re}</td>`}<td class="n">$${x.cost.toFixed(3)}</td></tr>`}).join("");
+  const mv=t=>{const b=t.bayes;if(!b)return "–";if(!b.counted)return '<span class="cap">no effect (r = 0, unclear or no rule)</span>';
+    const jl=b.judge&&b.judge.mode==="row"?(b.judge.applied?(b.judge.neutral?"set the row to neutral (all 1)":"edited the row"):(b.judge.verdict==="edit"?"edit ignored":"kept the row")):(b.judge&&b.judge.mode==="dials"?`counts ${b.judge.for_side} for, ${b.judge.against_side} against`:"rewrote the rules");
+    const j=b.judge&&(b.judge.applied||b.judge.mode==="row")&&b.judge.mode?`<div class="cap">judge: ${jl}${b.judge.because?" · "+esc(cut(b.judge.because,110)):""}${b.judge.reasoning?`<br>judge's reasoning: ${esc(cut(b.judge.reasoning,220))}`:""}</div>`:"";
+    const ms=b.moves.filter(m=>Math.abs(Math.log(m.factor))>0.1);
+    if(!ms.length)return '<span class="cap">every candidate moved less than 10%</span>'+j;
+    return ms.slice(0,10).map(m=>`<span class="chip pb${gset.has(m.name)?" gold":""}" style="background:color-mix(in srgb, var(${m.factor>=1?"--ok":"--bad"}) ${Math.round(Math.min(1,Math.abs(Math.log2(m.factor))/3)*75)}%, var(--panel))" title="${esc(m.name)}: ${esc(m.how)}; chance ×${m.factor}">${esc(cut(m.name,18))}<b>×${m.factor>=10?m.factor.toFixed(0):m.factor.toFixed(2)}</b></span>`).join(" ")+(ms.length>10?` <span class="cap">+${ms.length-10} more</span>`:"")+j};
+  const eff=t=>{const n=t.out.length+t.weak.length; if(!n)return '<span class="cap">nobody</span>';
+    if(n<=4)return t.out.map(x=>`<span class="chip f">${esc(cut(x,18))}</span>`).join(" ")+" "+t.weak.map(x=>`<span class="chip f lean">${esc(cut(x,18))}</span>`).join(" ");
+    return `<span title="${esc([...t.out.map(x=>"rules out "+x),...t.weak.map(x=>"weakens "+x)].join("; "))}">${t.out.length?`rules out ${t.out.length}`:""}${t.out.length&&t.weak.length?" · ":""}${t.weak.length?`weakens ${t.weak.length}`:""}</span>`};
+  const testRowsB=rr.tests.map((t,i)=>`<tr class="click${String(resStep)===String(i)?" sel":""}" data-rp="${i}"><td><b class="mono">${t.id}</b> ${t.kind?`<span class="tag">${esc(t.kind)}</span>`:""} ${esc(cut(t.question,110))}</td><td>${esc(cut(t.answer,50))||"–"}</td><td>${esc(cut(t.rule,40))||(t.status==="unclear"?"unclear":"none")}</td><td class="${t.tier==="robust"?"ok":""}">${t.tier||"–"}</td><td class="n">${t.bayes&&t.bayes.counted?`${t.bayes.agree}/10 → ${t.bayes.r}`:"0"}</td><td>${eff(t)}</td></tr>
+    <tr class="click${String(resStep)===String(i)?" sel":""}" data-rp="${i}"><td colspan="6" style="padding-top:0;border-top:0"><span style="font:500 10.5px var(--f-mono);text-transform:uppercase;color:var(--mut);letter-spacing:.05em;margin-right:6px">chance ×</span>${mv(t)}</td></tr>`).join("")||'<tr><td colspan="6" class="cap">No tests run this round.</td></tr>';
   const testRows=rr.tests.map(t=>`<tr><td><b class="mono">${t.id}</b>${t.which?' <span class="tag real">which</span>':(page===2&&t.kind?` <span class="tag">${esc(t.kind)}</span>`:"")} ${esc(cut(t.question,120))}</td><td>${esc(cut(t.answer,60))||"–"}</td><td>${esc(cut(t.rule,60))||(t.status==="unclear"?"unclear":"none")}</td><td class="${t.tier==="robust"?"ok":""}">${t.tier||"–"}</td><td class="n">${(+t.expected).toFixed(1)}</td><td>${t.out.map(x=>`<span class="chip f">${esc(cut(x,24))}</span>`).join(" ")} ${t.weak.map(x=>`<span class="chip f lean">${esc(cut(x,24))}</span>`).join(" ")}</td></tr>`).join("")||'<tr><td colspan="6" class="cap">No tests run this round.</td></tr>';
   const sum=arms.map(a=>{const rs=R.filter(r=>r.arm===a), c=rs.filter(r=>r.correct===1||r.correct===true).length;
     return `<div class="box" style="flex:1;min-width:200px"><h3 style="color:${col[a]}">${esc(a)}${a==="equal odds"||a==="yes/no + category"?" (default)":""}</h3><p style="font:600 28px var(--f-head);margin:0">${c} / ${rs.length}</p><p class="cap">right · $${rs.reduce((x,r)=>x+r.cost,0).toFixed(2)} model cost · ${rs.filter(r=>r.stop==="settled").length} settled early</p></div>`}).join("");
-  const head=page===2?`<h2>Results 2: answer kinds</h2>
+  const head=page===3?`<h2>Results 3: Bayesian chances</h2>
+  <p class="cap">${tasks.join(", ")}; Haiku 5.5, one run per arm, 5 rounds, up to 5 of 9 yes/no or category tests a round, picked by expected information gain. Each checked answer moves every candidate's chance; reliability r comes from 10 reruns (artifact = 0). 60a removes a candidate at 20× below the leader; 60b removes nothing; 60c adds "none of these" with a widen at 50%; 60d / 60e add a rule judge. Click a run, a round, then a test.</p>`:page===2?`<h2>Results 2: answer kinds</h2>
   <p class="cap">${tasks.join(", ")}; Haiku 5.5, one run per arm, 5 rounds, 5 of 9 tests a round, half-cut pick score, writer guidance, equal odds. yes/no + category: every test answers yes/no or a named outcome (config 58a). + number: also single-number tests (58b). No which-tests in either. Click a run, then a round.</p>`:`<h2>Results: first version vs atomic tests</h2>
   <p class="cap">${tasks.join(", ")}; Haiku 5.5, one run per arm. First version: yes/no claims, 3 tested a round, picked by the most even split, 8 rounds (configs 49/50). Atomic tests: 8 of 12 tests a round, picked by most expected removal, 5 rounds; equal vs evidence odds (55/56). Click a run, then a round.</p>`;
   return `${head}
@@ -547,30 +512,30 @@ function resPanel(R,page){
   <div class="box"><h3>Live candidates per round: ${cur.task}</h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${Hh}" width="100%" style="min-width:420px">${ticks}${lines}</svg></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut)">${arms.map(a=>`<span><b style="color:${col[a]||"var(--mut)"}">—</b> ${esc(a)}</span>`).join("")}<span>click a task in the table to switch</span></div></div>
   <div class="box real">${realTag}<h3>${esc(cur.arm)} · ${cur.task}: round by round</h3>
-    <div class="tbl"><table><thead><tr><th>Round</th><th>Live</th><th>Tests written</th><th>Which-tests</th><th>Run</th><th>Robust</th><th>Crossed off</th><th>Reopened</th><th>Cost</th></tr></thead><tbody>${roundRows}</tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>Round</th><th>Live</th><th>Tests written</th>${cur.bayes?"":"<th>Which-tests</th>"}<th>Run</th><th>Robust</th><th>Crossed off</th>${cur.bayes?"<th>Leader</th><th>Right answer</th>":"<th>Reopened</th>"}<th>Cost</th></tr></thead><tbody>${roundRows}</tbody></table></div>
+    ${cur.bayes?candBayes(cur,resRound):candRound(cur,resRound)}
     <h3>Round ${resRound}: tests run</h3>
-    <div class="tbl"><table><thead><tr><th>Test</th><th>Answer</th><th>Rule fired</th><th>Tier</th><th>Expected</th><th>Rules out / weakens</th></tr></thead><tbody>${testRows}</tbody></table></div>
-    ${candRound(cur,resRound)}</div>`;
+    ${cur.bayes?`<div class="tbl"><table><thead><tr><th>Test</th><th>Answer</th><th>Rule fired</th><th>Tier</th><th title="reruns agreeing of 10, then reliability r">Reruns → r</th><th>Rule: rules out / weakens</th></tr></thead><tbody>${testRowsB}</tbody></table></div><p class="cap">Click a test to see the candidates after it. A candidate a rule does not name still moves when the others are rescaled.</p>`:
+    `<div class="tbl"><table><thead><tr><th>Test</th><th>Answer</th><th>Rule fired</th><th>Tier</th><th>Expected</th><th>Rules out / weakens</th></tr></thead><tbody>${testRows}</tbody></table></div>`}
+    ${cur.final_reason?`<h3>Finalize's reason${cur.final_confidence!=null?` (confidence ${cur.final_confidence})`:""}</h3><div class="box" style="white-space:pre-wrap;font-size:13px">${esc(cur.final_reason)}</div>`:""}</div>`;
 }
 
-const PANELS={blanks:pBlanks,list:pList,claims:pClaims,grades:pGrades,odds:pOdds,pick:pPick,test:pTest,denoise:pDenoise,whittle:pWhittle,stop:pStop,settings:pSettings,results:pResults,results2:pResults2};
+const PANELS={list:pList,write:pWrite,pick:pPick,test:pTest,denoise:pDenoise,judge:pJudge,update:pUpdate,stop:pStop,final:pFinal,row:pRow,rel:pRel,settings:pSettings,results:pResults,results2:pResults2,results3:pResults3};
 function render(){
-  const res=cur==="results"||cur==="results2"; if(!res)lastHow=cur;
+  const res=cur==="results"||cur==="results2"||cur==="results3"; if(!res)lastHow=cur;
   $("#howbar").hidden=res; $("#hownav").hidden=res; $("#sub").hidden=res;
-  $("#tHow").classList.toggle("on",!res); $("#tRes").classList.toggle("on",cur==="results"); $("#tRes2").classList.toggle("on",cur==="results2");
+  $("#tHow").classList.toggle("on",!res); $("#tRes").classList.toggle("on",cur==="results"); $("#tRes2").classList.toggle("on",cur==="results2"); $("#tRes3").classList.toggle("on",cur==="results3");
+  $("#tRes3").setAttribute("aria-selected",cur==="results3");
   $("#tHow").setAttribute("aria-selected",!res); $("#tRes").setAttribute("aria-selected",cur==="results"); $("#tRes2").setAttribute("aria-selected",cur==="results2");
   drawBar();$("#panel").innerHTML=PANELS[cur]();
   const on=(attr,fn)=>document.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>{fn(b.dataset[attr]);render()});
-  on("bl",v=>blankSel=v); on("bt",v=>{blankTask=v;blankSel="one"}); on("ls",v=>listSel=v); on("kd",v=>kindSel=v);
-  on("cl",v=>claimSel=v); on("ct",v=>claimTab=v); on("gd",v=>{gradeDemo=v;gradeHits=0}); on("gh",()=>gradeHits=gradeHits?0:1);
-  on("om",v=>oddsMode=v); on("ps",v=>pickStep=Math.max(0,pickStep+ +v)); on("dn",v=>dnSel=v); on("wr",v=>wr=+v);
-  on("rs",v=>{[resArm,resTask]=v.split("|");resRound=1}); on("rr",v=>resRound=+v); on("mp",v=>markPat=v);
-  const fl=$("#floor");if(fl)fl.onchange=e=>{floorV=+e.target.value;render();$("#floor")&&$("#floor").focus()};
+  on("ws",v=>wSel=v); on("ds",v=>dSel=v); on("js",v=>jSel=v); on("us",v=>uStep=+v);
+  on("rs",v=>{[resArm,resTask]=v.split("|");resRound=1;resStep="end"}); on("rp",v=>resStep=v); on("rr",v=>{resRound=+v;resStep="end"}); on("mp",v=>markPat=v);
 }
 function go(id){cur=id;try{history.replaceState(null,"","#"+id)}catch(e){location.hash=id}render()}
 $("#prev").onclick=()=>go(HOW[Math.max(0,HOW.indexOf(cur)-1)]);
 $("#next").onclick=()=>go(HOW[Math.min(HOW.length-1,HOW.indexOf(cur)+1)]);
-$("#tHow").onclick=()=>go(lastHow); $("#tRes").onclick=()=>go("results"); $("#tRes2").onclick=()=>go("results2");
+$("#tHow").onclick=()=>go(lastHow); $("#tRes").onclick=()=>go("results"); $("#tRes2").onclick=()=>go("results2"); $("#tRes3").onclick=()=>go("results3");
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(IDS.includes(h)&&h!==cur){cur=h;render()}});
 {const h=location.hash.slice(1);if(IDS.includes(h))cur=h}
 render();

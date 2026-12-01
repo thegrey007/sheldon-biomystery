@@ -99,7 +99,39 @@ The fixes target patterns 1 and 2.
 - **Superseded:** 53/54 were never run; see the atomic tests section below.
 - **After that, the next plan:** trim the claim-writing prompt, which grows 16k → 71k tokens and is 38% of spend. Ideas: past claims without their expects tables, drop test side-notes, a compact pool view.
 
-## DONE 2026-11-30 (latest): answer kinds (`test_kinds`), configs 58a / 58b (running)
+## DONE 2026-12-01 (latest): row scoring + row judge + finalize that adheres to the chances (61, built, not run)
+- Finalize-only replays of the first 61 finalize on 60a-60e: all SRSF1 (0/5); on 60d it ignored the chances and counted fragile t1. The judge's t1 rewrite was incomplete (SRSF1 still hit in the other rows, so still favoured ×1.61 under share scoring).
+- Built: `bayes_score: row`, `rule_judge: row`, the writer's direct-read row rule, the new finalize "How to answer" + judge bullet. Offline: on 60d's state, row scoring with the old writer rows drops MBNL1 9.6% → 5.6% (confirming rows were written as all-1s), hence the writer rule. Tests 523 passed; smoke passes; default prompts unchanged.
+
+## DONE 2026-12-01: contender finalize, config 61 (built, not run)
+- Why: 60d's chances had MBNL1 tied first (9.6%) and SRSF1 6th (4.9%), yet finalize answered SRSF1 (0.3) with no reason; 60c did the same. The old finalize prompt was 106k characters of SHELDON material (observations repeated per candidate, pre-judge verdicts, the chances last) plus the plan step's leaked JSON-format requirements.
+- `finalize: contenders` + `judge_reasoning` built (see CLAUDE.md); example render from 60d: `docs/finalize_61_example_60d.md`. Tests 516 passed; smoke passes; default prompts unchanged.
+- Next: step 1 = finalize-only replays on 60a-60e (about $0.7), then step 2 = full 61 on recx4.
+
+## DONE 2026-12-01: rule judge, configs 60d / 60e
+- Why: 60a and 60b (recx4) both answered SRSF1. The deciding tests were robust readings whose rules were wrong: "SRSF1-201 lost" counted for SRSF1 (denoise: only one isoform, 11 of 11,022 do it, "does not show SRSF1 is the knocked-down gene"), and "MBNL1 missing from the files" counted against MBNL1 (60b t1, ×3.6). Replaying 60a's 22 tests under rerun r, tier weights or both left MBNL1 second in every case.
+- `rule_judge.py`: `pending` (counted, unjudged), `judge_step` (no tools; candidates, rules with names, denoise notes, checks, reruns; no chances), `_need` (one send-back), `apply_judge` (quote must be in the test's notes), `run_pass` (round and final pass). `bayes.effective_log` / `rules_of` read `judged_rules` and the dials. Prompt `rule_judge.prompt` (rewrite / dials blocks; dials told to set both to none when the rules misread the answer).
+- Replay with hand verdicts: 60a t10 none/none → SRSF1 31.7 → 16.7%, MBNL1 10.9 → 13.3%; 60b t1 flipped → SRSF1 35.6 → 28.0%, MBNL1 5.2 → 25.4%.
+- Tests 507 passed, 1 skipped; ruff clean on changed files; smoke passes.
+- Runs on recx4: 60a ✗ SRSF1 ($0.44), 60b ✗ SRSF1 ($0.45), 60c running; 60d and 60e next.
+
+## DONE 2026-12-01: Bayesian chances, configs 60a / 60b / 60c
+- Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
+- `bayes.py`: `likelihood` (rule weights divided by their sum over outcomes), `blended` (r · L + (1 − r)/K), `chances` (recomputed from counted tests; same-`measures` tests count once; tests before a group's `State.restart` skipped), `prune`, `widen`, `settled`, `info_gain`, `expected_r`. Wired in `atomic_tests._bayes_update` (replaces strikes in `whittle`), `_pick_info`, `contenders.shares` / `render_pieces` ("chance x") / `settled` / finalize text.
+- Reliability: `denoise.check_step` shows a test's question, method and rule conditions; `DenoiseBayesOut` adds `reruns` (soft send-back once under 10); `apply_check` → `_reliability` (agree = reruns on the fired rule with a printed value; artifact → 0). `AtomicTest.reruns`, `agree`, `reliability`.
+- `contender_none` (default true) and `contender_widen: bayes` (`bring_back` schema `ContendersOut(Kind)Back`, cap 5 sent back once, `bayes.bring_back` / `bayes.restart` logs).
+- Weight tuning replay (`analysis/contender_explainer/tune_bayes.py` → `tune_bayes.json`): chosen weaken 0.7 / rule_out 0.05 (train lost 0 vs 1 at default; held out lost 1 vs 3).
+- Default prompts render byte-identical (checked for contenders, tests, denoise). Tests 497 passed, 1 skipped (+33 in `tests/test_bayes.py`, incl. offline loops for all three arms); smoke passes; ruff clean on the changed files (2 old errors elsewhere: `engines/rlm/engine.py`, `tests/test_predictions.py`).
+- 59a ran 2026-12-01 on hb028 + hb003: 0/2 (Barth syndrome, PCSK9), right answer still live in both, 12/13 and 20/27 candidates left.
+
+## DONE 2026-11-30: net strikes + widen off, config 59 (built, not run)
+- Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
+- `net_strikes` (`atomic_tests._net_marks`, `_kept_against`, `measure_key`, `same_measure`; `contenders.apply_result`): support from robust answers (1 / ½), crossed off when strikes − support ≥ 2, rule-out unchanged; `measures` per test (schema `AtomicTestsNetOut` only when on), one strike and one support per measurement. `weigh()` now shares `_kept_against`.
+- Replay of 15 recorded runs through the real whittle: right answer lost 9 → 5 runs, wrong crossed off 251 → 205 of 371.
+- `59a_net_two_kinds.yaml` = 58a + `net_strikes` + `contender_widen: false`; `59b_net_with_number.yaml` = 59a + number tests. Tests 464 passed, 1 skipped; ruff clean; smoke passes. Default tool schema and prompt unchanged (diff: additions only).
+- 58a finished 2026-11-30: 1/6 (hb041 tomato ✓), but recsvh, recx4, hb048 crashed on a proxy connection drop (RemoteProtocolError); resuming the same command reruns them from cache. 58b not launched yet.
+
+## DONE 2026-11-30: answer kinds (`test_kinds`), configs 58a / 58b
 - Plan: `~/.claude/plans/zesty-squishing-umbrella.md` (approved).
 - Per-kind record in 55/56 (378 tests run): which 6 robust, all hit the right answer; yes/no 14 clean vs 2; category 15 vs 4; number 57 vs 8 with 42 robust answers marking no one; name 5 vs 0 but some are hand-written which-tests.
 - `test_kinds` (`atomic_tests.kinds`, `which_on`, `kind_of`): limits answer kinds and turns which-tests off; disallowed kinds sent back (hard) and dropped at apply (`atomic_tests.kind_dropped`); a form with no `answer` is read from its conditions. Both prompts get per-kind text; left out, the prompt renders byte-identical to the committed one (checked).

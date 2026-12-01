@@ -1,0 +1,837 @@
+{
+ "table": [
+  {
+   "weaken": 0.2,
+   "rule_out": 0.01,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -3.434,
+    "pruned": 2,
+    "top1": 4,
+    "mean_chance": 0.338
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.551,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.277
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -5.624,
+    "pruned": 4,
+    "top1": 1,
+    "mean_chance": 0.039
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.631,
+    "pruned": 0,
+    "top1": 1,
+    "mean_chance": 0.043
+   }
+  },
+  {
+   "weaken": 0.2,
+   "rule_out": 0.05,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.728,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.337
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.487,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.264
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -5.622,
+    "pruned": 4,
+    "top1": 1,
+    "mean_chance": 0.039
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.615,
+    "pruned": 0,
+    "top1": 1,
+    "mean_chance": 0.043
+   }
+  },
+  {
+   "weaken": 0.2,
+   "rule_out": 0.1,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.838,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.334
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.511,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.252
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -5.627,
+    "pruned": 4,
+    "top1": 1,
+    "mean_chance": 0.038
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.596,
+    "pruned": 0,
+    "top1": 1,
+    "mean_chance": 0.043
+   }
+  },
+  {
+   "weaken": 0.2,
+   "rule_out": 0.2,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -3.02,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.261
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.57,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.233
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -5.629,
+    "pruned": 4,
+    "top1": 1,
+    "mean_chance": 0.037
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.564,
+    "pruned": 0,
+    "top1": 1,
+    "mean_chance": 0.042
+   }
+  },
+  {
+   "weaken": 0.35,
+   "rule_out": 0.01,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -3.396,
+    "pruned": 2,
+    "top1": 4,
+    "mean_chance": 0.32
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.372,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.279
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -4.978,
+    "pruned": 3,
+    "top1": 2,
+    "mean_chance": 0.045
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.166,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.054
+   }
+  },
+  {
+   "weaken": 0.35,
+   "rule_out": 0.05,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.68,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.318
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.29,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.264
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -4.979,
+    "pruned": 3,
+    "top1": 2,
+    "mean_chance": 0.045
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.149,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.054
+   }
+  },
+  {
+   "weaken": 0.35,
+   "rule_out": 0.1,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.828,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.264
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.301,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.249
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -4.394,
+    "pruned": 2,
+    "top1": 2,
+    "mean_chance": 0.046
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.13,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.054
+   }
+  },
+  {
+   "weaken": 0.35,
+   "rule_out": 0.2,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.902,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.245
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.347,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.225
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -4.394,
+    "pruned": 2,
+    "top1": 2,
+    "mean_chance": 0.045
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -3.099,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.053
+   }
+  },
+  {
+   "weaken": 0.5,
+   "rule_out": 0.01,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -3.395,
+    "pruned": 2,
+    "top1": 4,
+    "mean_chance": 0.301
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.298,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.262
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.466,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.061
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.943,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.062
+   }
+  },
+  {
+   "weaken": 0.5,
+   "rule_out": 0.05,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.727,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.267
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.215,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.247
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.465,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.061
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.927,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.062
+   }
+  },
+  {
+   "weaken": 0.5,
+   "rule_out": 0.1,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.812,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.252
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.225,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.231
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.468,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.06
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.909,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.062
+   }
+  },
+  {
+   "weaken": 0.5,
+   "rule_out": 0.2,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.898,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.219
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.274,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.204
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.471,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.059
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.88,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.062
+   }
+  },
+  {
+   "weaken": 0.7,
+   "rule_out": 0.01,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.767,
+    "pruned": 1,
+    "top1": 4,
+    "mean_chance": 0.248
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.287,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.227
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.369,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.067
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.786,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.069
+   }
+  },
+  {
+   "weaken": 0.7,
+   "rule_out": 0.05,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.111,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.234
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.213,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.212
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.368,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.067
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.772,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.069
+   }
+  },
+  {
+   "weaken": 0.7,
+   "rule_out": 0.1,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.176,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.204
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.231,
+    "pruned": 0,
+    "top1": 4,
+    "mean_chance": 0.195
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -3.372,
+    "pruned": 1,
+    "top1": 2,
+    "mean_chance": 0.066
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.757,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.069
+   }
+  },
+  {
+   "weaken": 0.7,
+   "rule_out": 0.2,
+   "train_prune": {
+    "n": 8,
+    "mean_log": -2.247,
+    "pruned": 0,
+    "top1": 5,
+    "mean_chance": 0.18
+   },
+   "train_rank": {
+    "n": 8,
+    "mean_log": -2.293,
+    "pruned": 0,
+    "top1": 5,
+    "mean_chance": 0.169
+   },
+   "held_prune": {
+    "n": 9,
+    "mean_log": -2.717,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.07
+   },
+   "held_rank": {
+    "n": 9,
+    "mean_log": -2.733,
+    "pruned": 0,
+    "top1": 2,
+    "mean_chance": 0.069
+   }
+  }
+ ],
+ "best_train": [
+  0.7,
+  0.05
+ ],
+ "default": [
+  0.35,
+  0.05
+ ],
+ "chosen": [
+  0.7,
+  0.05
+ ],
+ "kept_best": true,
+ "runs": [
+  {
+   "arm": "equal",
+   "task": "hb028",
+   "prune": 0.05,
+   "chance": 0.0794,
+   "pruned": false,
+   "rank": 4,
+   "live": 15
+  },
+  {
+   "arm": "equal",
+   "task": "hb028",
+   "prune": 0.0,
+   "chance": 0.0794,
+   "pruned": false,
+   "rank": 4,
+   "live": 15
+  },
+  {
+   "arm": "equal",
+   "task": "hb003",
+   "prune": 0.05,
+   "chance": 0.1407,
+   "pruned": false,
+   "rank": 1,
+   "live": 20
+  },
+  {
+   "arm": "equal",
+   "task": "hb003",
+   "prune": 0.0,
+   "chance": 0.138,
+   "pruned": false,
+   "rank": 1,
+   "live": 25
+  },
+  {
+   "arm": "equal",
+   "task": "hb041",
+   "prune": 0.05,
+   "chance": 0.6524,
+   "pruned": false,
+   "rank": 1,
+   "live": 6
+  },
+  {
+   "arm": "equal",
+   "task": "hb041",
+   "prune": 0.0,
+   "chance": 0.5568,
+   "pruned": false,
+   "rank": 1,
+   "live": 21
+  },
+  {
+   "arm": "equal",
+   "task": "recsvhviava5okg19",
+   "prune": 0.05,
+   "chance": 0.0208,
+   "pruned": false,
+   "rank": 12,
+   "live": 29
+  },
+  {
+   "arm": "equal",
+   "task": "recsvhviava5okg19",
+   "prune": 0.0,
+   "chance": 0.0205,
+   "pruned": false,
+   "rank": 12,
+   "live": 30
+  },
+  {
+   "arm": "equal",
+   "task": "recx4bsaa5zoxy3nv",
+   "prune": 0.05,
+   "chance": 0.081,
+   "pruned": false,
+   "rank": 4,
+   "live": 9
+  },
+  {
+   "arm": "equal",
+   "task": "recx4bsaa5zoxy3nv",
+   "prune": 0.0,
+   "chance": 0.0747,
+   "pruned": false,
+   "rank": 4,
+   "live": 19
+  },
+  {
+   "arm": "evidence",
+   "task": "hb028",
+   "prune": 0.05,
+   "chance": 0.0616,
+   "pruned": false,
+   "rank": 3,
+   "live": 25
+  },
+  {
+   "arm": "evidence",
+   "task": "hb028",
+   "prune": 0.0,
+   "chance": 0.0613,
+   "pruned": false,
+   "rank": 3,
+   "live": 27
+  },
+  {
+   "arm": "evidence",
+   "task": "hb048",
+   "prune": 0.05,
+   "chance": 0.5778,
+   "pruned": false,
+   "rank": 1,
+   "live": 3
+  },
+  {
+   "arm": "evidence",
+   "task": "hb048",
+   "prune": 0.0,
+   "chance": 0.5632,
+   "pruned": false,
+   "rank": 1,
+   "live": 11
+  },
+  {
+   "arm": "evidence",
+   "task": "hb003",
+   "prune": 0.05,
+   "chance": 0.0555,
+   "pruned": false,
+   "rank": 2,
+   "live": 35
+  },
+  {
+   "arm": "evidence",
+   "task": "hb003",
+   "prune": 0.0,
+   "chance": 0.0552,
+   "pruned": false,
+   "rank": 2,
+   "live": 37
+  },
+  {
+   "arm": "evidence",
+   "task": "hb041",
+   "prune": 0.05,
+   "chance": 0.2022,
+   "pruned": false,
+   "rank": 1,
+   "live": 12
+  },
+  {
+   "arm": "evidence",
+   "task": "hb041",
+   "prune": 0.0,
+   "chance": 0.2003,
+   "pruned": false,
+   "rank": 1,
+   "live": 15
+  },
+  {
+   "arm": "evidence",
+   "task": "recsvhviava5okg19",
+   "prune": 0.05,
+   "chance": 0.0288,
+   "pruned": false,
+   "rank": 5,
+   "live": 5
+  },
+  {
+   "arm": "evidence",
+   "task": "recsvhviava5okg19",
+   "prune": 0.0,
+   "chance": 0.0214,
+   "pruned": false,
+   "rank": 5,
+   "live": 36
+  },
+  {
+   "arm": "evidence",
+   "task": "recx4bsaa5zoxy3nv",
+   "prune": 0.05,
+   "chance": 0.0479,
+   "pruned": false,
+   "rank": 3,
+   "live": 37
+  },
+  {
+   "arm": "evidence",
+   "task": "recx4bsaa5zoxy3nv",
+   "prune": 0.0,
+   "chance": 0.0479,
+   "pruned": false,
+   "rank": 3,
+   "live": 37
+  },
+  {
+   "arm": "net-two-kinds",
+   "task": "hb003",
+   "prune": 0.05,
+   "chance": 0.0777,
+   "pruned": false,
+   "rank": 1,
+   "live": 26
+  },
+  {
+   "arm": "net-two-kinds",
+   "task": "hb003",
+   "prune": 0.0,
+   "chance": 0.0777,
+   "pruned": false,
+   "rank": 1,
+   "live": 26
+  },
+  {
+   "arm": "net-two-kinds",
+   "task": "hb028",
+   "prune": 0.05,
+   "chance": 0.0757,
+   "pruned": false,
+   "rank": 5,
+   "live": 12
+  },
+  {
+   "arm": "net-two-kinds",
+   "task": "hb028",
+   "prune": 0.0,
+   "chance": 0.0757,
+   "pruned": false,
+   "rank": 5,
+   "live": 12
+  },
+  {
+   "arm": "net-with-number",
+   "task": "hb028",
+   "prune": 0.05,
+   "chance": 0.0464,
+   "pruned": false,
+   "rank": 4,
+   "live": 24
+  },
+  {
+   "arm": "net-with-number",
+   "task": "hb028",
+   "prune": 0.0,
+   "chance": 0.0464,
+   "pruned": false,
+   "rank": 4,
+   "live": 24
+  },
+  {
+   "arm": "two-kinds",
+   "task": "hb003",
+   "prune": 0.05,
+   "chance": 0.0655,
+   "pruned": false,
+   "rank": 2,
+   "live": 29
+  },
+  {
+   "arm": "two-kinds",
+   "task": "hb003",
+   "prune": 0.0,
+   "chance": 0.0653,
+   "pruned": false,
+   "rank": 2,
+   "live": 30
+  },
+  {
+   "arm": "two-kinds",
+   "task": "hb028",
+   "prune": 0.05,
+   "chance": 0.0,
+   "pruned": true,
+   "rank": null,
+   "live": 6
+  },
+  {
+   "arm": "two-kinds",
+   "task": "hb028",
+   "prune": 0.0,
+   "chance": 0.0221,
+   "pruned": false,
+   "rank": 6,
+   "live": 28
+  },
+  {
+   "arm": "two-kinds",
+   "task": "hb041",
+   "prune": 0.05,
+   "chance": 0.2604,
+   "pruned": false,
+   "rank": 1,
+   "live": 11
+  },
+  {
+   "arm": "two-kinds",
+   "task": "hb041",
+   "prune": 0.0,
+   "chance": 0.2082,
+   "pruned": false,
+   "rank": 1,
+   "live": 34
+  }
+ ]
+}

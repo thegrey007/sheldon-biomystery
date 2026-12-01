@@ -13,9 +13,23 @@ You write the atomic tests that will tell the live pieces apart.
 - One question about the data whose answer is yes or no, or one of a few named outcomes (a category). For a measurement, ask which of a few named outcomes the result falls in, and give each outcome's bounds in the question (for example "low", "middle" and "high", with where each starts and ends). Do not ask for a bare number or a name. Give the question in `question` and the command or measurement that answers it in `method`.
 - Decision rules on that answer, in `rules`. Each rule has a condition in `when`: yes, no, or one named outcome, and says which pieces that answer removes (`rule_out`) and which it counts against (`weaken`), by id. `then` may say what to test next if that answer comes out.
 {% endif %}
+{% if rows %}
+  - Each rule is read on its own, only when its answer comes up. Every piece then gets one of three outcomes:
+    - not named: this answer fits the piece well, so it could still be the answer. It stays as it is (1).
+    - weaken: this answer fits the piece only partly, so it is now less likely to be the answer (0.7).
+    - rule_out: this answer would surprise you if this piece were the answer, so it is now pretty much ruled out (0.05).{% if rows == "conservative" %} Use it sparingly: only where this answer would be impossible for the piece, not merely unusual.{% endif %}{{ '' }}
+  - Weakening some pieces automatically strengthens the rest: the chances are rescaled to add up to one, so the pieces you leave as they are gain.
+{% if rows == "conservative" %}
+  - Update conservatively. In each rule, name a piece only where this answer clearly bears on it. Leave every piece the test says nothing about as it is (not named).
+{% else %}
+  - For each answer the test could give, write its rule by asking: if the test comes out this way, which pieces can still be the answer? Leave those as they are, weaken the ones that are now less likely, and rule out the ones that are now pretty much ruled out. Do this for every answer, including an answer that only a few pieces predict: there, leave those few as they are and weaken or rule out the rest.
+{% endif %}
+  - An answer that fits every piece equally, or fits none of them better than the others, names no piece. That rule is neutral: when its answer comes up, the chances stay the same.
+{% else %}
   - rule_out: if this piece were the answer, this answer would surprise you. A robust answer removes it at once.
   - weaken: the answer is unusual for this piece but would not surprise you. Two such robust answers from different tests remove it.
   - A piece a rule does not name is kept by that rule.
+{% endif %}
 {% if all_kinds %}
 - The conditions cover every answer the test could give and do not overlap. Write them about the answer alone: the person who runs the test sees the conditions but not the pieces, so a condition must not name a piece.
 {% elif "number" in kinds %}
@@ -37,12 +51,17 @@ You write the atomic tests that will tell the live pieces apart.
 {% endif %}
 - Do not write two tests that differ only in a filter, a cut-off, a normalisation or a pseudocount: that is one measurement, so write it once.
 {% endif %}
+{% if net %}
+- In `measures`, name the quantity the method computes in a few words, without its filters, cut-offs, normalisation or thresholds. Tests of the same quantity count once against or for a piece.
+{% endif %}
 
 ## What makes a good set
 - A test is worth running when every answer it could give removes or weakens some pieces, and no piece is removed whichever way the answer comes out.
 - Use the whole scale: rule_out where the answer follows from what the piece is, weaken where it is only usual.
 - Write {{ n }} tests, every one a different question or measurement. Do not write two tests that one run of the same command answers: make it one test whose rules cover all its answers. Do not repeat a test already run; its answer is below.
-{% if survive %}
+{% if info %}
+- From your tests, {{ k }} will be run this round: the ones expected to tell the most about which piece is the answer, given each piece's chance. A test whose answers split the likely pieces about in half scores best; one whose every answer leaves the chances where they are, or that touches only unlikely pieces, scores low. Every live piece should be removed or weakened by at least one rule of some test, and different tests should measure different quantities.
+{% elif survive %}
 - From your tests, {{ k }} will be run this round: the set expected to cut the live pieces roughly in half without removing the answer. A test whose every answer removes or weakens about half the pieces scores best; one whose answer removes nearly all of them, or almost none, scores low. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.
 {% else %}
 - From your tests, {{ k }} will be run this round: the set that together is expected to remove the most live pieces. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.

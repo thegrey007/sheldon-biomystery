@@ -169,6 +169,17 @@ class FinalOut(BaseModel):
     confidence: float = 0.5
 
 
+class FinalContendersOut(BaseModel):
+    """`finalize: contenders`: the answer, the reason behind it, and the confidence."""
+
+    answer: str = Field(default="", description="The final answer in exactly the requested format")
+    reason: str = Field(default="", description="The robust tests (by id) that support the answer and what each "
+                        "showed, then any further reasoning, including why this candidate over the next most likely "
+                        "ones. Several lines are fine")
+    confidence: float = Field(default=0.5, description="From 0 to 1")
+    file_path: str = Field(default="", description="If the answer is an artifact on disk, its path")
+
+
 # -- `observation_regions: false`: the same stages with no observation space. The
 # tool names stay, so a fixture that answers by tool name still answers.
 
@@ -377,6 +388,18 @@ class ContendersOutKind(ContendersOut):
     pieces: list[PieceDraftKind] = Field(default_factory=list)
 
 
+_BRING_BACK = ("`contender_widen: bayes`, a reopened group: ids of removed pieces to bring back, if the tests run "
+               "leave them open")
+
+
+class ContendersOutBack(ContendersOut):
+    bring_back: list[str] = Field(default_factory=list, description=_BRING_BACK)
+
+
+class ContendersOutKindBack(ContendersOutKind):
+    bring_back: list[str] = Field(default_factory=list, description=_BRING_BACK)
+
+
 GRADES = ("strong true", "lean true", "–", "lean false", "strong false")
 
 
@@ -419,6 +442,16 @@ class AtomicTestsOut(BaseModel):
     tests: list[AtomicTestDraft] = Field(default_factory=list)
 
 
+class AtomicTestNetDraft(AtomicTestDraft):
+    """`net_strikes`: a test also names its measurement, so tests of one quantity count once."""
+    measures: str = Field(default="", description="The quantity the method computes, in a few words, without its "
+                          "filters, cut-offs, normalisation or thresholds")
+
+
+class AtomicTestsNetOut(BaseModel):
+    tests: list[AtomicTestNetDraft] = Field(default_factory=list)
+
+
 class AtomicResultOut(BaseModel):
     answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
                         "number or the name, with the printed value")
@@ -444,11 +477,124 @@ SUBMIT_CONTENDERS = submit_tool("submit_contenders", "Submit the groups and piec
 SUBMIT_CLAIMS = submit_tool("submit_claims", "Submit the claims. Call once, at the end.", ClaimsOut)
 SUBMIT_CONTENDERS_KIND = submit_tool("submit_contenders", "Submit the groups and pieces. Call once, at the end.",
                                      ContendersOutKind)
+SUBMIT_CONTENDERS_BACK = submit_tool("submit_contenders", "Submit the groups and pieces. Call once, at the end.",
+                                     ContendersOutBack)
+SUBMIT_CONTENDERS_KIND_BACK = submit_tool("submit_contenders", "Submit the groups and pieces. Call once, at the end.",
+                                          ContendersOutKindBack)
 SUBMIT_CLAIMS_GRADED = submit_tool("submit_claims", "Submit the claims. Call once, at the end.", ClaimsOutGraded)
 SUBMIT_EXPECTS_CHECK = submit_tool("submit_expects_check", "Submit the expectations to downgrade. Call once, at the end.",
                                    ExpectsCheckOut)
 SUBMIT_CLAIM_RESULT = submit_tool("submit_claim_result", "Submit what the test showed. Call once, at the end.",
                                   ClaimResultOut)
 SUBMIT_TESTS = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsOut)
+SUBMIT_TESTS_NET = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsNetOut)
+class JudgedRule(BaseModel):
+    id: str = Field(default="", description="The rule's id (r1, r2, ...), unchanged")
+    rule_out: list[str] = Field(default_factory=list, description="Ids of the candidates this answer rules out")
+    weaken: list[str] = Field(default_factory=list, description="Ids of the candidates this answer counts against")
+
+
+_QUOTE = ("Words copied exactly from this test's check notes, check results or printed finding that give the "
+          "reason for the change; empty if nothing changes")
+
+
+class RuleJudgeRewrite(BaseModel):
+    test: str = Field(default="", description="The test's id (t1, t2, ...)")
+    rules: list[JudgedRule] = Field(default_factory=list, description="Every rule of the test, by id, with what "
+                                    "each answer really implies; copy a rule unchanged where it is right")
+    quote: str = Field(default="", description=_QUOTE)
+    because: str = Field(default="", description="Why the rules change, in one sentence; empty if nothing changes")
+
+
+class RuleJudgeRewriteOut(BaseModel):
+    tests: list[RuleJudgeRewrite] = Field(default_factory=list)
+
+
+class RuleJudgeDials(BaseModel):
+    test: str = Field(default="", description="The test's id (t1, t2, ...)")
+    for_side: Literal["full", "half", "none"] = Field(
+        default="full", description="How much the answer counts for the candidates it favours")
+    against_side: Literal["full", "half", "none"] = Field(
+        default="full", description="How much the answer counts against the candidates it weakens or rules out")
+    quote: str = Field(default="", description=_QUOTE)
+    because: str = Field(default="", description="Why a side counts less, in one sentence; empty if both are full")
+
+
+class RuleJudgeDialsOut(BaseModel):
+    tests: list[RuleJudgeDials] = Field(default_factory=list)
+
+
+_JUDGE_REASONING = ("A few sentences: what this answer, as checked, implies for the candidates, and why you kept or "
+                    "changed the rules")
+
+
+class RuleJudgeRewriteR(RuleJudgeRewrite):
+    reasoning: str = Field(default="", description=_JUDGE_REASONING)
+
+
+class RuleJudgeRewriteOutR(BaseModel):
+    tests: list[RuleJudgeRewriteR] = Field(default_factory=list)
+
+
+class RuleJudgeDialsR(RuleJudgeDials):
+    reasoning: str = Field(default="", description=_JUDGE_REASONING)
+
+
+class RuleJudgeDialsOutR(BaseModel):
+    tests: list[RuleJudgeDialsR] = Field(default_factory=list)
+
+
+class RowEntry(BaseModel):
+    candidate: str = Field(default="", description="The candidate's id (h1, h2, ...)")
+    weight: float = Field(default=1.0, description="1 = leave its odds as they are; 0.7 = push them down; 0.05 = push "
+                          "them down severely")
+
+
+class RuleJudgeRow(BaseModel):
+    test: str = Field(default="", description="The test's id (t1, t2, ...)")
+    verdict: Literal["keep", "edit"] = Field(default="keep", description="keep: the row stands; edit: the numbers in "
+                                             "`row` replace it")
+    row: list[RowEntry] = Field(default_factory=list, description="edit only: the candidates whose number is not 1, "
+                                "each with its number; every candidate not listed gets 1. All 1 (an empty list) = the "
+                                "test counts for nothing")
+    quote: str = Field(default="", description=_QUOTE)
+    because: str = Field(default="", description="Why the row changes, in one sentence; empty if you keep it")
+    reasoning: str = Field(default="", description=_JUDGE_REASONING)
+
+
+class RuleJudgeRowOut(BaseModel):
+    tests: list[RuleJudgeRow] = Field(default_factory=list)
+
+
+class RuleJudgeRowCapped(RuleJudgeRow):
+    """`judge_cap`: unlisted candidates keep their number, and neutral is its own verdict."""
+
+    verdict: Literal["keep", "edit", "neutral"] = Field(
+        default="keep", description="keep: the row stands; edit: the numbers in `row` replace those candidates' "
+        "numbers; neutral: every candidate 1, the test counts for nothing")
+    row: list[RowEntry] = Field(default_factory=list, description="edit only: each candidate whose number you change, "
+                                "with its new number; every candidate not listed keeps its number")
+
+
+class RuleJudgeRowCappedOut(BaseModel):
+    tests: list[RuleJudgeRowCapped] = Field(default_factory=list)
+
+
+SUBMIT_RULE_JUDGE_ROW_CAPPED = submit_tool("submit_rule_judgement", "Submit your verdict on every test's row. "
+                                           "Call once.", RuleJudgeRowCappedOut)
+
+
+SUBMIT_RULE_JUDGE_ROW = submit_tool("submit_rule_judgement", "Submit your verdict on every test's row. Call once.",
+                                    RuleJudgeRowOut)
+SUBMIT_RULE_JUDGE_REWRITE_R = submit_tool("submit_rule_judgement", "Submit the judged rules for every test. Call "
+                                          "once.", RuleJudgeRewriteOutR)
+SUBMIT_RULE_JUDGE_DIALS_R = submit_tool("submit_rule_judgement", "Submit how much each test counts. Call once.",
+                                        RuleJudgeDialsOutR)
+SUBMIT_RULE_JUDGE_REWRITE = submit_tool("submit_rule_judgement", "Submit the judged rules for every test. Call once.",
+                                        RuleJudgeRewriteOut)
+SUBMIT_RULE_JUDGE_DIALS = submit_tool("submit_rule_judgement", "Submit how much each test counts. Call once.",
+                                      RuleJudgeDialsOut)
+SUBMIT_FINAL_CONTENDERS = submit_tool("submit_final", "Submit the final answer, its reason and your confidence. "
+                                      "Call once.", FinalContendersOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)

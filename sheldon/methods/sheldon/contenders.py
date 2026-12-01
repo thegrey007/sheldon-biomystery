@@ -36,13 +36,17 @@ from sheldon.methods.sheldon.schemas import (
     SUBMIT_CLAIMS,
     SUBMIT_CLAIMS_GRADED,
     SUBMIT_CONTENDERS,
+    SUBMIT_CONTENDERS_BACK,
     SUBMIT_CONTENDERS_KIND,
+    SUBMIT_CONTENDERS_KIND_BACK,
     SUBMIT_EXPECTS_CHECK,
     ClaimResultOut,
     ClaimsOut,
     ClaimsOutGraded,
     ContendersOut,
+    ContendersOutBack,
     ContendersOutKind,
+    ContendersOutKindBack,
     ExpectsCheckOut,
 )
 from sheldon.methods.sheldon.state import SHELVED
@@ -79,6 +83,22 @@ def configure(run: Any) -> None:
             clash.append("atomic_tests without contender_set")
         if run.param("expects_check", False):
             clash.append("atomic_tests with expects_check")
+    bayes = str(run.param("contender_update", "strikes")).lower() == "bayes"
+    if bayes and not run.param("atomic_tests", False):
+        clash.append("contender_update: bayes without atomic_tests")
+    if widen_mode(run) == "bayes" and not (bayes and run.param("contender_none", True)):
+        clash.append("contender_widen: bayes without contender_update: bayes and contender_none")
+    if str(run.param("finalize", "ranked")) == "contenders" and not bayes:
+        clash.append("finalize: contenders without contender_update: bayes")
+    if run.param("rule_judge", False) and not bayes:
+        clash.append("rule_judge without contender_update: bayes")
+    if run.param("rule_judge", False) and str(run.param("rule_judge")).lower() not in ("rewrite", "dials", "row"):
+        clash.append("rule_judge other than rewrite, dials or row")
+    if str(run.param("rule_judge", "") or "").lower() == "row" and \
+            str(run.param("bayes_score", "share")) not in ("row", "share_row"):
+        clash.append("rule_judge: row without bayes_score: row or share_row")
+    if str(run.param("pick_score", "removal")) == "info" and not bayes:
+        clash.append("pick_score: info without contender_update: bayes")
     if clash:
         raise ValueError(f"sheldon: contenders cannot run with {', '.join(clash)}")
     run.ctx.trace.log("contenders.on")
@@ -86,11 +106,13 @@ def configure(run: Any) -> None:
 
 def widen_mode(run: Any) -> str:
     """`contender_widen`: "" (off), "small" (true: reopen a group down to one named piece, and
-    after a conflict) or "evidence" (reopen only when the results go against the list)."""
+    after a conflict), "evidence" (reopen only when the results go against the list) or "bayes"
+    (reopen when "none of these" holds `bayes_widen_at` of the chance; the list restarts)."""
     v = run.param("contender_widen", False)
     if not v:
         return ""
-    return "evidence" if str(v).lower() == "evidence" else "small"
+    v = str(v).lower()
+    return v if v in ("evidence", "bayes") else "small"
 
 
 def kinds(run: Any) -> int:
@@ -187,7 +209,7 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
         named = [h for h in live if h.form != NONE_FORM]
         if live and not named:
             groups.append(g)
-        elif widen == "evidence" and g in s.reopen_now:
+        elif widen in ("evidence", "bayes") and g in s.reopen_now:
             groups.append(g)
         elif widen == "small" and (g in s.reopen_now or (len(named) <= 1 and len(live) > len(named)
                                                          and run.round - s.reopened.get(g, -9) > 2)):
@@ -200,8 +222,37 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
     return groups, ranges
 
 
+def widen_k(run: Any) -> int:
+    return int(run.param("bayes_widen_k", 5))
+
+
+def _back_ids(run: Any, out: Any) -> list[str]:
+    return [_pid(x) for x in (getattr(out, "bring_back", None) or []) if str(x).strip()]
+
+
+def _need_back(run: Any, out: Any, sent: set[str]) -> str | None:
+    """`contender_widen: bayes`, a later turn: `bring_back` names removed pieces of the reopened
+    groups (hard); more than `bayes_widen_k` brought back and added is sent back once."""
+    if widen_mode(run) != "bayes":
+        return None
+    s = run.state
+    groups, _ = needed(run)
+    bad = [x for x in _back_ids(run, out) if x not in s.hypotheses or s.hypotheses[x].status != SHELVED
+           or s.hypotheses[x].group not in groups]
+    if bad:
+        return (f"bring_back names {', '.join(bad)}, which are not removed pieces of the groups being reopened "
+                f"({', '.join(groups)}). Name removed pieces of those groups by id, or add new pieces.")
+    n = len(_back_ids(run, out)) + len([p for p in out.pieces if p.group.strip() in groups])
+    if n > widen_k(run) and "back_many" not in sent:
+        sent.add("back_many")
+        return (f"you brought back or added {n} pieces; bring back or add at most {widen_k(run)} in all, the "
+                "ones that fit the tests run best.")
+    return None
+
+
 def _need_contenders(run: Any, later: bool) -> Any:
     s, least = run.state, int(run.param("contender_min", 8))
+    sent: set[str] = set()
 
     def need(out: Any) -> str | None:
         if not later and not out.groups:
@@ -215,7 +266,7 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 return (f'piece {i} names the group "{p.group}", which is not in `groups`. Put every piece in '
                         "one of the groups you wrote.")
         if later:
-            return None
+            return _need_back(run, out, sent)
         listed = offered(run.task.question)
         if listed:
             have = {_norm(p.value) for p in out.pieces} | {_norm(v) for g in out.groups for v in g.values}
@@ -264,8 +315,13 @@ def contenders_step(run: Any, later: bool = False) -> Any:
     ctx = dict(situation=run.situation(), later=later, pieces=render_pieces(run),
                observations=s.render_observations(), groups=", ".join(groups) or "none",
                ranges=", ".join(ranges) or "none", kinds=kinds(run),
-               widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)))
-    schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
+               widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
+               widen_k=widen_k(run), tests=s.render_atests() if later else "")
+    if widen_mode(run) == "bayes":
+        schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
+            (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
+    else:
+        schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
     return Step("contenders", ctx, schema, tool, "contenders",
                 steps=int(run.param("contenders_probe_calls", 15)), require=_need_contenders(run, later))
 
@@ -284,7 +340,18 @@ def _piece(run: Any, group: str, statement: str, value: str, form: str, precise:
 def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
     s, r = run.state, run.round
     out = out or ContendersOut()
-    added, narrowed = [], {}
+    added, narrowed, back = [], {}, []
+    reopened = needed(run)[0] if widen_mode(run) == "bayes" and s.groups else []
+    budget = widen_k(run) if reopened else None
+    for pid in _back_ids(run, out):
+        h = s.hypotheses.get(pid)
+        if h is None or h.status != SHELVED or h.group not in reopened or (budget is not None and budget <= 0):
+            continue
+        s.tested(h, r)
+        h.rejected, h.reason = [], ""
+        back.append(pid)
+        budget = budget - 1 if budget is not None else None
+        run.ctx.trace.log("bayes.bring_back", round=r, piece=pid, group=h.group)
     for g in out.groups:
         name = g.name.strip()
         if not name:
@@ -302,6 +369,10 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
         group = p.group.strip()
         if group not in s.groups or not p.value.strip():
             continue
+        if budget is not None and group in reopened:
+            if budget <= 0:
+                continue
+            budget -= 1
         h = _piece(run, group, p.statement.strip() or f"{group}: {p.value.strip()}", p.value, p.form,
                    p.precise, p.why.strip(), str(getattr(p, "kind", "") or ""))
         if h is None:
@@ -313,11 +384,12 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
     for pid, kids in narrowed.items():
         s.shelve(s.hypotheses[pid], f"narrowed into {', '.join(kids)}", r)
     for g in s.groups:
-        if not any(h.form == NONE_FORM for h in s.pieces(g)):
+        if run.param("contender_none", True) and not any(h.form == NONE_FORM for h in s.pieces(g)):
             h = _piece(run, g, f"None of the pieces listed for {g}", "none of these", NONE_FORM, False, "")
             added += [h.id] if h else []
-    run.ctx.trace.log("contenders.listed", round=r, groups=list(s.groups), added=added, narrowed=narrowed)
-    return {"added": added, "narrowed": narrowed}
+    run.ctx.trace.log("contenders.listed", round=r, groups=list(s.groups), added=added, narrowed=narrowed,
+                      **({"brought_back": back} if back else {}))
+    return {"added": added, "narrowed": narrowed, "brought_back": back}
 
 
 # -- claims -----------------------------------------------------------------------------------
@@ -444,7 +516,12 @@ def weights(run: Any) -> dict[str, float]:
 
 def shares(run: Any) -> dict[str, float]:
     """Each live piece's chance of being its group's answer. Equal: 1 / live. Evidence: the
-    weight's share of the group, mixed with `evidence_floor` of the equal share."""
+    weight's share of the group, mixed with `evidence_floor` of the equal share. Under
+    `contender_update: bayes`, the Bayes chances (`bayes.chances`)."""
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+    if bayes.on(run):
+        return bayes.chances(run)
     w, out = weights(run), {}
     floor = float(run.param("evidence_floor", 0.2)) if odds(run) == "evidence" else 1.0
     for g in run.state.groups:
@@ -456,6 +533,10 @@ def shares(run: Any) -> dict[str, float]:
 
 
 def render_pieces(run: Any) -> str:
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+    if bayes.on(run):
+        return run.state.render_pieces(bayes.chances(run), label="chance")
     return run.state.render_pieces(shares(run) if set_mode(run) and odds(run) == "evidence" else None)
 
 
@@ -698,7 +779,7 @@ def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: l
         if src not in h.strikes:
             h.strikes.append(src)
             run.ctx.trace.log("contenders.strike", round=run.round, claim=src, piece=pid, strikes=list(h.strikes))
-        if len(h.strikes) >= need:
+        if len(h.strikes) - sum(h.support.values()) >= need:  # support is only set with net_strikes
             gone.append(pid)
     removed = []
     for g in dict.fromkeys(s.hypotheses[p].group for p in gone):
@@ -712,7 +793,8 @@ def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: l
         for pid in out:
             h = s.hypotheses[pid]
             reason = why(pid) if pid in firm else \
-                f"{len(h.strikes)} strikes on lean expectations ({', '.join(h.strikes)})"
+                f"{len(h.strikes)} strikes on lean expectations ({', '.join(h.strikes)})" + \
+                (f" - support {sum(h.support.values()):g} ({', '.join(h.support)})" if h.support else "")
             s.reject(h, [o.id], f"removed by {src} ({text[:160]}): {reason}", run.round)
             removed.append(pid)
     return removed
@@ -722,6 +804,10 @@ def settled(run: Any) -> bool:
     s = run.state
     if not getattr(s, "contenders_on", False) or not s.groups:
         return False
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+    if bayes.on(run):
+        return bayes.settled(run)
     for g in s.groups:
         live = _live(run, g)
         if widen_mode(run) == "evidence" and g in s.reopen_now:  # the results went against its list
@@ -747,6 +833,10 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
         for g in groups:
             s.reopened[g] = run.round
             s.reopen_now.discard(g)
+            if widen_mode(run) == "bayes":  # the list restarts: equal chances, only new tests count
+                s.restart[g] = run.round
+                run.ctx.trace.log("bayes.restart", round=run.round, group=g,
+                                  live=[h.id for h in _live(run, g)])
     if settled(run) or not run.ctx.budget.ok():
         return usage, True
     if run.param("atomic_tests", False):
@@ -793,11 +883,24 @@ _FINALIZE = (
 )
 
 
+_FINALIZE_BAYES = (
+    "## Contenders\n\n"
+    "The answer is one piece from each group, joined in the format the question asks. Each live piece shows "
+    "its chance of being the answer, built from every test run: each answer moved the chances by how much "
+    "the pieces' rules expected it, weighted by how often reruns of the test gave the same answer. Removed "
+    "pieces name why. Answer with the piece of highest chance in each group unless a robust finding gives a "
+    "reason not to; if you choose another, say which finding and why."
+)
+
+
 def block(run: Any, tag: str) -> str:
-    if tag.split(".")[0] != "finalize":
+    if tag.split(".")[0] != "finalize" or str(run.param("finalize", "ranked")) == "contenders":
         return ""
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
     extra = f"\n\n**Tests run**\n\n{run.state.render_atests()}" if run.state.atests else ""
-    return f"{_FINALIZE}\n\n**Groups and pieces**\n\n{render_pieces(run)}{extra}"
+    head = _FINALIZE_BAYES if bayes.on(run) else _FINALIZE
+    return f"{head}\n\n**Groups and pieces**\n\n{render_pieces(run)}{extra}"
 
 
 def extend(run: Any, tag: str, prompt: Prompt) -> Prompt:

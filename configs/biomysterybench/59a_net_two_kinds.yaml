@@ -1,0 +1,14 @@
+# 59a: config 58a (yes/no + category tests, half-cut pick score, writer guidance, 9 written / 5 run)
+# with weak strikes netted against robust support, one strike per measurement, and no widening:
+#   net_strikes: true      a piece goes when strikes - support >= 2 (support: a robust answer kept
+#                          it where another outcome of the test would have ruled it out (1) or
+#                          weakened it (1/2)); a rule-out still removes at once; tests name their
+#                          measurement (`measures`) and each piece takes one strike and one support
+#                          per measurement
+#   contender_widen: false no reopening, no candidates added after round 1
+extends: 58a_atomic_two_kinds.yaml
+tag: bmb-e-atests-net-two-kinds
+notes: Config 58a + net_strikes + widen off (yes/no + category tests); 5 rounds.
+params:
+  net_strikes: true
+  contender_widen: false
