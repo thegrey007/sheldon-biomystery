@@ -1,0 +1,14 @@
+# CL-2 version 5 with the whole contender loop: config 72 plus
+#   dormancy     a piece under 0.05 x its group's leader is set aside (hidden from the test writer and the runner,
+#                its chance still counted); with the score floors this needs two methods that agree
+#   revival      a dormant piece back at 0.1 x the leader, or named by a name test, is live again
+#   sets         a piece may be a set (a rule that keeps many candidates), narrowed into named members later
+extends: 72_cl2_v5_score_tests_haiku_cli.yaml
+
+tag: exp264
+notes: CL-2 version 5 (config 72 + dormancy at 0.05 with revival at 0.1 + candidate sets); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  bayes_dormant: 0.05
+  bayes_revive: 0.1
+  contender_sets: true

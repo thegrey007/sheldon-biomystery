@@ -77,6 +77,10 @@ def apply_name(run: Any, t: Any, out: Any) -> None:
     name = str(out.answer or "").strip()
     unclear = ct._norm(out.rule) == "unclear" or not name
     pid, live = ("", False) if unclear else at.match(run, t.score_group, name)
+    if pid and not live:
+        from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
+        live = bayes.revive(run, run.state.hypotheses[pid])
     added = ""
     if not unclear and not pid:
         made = [h for h in run.state.pieces(t.score_group) if h.statement.startswith("Named by test ")]

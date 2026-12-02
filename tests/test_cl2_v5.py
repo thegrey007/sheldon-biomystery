@@ -122,3 +122,23 @@ def test_the_writer_is_told_about_score_tests_only_when_on():
                 kinds=("yes/no",), all_kinds=False, net=True, info=True, rows=True, links=True, presence=False)
     assert "scores_group" in render("tests", **base, scores=True).system
     assert "scores_group" not in render("tests", **base, scores=False).system
+
+
+def test_a_piece_far_below_the_leader_goes_dormant_and_comes_back():
+    run = _bay(bayes_dormant=0.05, bayes_revive=0.1, **V5)
+    ids = _list(run, ["a", "b", "c", "d", "e", "f"], group="fruit")
+    _scored(run, "fit", {ids["a"]: 0, ids["b"]: 50, ids["c"]: 51, ids["d"]: 52, ids["e"]: 53, ids["f"]: 54})
+    _scored(run, "conflicts", {ids["a"]: 0, ids["b"]: 0, ids["c"]: 40, ids["d"]: 1, ids["e"]: 2, ids["f"]: 1})
+    denoise.code_check(run)
+    out = bayes.rebalance(run)
+    c = run.state.hypotheses[ids["c"]]
+    assert ids["c"] in out["dormant"] and c not in at.ct._live(run, "fruit")
+    assert ids["c"] in bayes.chances(run)  # a dormant piece keeps its chance
+    from sheldon.methods.sheldon.schemas import AtomicResultOut
+
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[
+        {"question": "which?", "method": "m3", "measures": "third", "names_candidate": "fruit"}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    at.apply_answer(run, t, AtomicResultOut(answer="c", rule="found", finding="c"), [_printed("c")])
+    assert c in at.ct._live(run, "fruit") and t.score_row[ids["c"]] == 1.0

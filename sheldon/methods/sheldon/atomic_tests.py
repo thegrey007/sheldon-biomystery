@@ -798,6 +798,7 @@ def _bayes_update(run: Any) -> list[str]:
                         "reliability": builtins.round(max(t.reliability, 0.0), 3)})
     run.ctx.trace.log("bayes.update", round=run.round, tests=applied, chances=bayes.snapshot(run))
     removed = bayes.prune(run)
+    bayes.rebalance(run)
     bayes.widen(run)
     return removed
 

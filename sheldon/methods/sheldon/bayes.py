@@ -206,7 +206,7 @@ def chances(run: Any) -> dict[str, float]:
     clusters = _clusters(counted(run))
     out: dict[str, float] = {}
     for g in s.groups:
-        live = [h.id for h in ct._live(run, g)]
+        live = [h.id for h in ct._live(run, g)] + [h.id for h in dormant(run, g)]
         if not live:
             continue
         since = s.restart.get(g, 0)
@@ -243,6 +243,54 @@ def chances(run: Any) -> dict[str, float]:
 def _leader(run: Any, g: str, ch: dict[str, float]) -> Any:
     live = ct._live(run, g)
     return max(live, key=lambda h: ch.get(h.id, 0.0)) if live else None
+
+
+DORMANT = "dormant: "
+
+
+def dormant(run: Any, group: str) -> list[Any]:
+    """`bayes_dormant`: the group's pieces set aside because their chance fell far below the leader's. They keep
+    their chance (every counted test still applies to them) but are hidden from the test writer and the runner."""
+    return [h for h in run.state.pieces(group) if h.status == ct.SHELVED and (h.reason or "").startswith(DORMANT)]
+
+
+def rebalance(run: Any) -> dict[str, list[str]]:
+    """`bayes_dormant` > 0: a live piece under that fraction of its group's leader goes dormant; a dormant piece
+    back at `bayes_revive` x the leader or more is live again. Never the leader and never "none of these"."""
+    low = float(run.param("bayes_dormant", 0.0) or 0.0)
+    if low <= 0:
+        return {}
+    high = max(low, float(run.param("bayes_revive", 2 * low)))
+    s, ch, out = run.state, chances(run), {"dormant": [], "revived": []}
+    for g in s.groups:
+        lead = _leader(run, g, ch)
+        if lead is None:
+            continue
+        top = ch.get(lead.id, 0.0)
+        for h in dormant(run, g):
+            if ch.get(h.id, 0.0) >= high * top:
+                s.tested(h, run.round)
+                h.reason = ""
+                out["revived"].append(h.id)
+        for h in ct._live(run, g):
+            if h is lead or h.form == ct.NONE_FORM or ch.get(h.id, 0.0) >= low * top:
+                continue
+            s.shelve(h, f"{DORMANT}chance {ch.get(h.id, 0.0):.4f} under {low:g} x the leader "
+                        f"{lead.subject or lead.id} ({top:.3f})", run.round)
+            out["dormant"].append(h.id)
+    if out["dormant"] or out["revived"]:
+        run.ctx.trace.log("bayes.dormant", round=run.round, **out)
+    return out
+
+
+def revive(run: Any, h: Any) -> bool:
+    """Make a dormant piece live again (a name test named it). False when it is not dormant."""
+    if h.status != ct.SHELVED or not (h.reason or "").startswith(DORMANT):
+        return False
+    run.state.tested(h, run.round)
+    h.reason = ""
+    run.ctx.trace.log("bayes.dormant", round=run.round, dormant=[], revived=[h.id], by="name test")
+    return True
 
 
 def prune(run: Any) -> list[str]:
