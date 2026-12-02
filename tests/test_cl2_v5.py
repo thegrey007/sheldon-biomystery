@@ -68,13 +68,35 @@ def test_one_method_drops_a_piece_at_most_to_the_one_method_floor():
 
 def test_two_methods_must_agree_before_a_strong_drop():
     run = _bay(**V5)
-    ids = _list(run, ["a", "b", "c", "d"], group="fruit")
-    _scored(run, "fit", {ids["a"]: 0, ids["b"]: 50, ids["c"]: 51, ids["d"]: 52})
-    _scored(run, "conflicts", {ids["a"]: 0, ids["b"]: 0, ids["c"]: 40, ids["d"]: 41})
+    ids = _list(run, ["a", "b", "c", "d", "e", "f"], group="fruit")
+    _scored(run, "fit", {ids["a"]: 0, ids["b"]: 50, ids["c"]: 51, ids["d"]: 52, ids["e"]: 53, ids["f"]: 54})
+    _scored(run, "conflicts", {ids["a"]: 0, ids["b"]: 0, ids["c"]: 40, ids["d"]: 1, ids["e"]: 2, ids["f"]: 1})
     denoise.code_check(run)
     ch = bayes.chances(run)
     assert math.isclose(ch[ids["b"]], ch[ids["a"]])  # the second method keeps b at the best
     assert math.isclose(ch[ids["c"]] / ch[ids["a"]], 0.02)  # both methods put c far below the best
+
+
+def test_a_name_test_keeps_the_named_piece_and_lists_a_new_name():
+    from sheldon.methods.sheldon.schemas import AtomicResultOut
+
+    run = _bay(**V5)
+    ids = _list(run, ["a", "b", "c"], group="fruit")
+    made = at.apply_tests(run, AtomicTestsScoredOut(tests=[
+        {"question": "which fits?", "method": "m1", "measures": "fit", "names_candidate": "fruit"},
+        {"question": "which else?", "method": "m2", "measures": "other", "names_candidate": "fruit"}]))
+    t1, t2 = (run.state.atests[x] for x in made)
+    assert t1.better == "name" and at.run_step(run, t1).context["which"] is True
+    for t, said in ((t1, "b"), (t2, "kiwi")):
+        t.status = "picked"
+        at.apply_answer(run, t, AtomicResultOut(answer=said, rule="found", finding=f"printed {said}"),
+                        [_printed(f"printed {said}")])
+    new = next(h for h in run.state.pieces("fruit") if h.subject == "kiwi")
+    assert t1.score_row[ids["b"]] == 1.0 and t1.score_row[ids["a"]] == 0.0
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["a"]] / ch[ids["b"]], 0.02)  # both name tests put a down
+    assert math.isclose(ch[new.id], ch[ids["b"]])  # each is kept by one method
 
 
 def test_a_score_the_commands_did_not_print_is_dropped():

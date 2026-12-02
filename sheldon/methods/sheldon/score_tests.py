@@ -2,7 +2,10 @@
 
 A score test computes one number for every live piece of one group by the same commands (the runner is shown
 the piece values, not their rationales). Code turns the numbers into a row: a piece's distance from the best
-score, in robust units of the spread (1.4826 x the median absolute deviation), gives w = exp(-distance).
+score, in robust units of the spread (1.4826 x the median absolute deviation), gives w = 2 (1 - Phi(z)), the
+two-sided normal tail. A name test (`names_candidate`) computes the answer over all the data without seeing the
+pieces; code matches the name to a piece (or lists it as a new piece, at most `name_new_max` per group) and its
+row keeps that piece at 1 and puts the other named pieces at 0.
 
 Tests of the same quantity (`measures`) are one method; their rows are averaged in log space. Across methods a
 piece keeps its most favourable row, so it drops only as far as every method that scored it puts it down. Its
@@ -39,8 +42,8 @@ def candidates_text(run: Any, group: str) -> str:
 
 
 def row_from_scores(scores: dict[str, float], better: str) -> dict[str, float]:
-    """w = exp(-|best - s| / scale), scale = 1.4826 x MAD of the scores (the standard deviation when the MAD
-    is 0); all 1 when the scores do not spread."""
+    """w = 2 (1 - Phi(|best - s| / scale)), scale = 1.4826 x MAD of the scores (the standard deviation when the
+    MAD is 0); all 1 when the scores do not spread."""
     if len(scores) < 2:
         return dict.fromkeys(scores, 1.0)
     vals = list(scores.values())
@@ -51,7 +54,7 @@ def row_from_scores(scores: dict[str, float], better: str) -> dict[str, float]:
         scale = statistics.pstdev(vals)
     if scale <= 0:
         return dict.fromkeys(scores, 1.0)
-    return {p: math.exp(-abs(best - v) / scale) for p, v in scores.items()}
+    return {p: math.erfc(abs(best - v) / scale / math.sqrt(2)) for p, v in scores.items()}
 
 
 def _number_printed(value: float, printed: str) -> bool:
@@ -65,11 +68,44 @@ def _number_printed(value: float, printed: str) -> bool:
     return False
 
 
+def apply_name(run: Any, t: Any, out: Any) -> None:
+    """A name test's answer: the piece it names keeps 1, every other live named piece goes to 0. A name that
+    matches no piece is listed as a new piece of the group (at most `name_new_max` per group)."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    name = str(out.answer or "").strip()
+    unclear = ct._norm(out.rule) == "unclear" or not name
+    pid, live = ("", False) if unclear else at.match(run, t.score_group, name)
+    added = ""
+    if not unclear and not pid:
+        made = [h for h in run.state.pieces(t.score_group) if (h.why or "").startswith("named by test")]
+        if len(name) <= 80 and len(made) < int(run.param("name_new_max", 3)):
+            h = ct._piece(run, t.score_group, f"{t.score_group}: {name}", name, "value", False,
+                          f"named by test {t.id}")
+            if h is not None:
+                pid, live, added = h.id, True, h.id
+    t.answer, t.fired = name, ""
+    if pid and live:
+        t.scores = {h.id: (1.0 if h.id == pid else 0.0) for h in candidates(run, t.score_group)}
+        t.score_row = dict(t.scores)
+        t.status = "done"
+    else:
+        t.scores, t.score_row = {}, {}
+        t.status = "unclear" if unclear else "done"
+    t.printed = bool(t.scores)
+    run.ctx.trace.log("score_tests.named", round=run.round, test=t.id, group=t.score_group, answer=name[:200],
+                      piece=pid, live=live, added=added)
+
+
 def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     """Keep each reported score that names a live piece of the group (by id or by its value) and, under
     `denoise_code_check`, that the test's own commands printed; build the row from those."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
+    if t.better == "name":
+        apply_name(run, t, out)
+        return
     live = {h.id: h for h in candidates(run, t.score_group)}
     printed = "\n".join(r.result.render(limit=200_000) for r in retrievals)
     check = bool(run.param("denoise_code_check", False))

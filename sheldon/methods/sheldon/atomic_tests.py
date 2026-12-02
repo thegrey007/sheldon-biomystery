@@ -218,10 +218,10 @@ def _need_tests(run: Any) -> Any:
                         return f"test {i} has no {name}. Each test needs one question and the method that answers it."
                 covered |= {h.id for h in ct._live(run, sg)}
                 continue
-            if not which_on(run) and t.names_candidate.strip():
+            if not which_on(run) and not score_tests.enabled(run) and t.names_candidate.strip():
                 return (f"test {i} uses names_candidate, which this run does not allow. Write the rules on its "
                         f"answer yourself. Allowed answers: {_kinds_text(ks)}.")
-            if kind_of(run, t) not in ks:
+            if kind_of(run, t) not in ks and not (score_tests.enabled(run) and t.names_candidate.strip()):
                 return (f"test {i} has answer kind {kind_of(run, t)}, which this run does not allow. Allowed "
                         f"answers: {_kinds_text(ks)}. Write one rule per outcome.")
             for name in ("question", "method"):
@@ -359,6 +359,16 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
             t = s.add_atest(d.question, d.method, "number", [], run.round,
                             measures=str(getattr(d, "measures", "") or ""))
             t.score_group, t.better, t.link = sg, d.better, "computed"
+            t.score = score_tests.PRIORITY
+            made.append(t.id)
+            continue
+        ng = d.names_candidate.strip() if score_tests.enabled(run) else ""
+        if ng:
+            if ng not in s.groups:
+                continue
+            t = s.add_atest(d.question, d.method, "name", [], run.round,
+                            measures=str(getattr(d, "measures", "") or ""))
+            t.score_group, t.better, t.link = ng, "name", "computed"
             t.score = score_tests.PRIORITY
             made.append(t.id)
             continue
@@ -538,6 +548,12 @@ def run_step(run: Any, t: Any) -> Any:
 
     rules = "\n".join(f"- {r['id']}: if {r['when']}" for r in t.rules)
     steps = int(run.param("claim_probe_calls", 6))
+    if score_tests.is_score(t) and t.better == "name":
+        ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="name",
+                   which=True, kinds=kinds(run), all_kinds=which_on(run), rules="", candidates="", better="",
+                   steps=steps if run.param("test_turn_notice", False) else 0)
+        return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
+                    steps=steps, require=_need_answer)
     if score_tests.is_score(t):
         ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="scores",
                    which=False, kinds=kinds(run), all_kinds=which_on(run), rules="", better=t.better,
@@ -547,7 +563,7 @@ def run_step(run: Any, t: Any) -> Any:
                     steps=steps, require=score_tests.need_scores)
     ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
                answer_type=t.answer_type, which=bool(t.blank), kinds=kinds(run), all_kinds=which_on(run),
-               rules=f"**Rules**\n\n{rules}" if rules else "",
+               rules=f"**Rules**\n\n{rules}" if rules else "", candidates="", better="",
                steps=steps if run.param("test_turn_notice", False) else 0)
     return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
                 steps=steps, require=_need_answer)
