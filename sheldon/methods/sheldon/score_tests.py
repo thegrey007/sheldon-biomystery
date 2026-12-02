@@ -79,10 +79,10 @@ def apply_name(run: Any, t: Any, out: Any) -> None:
     pid, live = ("", False) if unclear else at.match(run, t.score_group, name)
     added = ""
     if not unclear and not pid:
-        made = [h for h in run.state.pieces(t.score_group) if (h.why or "").startswith("named by test")]
+        made = [h for h in run.state.pieces(t.score_group) if h.statement.startswith("Named by test ")]
         if len(name) <= 80 and len(made) < int(run.param("name_new_max", 3)):
-            h = ct._piece(run, t.score_group, f"{t.score_group}: {name}", name, "value", False,
-                          f"named by test {t.id}")
+            h = ct._piece(run, t.score_group, f"Named by test {t.id}: {name}", name, "value", False,
+                          f"a name test returned {name}, which matched no listed piece")
             if h is not None:
                 pid, live, added = h.id, True, h.id
     t.answer, t.fired = name, ""
