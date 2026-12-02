@@ -1,0 +1,11 @@
+# Config 69 (CL-2 version 4) with a computed test's weaken row also at 0.1: a computed test measures the
+# quantity a piece states, so its answer either agrees with the piece or contradicts it. In the canary of 69
+# the writer named pieces almost only under weaken (0 rule-out entries of 281 on one problem), so the rows
+# of computed tests stayed at 0.7.
+extends: 69_cl2_v4_haiku_cli.yaml
+
+tag: exp261
+notes: CL-2 version 4 (config 69) with link_computed_weaken 0.1; claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  link_computed_weaken: 0.1

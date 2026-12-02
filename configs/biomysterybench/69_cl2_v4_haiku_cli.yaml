@@ -5,8 +5,8 @@
 #                          printed counts with r = 1, any other counts for nothing
 #   presence gate          a test about whether things occur names them; when none occurs in the task's own
 #                          data files, the test counts for nothing
-#   link kinds             each test says how its rules tie the answer to the pieces: computed (rule out and
-#                          weaken both at 0.1), expected (floored at 0.5, so it can only weaken), method (counts for nothing)
+#   link kinds             each test says how its rules tie the answer to the pieces: computed (rule out at
+#                          0.1), expected (floored at 0.5, so it can only weaken), method (counts for nothing)
 #   writer                 not told to be conservative; number tests allowed
 #   number readings        for a number answer the pieces are the readings of the question (method, formula,
 #                          definition), not bands of nearby values
@@ -30,7 +30,6 @@ params:
   presence_gate: true
   test_links: true
   link_computed_rule_out: 0.1
-  link_computed_weaken: 0.1
   link_expected_floor: 0.5
   contender_number_readings: true
   pick_score: edges
