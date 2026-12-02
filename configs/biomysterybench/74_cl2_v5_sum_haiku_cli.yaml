@@ -1,0 +1,10 @@
+# Config 73 with the score methods multiplied (`score_combine: sum`): each method's row is floored at 0.3, so one
+# method costs a piece at most x0.3 and agreeing methods add up. Under the most-favourable-row rule of 73, any
+# method that tied the pieces (or favoured a piece by error) kept every piece at 1, and the chances stayed flat.
+extends: 73_cl2_v5_dormant_sets_haiku_cli.yaml
+
+tag: exp265
+notes: CL-2 version 5 (config 73 with score_combine sum); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  score_combine: sum

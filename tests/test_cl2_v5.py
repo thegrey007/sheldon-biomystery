@@ -142,3 +142,29 @@ def test_a_piece_far_below_the_leader_goes_dormant_and_comes_back():
     t.status = "picked"
     at.apply_answer(run, t, AtomicResultOut(answer="c", rule="found", finding="c"), [_printed("c")])
     assert c in at.ct._live(run, "fruit") and t.score_row[ids["c"]] == 1.0
+
+
+def test_sum_combination_lets_agreeing_methods_add_and_ignores_a_flat_method():
+    run = _bay(score_combine="sum", **V5)
+    ids = _list(run, ["a", "b", "c", "d", "e", "f"], group="fruit")
+    far = {ids["a"]: 0, ids["b"]: 50, ids["c"]: 51, ids["d"]: 52, ids["e"]: 53, ids["f"]: 54}
+    _scored(run, "fit", far)
+    _scored(run, "conflicts", far)
+    _scored(run, "flat", {p: 7 for p in far})
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["b"]] / ch[ids["a"]], 0.3 * 0.3)
+
+
+def test_a_name_answer_matches_the_first_piece_it_names_and_keeps_duplicates():
+    from sheldon.methods.sheldon.schemas import AtomicResultOut
+
+    run = _bay(**V5)
+    ids = _list(run, ["Sample_13", "Sample_11", "Sample_02"], group="fruit")
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[
+        {"question": "which?", "method": "m", "measures": "fit", "names_candidate": "fruit"}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    said = "Sample_13. It has the fewest conflicts; the next lowest is Sample_11 with 24."
+    at.apply_answer(run, t, AtomicResultOut(answer=said, rule="found", finding=said), [_printed(said)])
+    assert t.score_row[ids["Sample_13"]] == 1.0 and t.score_row[ids["Sample_11"]] == 0.0

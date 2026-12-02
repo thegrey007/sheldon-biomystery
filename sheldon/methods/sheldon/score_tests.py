@@ -7,9 +7,10 @@ two-sided normal tail. A name test (`names_candidate`) computes the answer over 
 pieces; code matches the name to a piece (or lists it as a new piece, at most `name_new_max` per group) and its
 row keeps that piece at 1 and puts the other named pieces at 0.
 
-Tests of the same quantity (`measures`) are one method; their rows are averaged in log space. Across methods a
-piece keeps its most favourable row, so it drops only as far as every method that scored it puts it down. Its
-factor is floored at `score_floor_one` when one method scored it and at `score_floor_two` when two or more did.
+Tests of the same quantity (`measures`) are one method; their rows are averaged in log space. Across methods,
+`score_combine: max` keeps a piece's most favourable row (floored at `score_floor_one` for one method and at
+`score_floor_two` for two or more); `score_combine: sum` multiplies the methods' rows, each floored at
+`score_floor_one`, so one method costs a piece at most that factor and agreeing methods add up.
 """
 
 from __future__ import annotations
@@ -68,6 +69,30 @@ def _number_printed(value: float, printed: str) -> bool:
     return False
 
 
+def first_named(run: Any, group: str, answer: str) -> tuple[str, bool]:
+    """The piece of `group` whose value the answer names first (exact match first; among pieces with the same
+    value, a live one): (id, live); ("", False) when it names none."""
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    a = ct._norm(answer)
+    pieces = [h for h in run.state.pieces(group) if h.form != ct.NONE_FORM and ct._norm(h.subject)]
+    if not a or not pieces:
+        return "", False
+    exact = [h for h in pieces if ct._norm(h.subject) == a]
+    if exact:
+        h = min(exact, key=lambda h: (h.status == ct.SHELVED, h.id))
+        return h.id, h.status != ct.SHELVED
+    found = []
+    for h in pieces:
+        m = re.search(rf"\b{re.escape(ct._norm(h.subject))}\b", a)
+        if m:
+            found.append((m.start(), -len(ct._norm(h.subject)), h.status == ct.SHELVED, h.id, h))
+    if not found:
+        return "", False
+    h = min(found)[-1]
+    return h.id, h.status != ct.SHELVED
+
+
 def apply_name(run: Any, t: Any, out: Any) -> None:
     """A name test's answer: the piece it names keeps 1, every other live named piece goes to 0. A name that
     matches no piece is listed as a new piece of the group (at most `name_new_max` per group)."""
@@ -76,7 +101,9 @@ def apply_name(run: Any, t: Any, out: Any) -> None:
 
     name = str(out.answer or "").strip()
     unclear = ct._norm(out.rule) == "unclear" or not name
-    pid, live = ("", False) if unclear else at.match(run, t.score_group, name)
+    pid, live = ("", False) if unclear else first_named(run, t.score_group, name)
+    if not pid and not unclear:
+        name = re.split(r"[.;,(\n]", name, maxsplit=1)[0].strip() or name
     if pid and not live:
         from sheldon.methods.sheldon import bayes  # noqa: PLC0415
 
@@ -91,7 +118,9 @@ def apply_name(run: Any, t: Any, out: Any) -> None:
                 pid, live, added = h.id, True, h.id
     t.answer, t.fired = name, ""
     if pid and live:
-        t.scores = {h.id: (1.0 if h.id == pid else 0.0) for h in candidates(run, t.score_group)}
+        same = ct._norm(run.state.hypotheses[pid].subject)
+        t.scores = {h.id: (1.0 if h.id == pid or ct._norm(h.subject) == same else 0.0)
+                    for h in candidates(run, t.score_group)}
         t.score_row = dict(t.scores)
         t.status = "done"
     else:
@@ -167,6 +196,9 @@ def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
                 per_method.append(math.exp(sum(math.log(max(w, 1e-12)) for w in rows) / len(rows)))
         if not per_method:
             out[p] = 0.0
+            continue
+        if run.param("score_combine", "max") == "sum":
+            out[p] = sum(math.log(max(w, one)) for w in per_method)
             continue
         floor = one if len(per_method) == 1 else two
         out[p] = math.log(max(max(per_method), floor))
