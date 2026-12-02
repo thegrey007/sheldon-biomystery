@@ -468,6 +468,28 @@ class AtomicTestsLinkedOut(BaseModel):
     tests: list[AtomicTestLinkedDraft] = Field(default_factory=list)
 
 
+class AtomicTestScoredDraft(AtomicTestLinkedDraft):
+    """`score_tests`: a test may instead compute one score for every live piece of a group."""
+    scores_group: str = Field(default="", description="Only for a score test: the group whose live pieces the "
+                              "method scores, one number each; leave rules empty")
+    better: Literal["higher", "lower", ""] = Field(default="", description="Only for a score test: whether a "
+                                                   "higher or a lower score fits the question better")
+
+
+class AtomicTestsScoredOut(BaseModel):
+    tests: list[AtomicTestScoredDraft] = Field(default_factory=list)
+
+
+class PieceScore(BaseModel):
+    candidate: str = Field(default="", description="The piece's id as listed (h1, h2, ...)")
+    score: float = Field(default=0.0, description="The score the commands printed for it")
+
+
+class AtomicScoreResultOut(AtomicResultOut):
+    scores: list[PieceScore] = Field(default_factory=list, description="One entry per listed piece the commands "
+                                     "scored")
+
+
 class AtomicResultOut(BaseModel):
     answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
                         "number or the name, with the printed value")
@@ -506,6 +528,8 @@ SUBMIT_TESTS = submit_tool("submit_tests", "Submit the atomic tests. Call once, 
 SUBMIT_TESTS_NET = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsNetOut)
 SUBMIT_TESTS_LINKED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
                                   AtomicTestsLinkedOut)
+SUBMIT_TESTS_SCORED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
+                                  AtomicTestsScoredOut)
 class JudgedRule(BaseModel):
     id: str = Field(default="", description="The rule's id (r1, r2, ...), unchanged")
     rule_out: list[str] = Field(default_factory=list, description="Ids of the candidates this answer rules out")
@@ -616,3 +640,5 @@ SUBMIT_FINAL_CONTENDERS = submit_tool("submit_final", "Submit the final answer, 
                                       "Call once.", FinalContendersOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)
+SUBMIT_TEST_SCORES = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
+                                 AtomicScoreResultOut)

@@ -1,0 +1,17 @@
+# CL-2 version 5: config 71 with score tests, and guessed rows moved out of the chances.
+#   score tests        a test may compute one score for every live piece of a group (the runner sees the piece
+#                      values); code builds the row from each piece's distance to the best score in robust units
+#                      of the spread, w = exp(-distance)
+#   two methods        across score tests with different `measures` a piece keeps its most favourable row; its
+#                      factor is floored at 0.3 when one method scored it and at 0.02 when two or more did
+#   expected rows      a rule test whose rules rest on what is usual in the field moves no chance (floor 1.0)
+extends: 71_cl2_v4_neutral_unquoted_haiku_cli.yaml
+
+tag: exp263
+notes: CL-2 version 5 (config 71 + score tests, two-method floors 0.3 / 0.02, expected rows neutral); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  score_tests: true
+  score_floor_one: 0.3
+  score_floor_two: 0.02
+  link_expected_floor: 1.0

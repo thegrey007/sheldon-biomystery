@@ -28,15 +28,20 @@ from typing import Any
 from sheldon.core.types import Usage
 from sheldon.methods.sheldon import bayes
 from sheldon.methods.sheldon import contenders as ct
+from sheldon.methods.sheldon import score_tests
 from sheldon.methods.sheldon.schemas import (
     SUBMIT_TEST_RESULT,
+    SUBMIT_TEST_SCORES,
     SUBMIT_TESTS,
     SUBMIT_TESTS_LINKED,
     SUBMIT_TESTS_NET,
+    SUBMIT_TESTS_SCORED,
     AtomicResultOut,
+    AtomicScoreResultOut,
     AtomicTestsLinkedOut,
     AtomicTestsNetOut,
     AtomicTestsOut,
+    AtomicTestsScoredOut,
 )
 
 NOT_LISTED = "the answer is not one of the listed pieces"
@@ -200,6 +205,19 @@ def _need_tests(run: Any) -> Any:
         naming = []
         ks = kinds(run)
         for i, t in enumerate(out.tests, 1):
+            sg = str(getattr(t, "scores_group", "") or "").strip()
+            if sg:
+                if sg not in s.groups:
+                    return f'test {i} scores the group "{sg}", which is not a group. Use one of: {", ".join(s.groups)}.'
+                if len(score_tests.candidates(run, sg)) < 2:
+                    return f'test {i} scores "{sg}", but fewer than two named pieces are live there.'
+                if getattr(t, "better", "") not in ("higher", "lower"):
+                    return f"test {i} is a score test; say in `better` whether a higher or a lower score fits better."
+                for name in ("question", "method"):
+                    if not str(getattr(t, name, "") or "").strip():
+                        return f"test {i} has no {name}. Each test needs one question and the method that answers it."
+                covered |= {h.id for h in ct._live(run, sg)}
+                continue
             if not which_on(run) and t.names_candidate.strip():
                 return (f"test {i} uses names_candidate, which this run does not allow. Write the rules on its "
                         f"answer yourself. Allowed answers: {_kinds_text(ks)}.")
@@ -314,9 +332,11 @@ def tests_step(run: Any) -> Any:
                pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
-               presence=presence_gate(run),
+               presence=presence_gate(run), scores=score_tests.enabled(run),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
-    if linked(run):
+    if score_tests.enabled(run):
+        schema, tool = AtomicTestsScoredOut, SUBMIT_TESTS_SCORED
+    elif linked(run):
         schema, tool = AtomicTestsLinkedOut, SUBMIT_TESTS_LINKED
     else:
         schema, tool = (AtomicTestsNetOut, SUBMIT_TESTS_NET) if measured(run) else (AtomicTestsOut, SUBMIT_TESTS)
@@ -331,6 +351,16 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
             t.status = "dropped"
     for d in (out.tests if out else []):
         if not d.question.strip() or not d.method.strip():
+            continue
+        sg = str(getattr(d, "scores_group", "") or "").strip() if score_tests.enabled(run) else ""
+        if sg:
+            if sg not in s.groups or getattr(d, "better", "") not in ("higher", "lower"):
+                continue
+            t = s.add_atest(d.question, d.method, "number", [], run.round,
+                            measures=str(getattr(d, "measures", "") or ""))
+            t.score_group, t.better, t.link = sg, d.better, "computed"
+            t.score = score_tests.PRIORITY
+            made.append(t.id)
             continue
         kind = kind_of(run, d)
         if (not which_on(run) and d.names_candidate.strip()) or kind not in kinds(run):
@@ -473,7 +503,7 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
     chances, skipping a test that repeats one already taken or measures the same quantity."""
     r = bayes.expected_r(run)
     value = bayes.edge_cut if edges(run) else bayes.info_gain
-    gain = {t.id: value(run, t, sh, r) for t in pool}
+    gain = {t.id: score_tests.PRIORITY if score_tests.is_score(t) else value(run, t, sh, r) for t in pool}
     chosen: list[Any] = []
     for t in sorted(pool, key=lambda t: -gain[t.id]):
         if len(chosen) >= k:
@@ -508,6 +538,13 @@ def run_step(run: Any, t: Any) -> Any:
 
     rules = "\n".join(f"- {r['id']}: if {r['when']}" for r in t.rules)
     steps = int(run.param("claim_probe_calls", 6))
+    if score_tests.is_score(t):
+        ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="scores",
+                   which=False, kinds=kinds(run), all_kinds=which_on(run), rules="", better=t.better,
+                   candidates=score_tests.candidates_text(run, t.score_group),
+                   steps=steps if run.param("test_turn_notice", False) else 0)
+        return Step("test_run", ctx, AtomicScoreResultOut, SUBMIT_TEST_SCORES, f"test_run.{t.id}",
+                    steps=steps, require=score_tests.need_scores)
     ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
                answer_type=t.answer_type, which=bool(t.blank), kinds=kinds(run), all_kinds=which_on(run),
                rules=f"**Rules**\n\n{rules}" if rules else "",
@@ -524,6 +561,16 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
     s = run.state
     out = out or AtomicResultOut()
     file_observations(run, out.observations, retrievals, "test_run")
+    if score_tests.is_score(t):
+        score_tests.apply(run, t, out, retrievals)
+        content = (f"Test {t.id}: {t.question} Method: {t.method} Scores ({t.better} fits better): "
+                   f"{t.answer or '?'}. {out.finding.strip()}")
+        sources = [x for x in out.sources if str(x).strip()] or [r.id for r in retrievals]
+        found, _ = s.observe_all(content, "", sources, run.round, "test_run", [])
+        t.observation = found[0].id if found else ""
+        run.ctx.trace.log("atomic_tests.run", round=run.round, test=t.id, answer=t.answer[:400], rule="scores",
+                          status=t.status, observation=t.observation, verdicts=0)
+        return t.observation
     t.answer = out.answer.strip()
     said = ct._norm(out.rule)
     fired = None

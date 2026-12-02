@@ -498,7 +498,7 @@ def code_check(run: Any) -> None:
         t = tests.get(o.id)
         if t is None:
             continue
-        ok = bool(t.printed) and bool(t.fired)
+        ok = (bool(t.printed) and bool(t.fired)) or (bool(getattr(t, "score_group", "")) and bool(t.scores))
         o.tier = "robust" if ok else "unconfirmed"
         t.reliability = fixed if ok else 0.0
         tiers[o.id] = o.tier

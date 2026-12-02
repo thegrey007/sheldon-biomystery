@@ -1,0 +1,140 @@
+"""Score tests (`score_tests: true`, needs `contender_update: bayes` and `bayes_score: row`).
+
+A score test computes one number for every live piece of one group by the same commands (the runner is shown
+the piece values, not their rationales). Code turns the numbers into a row: a piece's distance from the best
+score, in robust units of the spread (1.4826 x the median absolute deviation), gives w = exp(-distance).
+
+Tests of the same quantity (`measures`) are one method; their rows are averaged in log space. Across methods a
+piece keeps its most favourable row, so it drops only as far as every method that scored it puts it down. Its
+factor is floored at `score_floor_one` when one method scored it and at `score_floor_two` when two or more did.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import statistics
+from typing import Any
+
+#: The pick runs a score test before any rule test.
+PRIORITY = 100.0
+
+
+def enabled(run: Any) -> bool:
+    return bool(run.param("score_tests", False))
+
+
+def is_score(t: Any) -> bool:
+    return bool(getattr(t, "score_group", ""))
+
+
+def candidates(run: Any, group: str) -> list[Any]:
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    return [h for h in ct._live(run, group) if h.form != ct.NONE_FORM]
+
+
+def candidates_text(run: Any, group: str) -> str:
+    return "\n".join(f"- {h.id}: {h.subject}" for h in candidates(run, group))
+
+
+def row_from_scores(scores: dict[str, float], better: str) -> dict[str, float]:
+    """w = exp(-|best - s| / scale), scale = 1.4826 x MAD of the scores (the standard deviation when the MAD
+    is 0); all 1 when the scores do not spread."""
+    if len(scores) < 2:
+        return dict.fromkeys(scores, 1.0)
+    vals = list(scores.values())
+    best = max(vals) if better != "lower" else min(vals)
+    med = statistics.median(vals)
+    scale = 1.4826 * statistics.median(abs(v - med) for v in vals)
+    if scale <= 0:
+        scale = statistics.pstdev(vals)
+    if scale <= 0:
+        return dict.fromkeys(scores, 1.0)
+    return {p: math.exp(-abs(best - v) / scale) for p, v in scores.items()}
+
+
+def _number_printed(value: float, printed: str) -> bool:
+    for m in re.finditer(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", printed):
+        try:
+            x = float(m.group())
+        except ValueError:
+            continue
+        if math.isclose(x, value, rel_tol=0.01, abs_tol=1e-9):
+            return True
+    return False
+
+
+def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
+    """Keep each reported score that names a live piece of the group (by id or by its value) and, under
+    `denoise_code_check`, that the test's own commands printed; build the row from those."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+
+    live = {h.id: h for h in candidates(run, t.score_group)}
+    printed = "\n".join(r.result.render(limit=200_000) for r in retrievals)
+    check = bool(run.param("denoise_code_check", False))
+    kept, dropped = {}, []
+    for e in getattr(out, "scores", None) or []:
+        name = str(e.candidate).strip()
+        pid = name if name in live else ""
+        if not pid:
+            got, is_live = at.match(run, t.score_group, name)
+            pid = got if got in live and is_live else ""
+        try:
+            value = float(e.score)
+        except (TypeError, ValueError):
+            value = math.nan
+        if not pid or math.isnan(value) or (check and not _number_printed(value, printed)):
+            dropped.append(name)
+            continue
+        kept[pid] = value
+    t.scores = kept
+    t.score_row = row_from_scores(kept, t.better)
+    t.printed = bool(kept)
+    t.fired = ""
+    t.status = "done" if len(kept) >= 2 else "unclear"
+    order = sorted(kept, key=lambda p: -kept[p] if t.better != "lower" else kept[p])
+    t.answer = "; ".join(f"{live[p].subject} = {kept[p]:g}" for p in order)
+    run.ctx.trace.log("score_tests.scored", round=run.round, test=t.id, group=t.score_group, better=t.better,
+                      scores=kept, row={p: round(w, 4) for p, w in t.score_row.items()}, dropped=dropped)
+
+
+def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
+    """Each live piece's log factor from the counted score tests of this group (from its restart round on)."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+
+    s = run.state
+    since = s.restart.get(group, 0)
+    tests = [t for t in s.atests.values() if is_score(t) and t.score_group == group and t.status == "done"
+             and len(t.score_row) >= 2 and int(t.round) >= since]
+    methods: list[tuple[str, list[Any]]] = []
+    for t in tests:
+        key = at.measure_key(t)
+        for k, members in methods:
+            if at.same_measure(k, key):
+                members.append(t)
+                break
+        else:
+            methods.append((key, [t]))
+    one = float(run.param("score_floor_one", 0.3))
+    two = float(run.param("score_floor_two", 0.02))
+    out = {}
+    for p in live:
+        per_method = []
+        for _, members in methods:
+            rows = [t.score_row[p] for t in members if p in t.score_row]
+            if rows:
+                per_method.append(math.exp(sum(math.log(max(w, 1e-12)) for w in rows) / len(rows)))
+        if not per_method:
+            out[p] = 0.0
+            continue
+        floor = one if len(per_method) == 1 else two
+        out[p] = math.log(max(max(per_method), floor))
+    return out
+
+
+def need_scores(out: Any) -> str | None:
+    if len(getattr(out, "scores", None) or []) >= 2:
+        return None
+    return ("the form has fewer than two scores. Give the score of every listed piece the commands scored, "
+            "by its id, with the number they printed.")

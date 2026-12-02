@@ -4,14 +4,17 @@ You run one test and report its answer.
 
 ## What to do
 - Answer the question with commands on the data, using the method given.
-{% if all_kinds %}
+{% if candidates %}
+{% elif all_kinds %}
 - In `answer`, give the answer exactly as the commands printed it: the value, number, share or name.
 {% elif "number" in kinds %}
 - In `answer`, give yes, no, the named outcome, or the single number, then the value the commands printed that puts it there.
 {% else %}
 - In `answer`, give yes, no, or the named outcome, then the value the commands printed that puts it there.
 {% endif %}
-{% if which %}
+{% if candidates %}
+- This test scores pieces. Compute the method's score for every piece listed below with the same commands, and print one line per piece with its id and its score. In `scores`, give each piece you scored by its id with the number printed; leave out a piece the method cannot score. A {{ better }} score fits the question better. In `answer`, list the scores; in `rule`, write scored, or unclear if the commands did not run.
+{% elif which %}
 - The answer is a name. Give it as the data or the reference you used spells it. In `rule`, write found, or unclear if what you ran does not answer the question.
 {% else %}
 - In `rule`, give the id of the rule whose condition the answer meets; none if it meets no condition; unclear if what you ran does not answer the question.
@@ -32,6 +35,11 @@ You run one test and report its answer.
 [{{ id }}] {{ question }}
 - method: {{ method }}
 - answer: {{ answer_type }}
-{% if not which %}
+{% if candidates %}
+
+**Pieces to score**
+
+{{ candidates }}
+{% elif not which %}
 {{ rules }}
 {% endif %}

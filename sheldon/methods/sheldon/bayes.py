@@ -228,6 +228,11 @@ def chances(run: Any) -> dict[str, float]:
             for p in live:
                 score = row_log if row_mode(run) else effective_log
                 logp[p] += sum(score(t, p, wk, wo) for t in ts) / len(ts)
+        if run.param("score_tests", False):
+            from sheldon.methods.sheldon import score_tests  # noqa: PLC0415
+
+            for p, v in score_tests.chance_logs(run, g, live).items():
+                logp[p] += v
         top = max(logp.values())
         e = {p: math.exp(v - top) for p, v in logp.items()}
         tot = sum(e.values())

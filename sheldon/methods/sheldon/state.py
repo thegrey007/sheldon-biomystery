@@ -240,6 +240,12 @@ class AtomicTest:
     in_data: bool | None = None
     #: `denoise_code_check`: the answer's numbers appear in what the test's own commands printed
     printed: bool | None = None
+    #: `score_tests`: the group whose live pieces this test scores, whether a higher or a lower score fits
+    #: better, the kept scores (piece id -> number) and the row code built from them
+    score_group: str = ""
+    better: str = ""
+    scores: dict[str, float] = field(default_factory=dict)
+    score_row: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass

@@ -100,7 +100,7 @@ def configure(run: Any) -> None:
         clash.append("rule_judge: row without bayes_score: row or share_row")
     if str(run.param("pick_score", "removal")) in ("info", "edges") and not bayes:
         clash.append(f"pick_score: {run.param('pick_score')} without contender_update: bayes")
-    for k in ("test_links", "presence_gate", "denoise_code_check"):
+    for k in ("test_links", "presence_gate", "denoise_code_check", "score_tests"):
         if run.param(k, False) and not (bayes and str(run.param("bayes_score", "share")) == "row"):
             clash.append(f"{k} without contender_update: bayes and bayes_score: row")
     if clash:

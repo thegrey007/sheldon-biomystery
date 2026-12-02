@@ -1,0 +1,102 @@
+"""CL-2 version 5: score tests (`score_tests`), the two-method floors, and guessed rows out of the chances."""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+from sheldon.methods.sheldon import atomic_tests as at
+from sheldon.methods.sheldon import bayes, denoise, score_tests
+from sheldon.methods.sheldon.prompts import render
+from sheldon.methods.sheldon.schemas import AtomicScoreResultOut, AtomicTestsScoredOut
+from tests.test_bayes import _bay
+from tests.test_contenders import _list
+
+ROW = dict(bayes_score="row", bayes_weaken=0.7, bayes_rule_out=0.05)
+V5 = dict(score_tests=True, test_links=True, denoise_code_check=True, bayes_fixed_r=1.0, link_expected_floor=1.0,
+          score_floor_one=0.3, score_floor_two=0.02, **ROW)
+
+
+def _printed(text):
+    return SimpleNamespace(id="R1", result=SimpleNamespace(render=lambda limit=0: text))
+
+
+def _scored(run, measures, scores, better="lower", printed=None):
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": f"score by {measures}?", "method": f"m {measures}", "measures": measures,
+        "scores_group": "fruit", "better": better}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    text = printed if printed is not None else "\n".join(f"{p} {v}" for p, v in scores.items())
+    out = AtomicScoreResultOut(answer="scored", rule="scored", finding=text,
+                               scores=[{"candidate": p, "score": v} for p, v in scores.items()])
+    at.apply_answer(run, t, out, [_printed(text)])
+    return t
+
+
+def test_row_is_one_at_the_best_and_falls_with_robust_distance():
+    row = score_tests.row_from_scores({"a": 0.0, "b": 10.0, "c": 11.0, "d": 12.0}, "lower")
+    assert row["a"] == 1.0 and row["d"] < row["c"] < row["b"] < 0.01
+    assert score_tests.row_from_scores({"a": 3.0, "b": 3.0}, "higher") == {"a": 1.0, "b": 1.0}
+
+
+def test_a_score_test_is_written_without_rules_and_picked_first():
+    run = _bay(**V5)
+    ids = _list(run, ["a", "b", "c"], group="fruit")
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "fit of each?", "method": "m", "measures": "fit", "scores_group": "fruit", "better": "higher"}]))
+    t = run.state.atests[tid]
+    assert t.rules == [] and t.score_group == "fruit" and t.link == "computed"
+    need = at._need_tests(run)(AtomicTestsScoredOut(tests=[{"question": "q", "method": "m", "scores_group": "fruit"}]))
+    assert need and "`better`" in need
+    [first] = at.pick(run, 1)
+    assert first.id == tid
+    step = at.run_step(run, first)
+    assert step.schema is AtomicScoreResultOut
+    text = render("test_run", **step.context).system + render("test_run", **step.context).user
+    assert all(f"{i}: {s}" in text for s, i in ids.items()) and "scores" in text
+
+
+def test_one_method_drops_a_piece_at_most_to_the_one_method_floor():
+    run = _bay(**V5)
+    ids = _list(run, ["a", "b", "c", "d"], group="fruit")
+    _scored(run, "fit", {ids["a"]: 0, ids["b"]: 50, ids["c"]: 51, ids["d"]: 52})
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["b"]] / ch[ids["a"]], 0.3)
+
+
+def test_two_methods_must_agree_before_a_strong_drop():
+    run = _bay(**V5)
+    ids = _list(run, ["a", "b", "c", "d"], group="fruit")
+    _scored(run, "fit", {ids["a"]: 0, ids["b"]: 50, ids["c"]: 51, ids["d"]: 52})
+    _scored(run, "conflicts", {ids["a"]: 0, ids["b"]: 0, ids["c"]: 40, ids["d"]: 41})
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["b"]], ch[ids["a"]])  # the second method keeps b at the best
+    assert math.isclose(ch[ids["c"]] / ch[ids["a"]], 0.02)  # both methods put c far below the best
+
+
+def test_a_score_the_commands_did_not_print_is_dropped():
+    run = _bay(**V5)
+    ids = _list(run, ["a", "b", "c"], group="fruit")
+    t = _scored(run, "fit", {ids["a"]: 1.5, ids["b"]: 9.25, ids["c"]: 7.0}, printed="a 1.5\nb 9.25")
+    assert set(t.scores) == {ids["a"], ids["b"]}
+
+
+def test_an_expected_rule_test_moves_no_chance():
+    from tests.test_bayes import _four
+    from tests.test_cl2_v4 import _linked, _ran
+
+    run = _bay(**V5)
+    ids, rules = _four(run)
+    [t] = _linked(run, {"question": "q?", "method": "m", "rules": rules, "measures": "x", "link": "expected"})
+    _ran(run, t, "r1")
+    assert len(set(round(v, 9) for v in bayes.chances(run).values())) == 1
+
+
+def test_the_writer_is_told_about_score_tests_only_when_on():
+    base = dict(situation="s", n=3, k=2, pieces="p", tests="t", observations="o", survive=False, guidance=False,
+                kinds=("yes/no",), all_kinds=False, net=True, info=True, rows=True, links=True, presence=False)
+    assert "scores_group" in render("tests", **base, scores=True).system
+    assert "scores_group" not in render("tests", **base, scores=False).system
