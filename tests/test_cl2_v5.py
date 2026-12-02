@@ -187,3 +187,15 @@ def test_outlier_rows_credit_only_clear_outliers_and_unscored_pieces_count_as_ty
     ch = bayes.chances(run)
     assert math.isclose(ch[ids["s1"]] / ch[ids["s0"]], 0.3)
     assert math.isclose(ch[ids["s7"]], ch[ids["s1"]])
+
+
+def test_pick_fill_runs_tests_that_move_no_chance_and_the_writer_is_asked_for_score_tests():
+    from tests.test_bayes import _four
+    from sheldon.methods.sheldon.schemas import AtomicTestsScoredOut as Out
+
+    run = _bay(pick_fill=True, pick_score="edges", **V5)
+    ids, rules = _four(run)
+    at.apply_tests(run, Out(tests=[{"question": "q?", "method": "m", "rules": rules, "measures": "x", "link": "expected"}]))
+    assert len(at.pick(run, 2)) == 1
+    need = at._need_tests(run)(Out(tests=[{"question": "q2?", "method": "m2", "rules": rules, "measures": "y"}]))
+    assert need and "no score test" in need

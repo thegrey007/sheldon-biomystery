@@ -1,0 +1,11 @@
+# Config 74 with
+#   pick fill        when fewer tests than `contender_k` move a chance, the pick runs others in the free slots; their
+#                    answers reach the final step. In 74, rounds 2-5 of hb028, hb045 and hb050 ran no test at all.
+#   score test ask   a test form with no score test and no name test is sent back once.
+extends: 74_cl2_v5_sum_haiku_cli.yaml
+
+tag: exp266
+notes: CL-2 version 5 (config 74 + pick_fill + the writer asked for score or name tests); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  pick_fill: true

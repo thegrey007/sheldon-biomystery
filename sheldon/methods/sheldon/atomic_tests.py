@@ -264,6 +264,15 @@ def _need_tests(run: Any) -> Any:
                 return (f"every rule of test {i} removes or weakens {', '.join(sorted(always))}, so it goes whichever "
                         "way the answer comes out; that does not test it. Keep it in the rules where the answer "
                         "really counts against it.")
+        if score_tests.enabled(run) and not any(
+                str(getattr(t, "scores_group", "") or "").strip() or t.names_candidate.strip() for t in out.tests):
+            problem = soft("no_score_tests", (
+                "the form has no score test and no name test. Only those, and rule tests that compute what the "
+                "pieces state (`link: computed`), move the chances. Add at least two: a score test where the data "
+                "(with reference data the task allows) give a number for each piece, or a name test that computes "
+                "the answer itself."))
+            if problem:
+                return problem
         if naming:
             problem = soft("names_piece", (
                 f"some conditions name pieces ({', '.join(dict.fromkeys(naming))}). The person who runs the test does "
@@ -524,11 +533,20 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
         if any(same_measure(key, measure_key(x)) for x in chosen):
             continue
         chosen.append(t)
+    filled = []
+    if run.param("pick_fill", False) and len(chosen) < k:
+        # tests that move no chance still give the final step their answers
+        for t in pool:
+            if len(chosen) >= k:
+                break
+            if t not in chosen and not clash(t, chosen):
+                chosen.append(t)
+                filled.append(t.id)
     for t in chosen:
         t.status = "picked"
     if len(chosen) < k:
         run.ctx.trace.log("contenders.pick_short", round=run.round, picked=len(chosen), k=k, pool=len(pool))
-    run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen],
+    run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen], filled=filled,
                       gains={t.id: builtins.round(gain[t.id], 4) for t in chosen},
                       expected={t.id: builtins.round(gain[t.id], 4) for t in pool}, repeats=skipped,
                       odds="bayes", score="edges" if edges(run) else "info", expected_r=builtins.round(r, 3))
