@@ -52,6 +52,14 @@ def test_a_computed_test_rules_out_at_its_own_value():
     assert math.isclose(_chance_ratio(run, ids["A"], ids["tomato"]), 0.1)
 
 
+def test_a_computed_test_can_weaken_at_its_own_value():
+    run = _bay(test_links=True, link_computed_weaken=0.1, **ROW)
+    ids, rules = _four(run)
+    [t] = _linked(run, {"question": "q?", "method": "m", "rules": rules, "measures": "x", "link": "computed"})
+    _ran(run, t, "r2", answer="no")
+    assert math.isclose(_chance_ratio(run, ids["C"], ids["A"]), 0.1)
+
+
 def test_an_expected_test_can_only_weaken():
     run = _bay(test_links=True, link_expected_floor=0.5, **ROW)
     ids, rules = _four(run)

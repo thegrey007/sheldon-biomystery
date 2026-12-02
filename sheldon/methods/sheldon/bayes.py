@@ -54,7 +54,8 @@ def counts_nothing(t: Any) -> bool:
 
 def test_weights(run: Any, t: Any) -> tuple[float, float, float]:
     """(weaken, rule out, floor) for test `t`. Under `test_links` a computed test rules out at
-    `link_computed_rule_out`; an expected one (also a test that names no link) is floored at
+    `link_computed_rule_out` and weakens at `link_computed_weaken` (default: the run's weaken; an answer
+    that contradicts what a piece states does not fit it "less"); an expected one (also a test that names no link) is floored at
     `link_expected_floor`, so it can only weaken; a method test, or one about items absent from the data,
     is neutral (floor 1). Off: the run's weights and no floor."""
     wk, wo = _weights(run)
@@ -63,7 +64,7 @@ def test_weights(run: Any, t: Any) -> tuple[float, float, float]:
     if counts_nothing(t):
         return 1.0, 1.0, 1.0
     if t.link == "computed":
-        return wk, float(run.param("link_computed_rule_out", 0.1)), 0.0
+        return (float(run.param("link_computed_weaken", wk)), float(run.param("link_computed_rule_out", 0.1)), 0.0)
     floor = float(run.param("link_expected_floor", 0.5))
     return max(wk, floor), max(wo, floor), floor
 
