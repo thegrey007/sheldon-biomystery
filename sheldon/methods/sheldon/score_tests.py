@@ -42,6 +42,25 @@ def candidates_text(run: Any, group: str) -> str:
     return "\n".join(f"- {h.id}: {h.subject}" for h in candidates(run, group))
 
 
+def outlier_row(scores: dict[str, float], better: str) -> dict[str, float]:
+    """`score_row: outlier`: z = distance from the median score toward the better side, in units of 1.4826 x MAD.
+    The pieces with z at or above sqrt(2 ln K), about where the best of K scores with no real effect lands, keep
+    1 and the rest go to 0 (floored later); when no piece reaches it, the test tells nothing (all 1)."""
+    vals = list(scores.values())
+    if len(vals) < 3:
+        return dict.fromkeys(scores, 1.0)
+    med = statistics.median(vals)
+    scale = 1.4826 * statistics.median(abs(v - med) for v in vals) or statistics.pstdev(vals)
+    if scale <= 0:
+        return dict.fromkeys(scores, 1.0)
+    cut = math.sqrt(2 * math.log(len(vals)))
+    sign = -1.0 if better == "lower" else 1.0
+    z = {p: sign * (v - med) / scale for p, v in scores.items()}
+    if max(z.values()) < cut:
+        return dict.fromkeys(scores, 1.0)
+    return {p: (1.0 if z[p] >= cut else 0.0) for p in scores}
+
+
 def row_from_scores(scores: dict[str, float], better: str) -> dict[str, float]:
     """w = 2 (1 - Phi(|best - s| / scale)), scale = 1.4826 x MAD of the scores (the standard deviation when the
     MAD is 0); all 1 when the scores do not spread."""
@@ -158,7 +177,7 @@ def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
             continue
         kept[pid] = value
     t.scores = kept
-    t.score_row = row_from_scores(kept, t.better)
+    t.score_row = (outlier_row if run.param("score_row", "tail") == "outlier" else row_from_scores)(kept, t.better)
     t.printed = bool(kept)
     t.fired = ""
     t.status = "done" if len(kept) >= 2 else "unclear"
@@ -188,10 +207,14 @@ def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
     one = float(run.param("score_floor_one", 0.3))
     two = float(run.param("score_floor_two", 0.02))
     out = {}
+    summed = run.param("score_combine", "max") == "sum"
     for p in live:
         per_method = []
         for _, members in methods:
             rows = [t.score_row[p] for t in members if p in t.score_row]
+            if not rows and summed:
+                # a piece the method did not score counts as a typical piece of that method
+                rows = [statistics.median(max(w, one) for w in t.score_row.values()) for t in members]
             if rows:
                 per_method.append(math.exp(sum(math.log(max(w, 1e-12)) for w in rows) / len(rows)))
         if not per_method:

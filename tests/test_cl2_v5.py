@@ -168,3 +168,22 @@ def test_a_name_answer_matches_the_first_piece_it_names_and_keeps_duplicates():
     said = "Sample_13. It has the fewest conflicts; the next lowest is Sample_11 with 24."
     at.apply_answer(run, t, AtomicResultOut(answer=said, rule="found", finding=said), [_printed(said)])
     assert t.score_row[ids["Sample_13"]] == 1.0 and t.score_row[ids["Sample_11"]] == 0.0
+
+
+def test_outlier_rows_credit_only_clear_outliers_and_unscored_pieces_count_as_typical():
+    from sheldon.methods.sheldon.score_tests import outlier_row
+
+    flat = {f"p{i}": 0.6 + 0.01 * (i % 5) for i in range(30)}
+    assert set(outlier_row(flat, "higher").values()) == {1.0}  # the best of noise is not an outlier
+    peak = dict(flat, p0=2.0)
+    row = outlier_row(peak, "higher")
+    assert row["p0"] == 1.0 and row["p1"] == 0.0
+    run = _bay(score_combine="sum", score_row="outlier", **V5)
+    ids = _list(run, [f"s{i}" for i in range(8)], group="fruit")
+    scores = {ids[f"s{i}"]: 10.0 + (i % 3) * 0.1 for i in range(1, 7)}
+    scores[ids["s0"]] = 0.0  # s7 is not scored
+    _scored(run, "conflicts", scores, better="lower")
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["s1"]] / ch[ids["s0"]], 0.3)
+    assert math.isclose(ch[ids["s7"]], ch[ids["s1"]])
