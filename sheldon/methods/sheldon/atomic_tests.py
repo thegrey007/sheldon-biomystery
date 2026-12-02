@@ -31,8 +31,10 @@ from sheldon.methods.sheldon import contenders as ct
 from sheldon.methods.sheldon.schemas import (
     SUBMIT_TEST_RESULT,
     SUBMIT_TESTS,
+    SUBMIT_TESTS_LINKED,
     SUBMIT_TESTS_NET,
     AtomicResultOut,
+    AtomicTestsLinkedOut,
     AtomicTestsNetOut,
     AtomicTestsOut,
 )
@@ -294,6 +296,16 @@ def _need_tests(run: Any) -> Any:
     return need
 
 
+def presence_gate(run: Any) -> bool:
+    """`presence_gate: true`: a test about whether things occur counts for nothing when none of the things it
+    names occurs anywhere in the task's own data files (`in_data`)."""
+    return bool(run.param("presence_gate", False))
+
+
+def linked(run: Any) -> bool:
+    return bayes.links_on(run) or presence_gate(run)
+
+
 def tests_step(run: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
@@ -301,10 +313,14 @@ def tests_step(run: Any) -> Any:
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
                pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
-               net=measured(run), info=info(run),
+               net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
+               presence=presence_gate(run),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
-    return Step("tests", ctx, AtomicTestsNetOut if measured(run) else AtomicTestsOut,
-                SUBMIT_TESTS_NET if measured(run) else SUBMIT_TESTS, "tests",
+    if linked(run):
+        schema, tool = AtomicTestsLinkedOut, SUBMIT_TESTS_LINKED
+    else:
+        schema, tool = (AtomicTestsNetOut, SUBMIT_TESTS_NET) if measured(run) else (AtomicTestsOut, SUBMIT_TESTS)
+    return Step("tests", ctx, schema, tool, "tests",
                 steps=int(run.param("claims_probe_calls", 4)), require=_need_tests(run))
 
 
@@ -334,8 +350,15 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
                               "weaken": _ids(run, r.weaken)[0], "then": r.then.strip(), "match": ""})
         t = s.add_atest(d.question, d.method, kind, rules, run.round, blank=g, grade=d.grade if g else "",
                         measures=str(getattr(d, "measures", "") or ""))
-        t.score = builtins.round(bayes.info_gain(run, t, ct.shares(run), bayes.expected_r(run)) if info(run)
-                                 else sum(removal(run, t, ct.shares(run)).values()), 3)
+        if bayes.links_on(run):
+            t.link = str(getattr(d, "link", "") or "expected")
+        if presence_gate(run):
+            t.presence_items = [str(x).strip() for x in (getattr(d, "presence_items", None) or []) if str(x).strip()]
+        if edges(run):
+            t.score = builtins.round(bayes.edge_cut(run, t, ct.shares(run), bayes.expected_r(run)), 4)
+        else:
+            t.score = builtins.round(bayes.info_gain(run, t, ct.shares(run), bayes.expected_r(run)) if info(run)
+                                     else sum(removal(run, t, ct.shares(run)).values()), 3)
         made.append(t.id)
     entries = [(p, "strong") for tid in made for r in s.atests[tid].rules for p in r["rule_out"]] + \
               [(p, "lean") for tid in made for r in s.atests[tid].rules for p in r["weaken"]]
@@ -385,6 +408,12 @@ def info(run: Any) -> bool:
     return str(run.param("pick_score", "removal")) == "info"
 
 
+def edges(run: Any) -> bool:
+    """`pick_score: edges` (with `contender_update: bayes`): pick by the expected weight of the links between
+    rival pieces that a test cuts (`bayes.edge_cut`)."""
+    return str(run.param("pick_score", "removal")) == "edges"
+
+
 def _touched(run: Any, r: dict[str, Any], sh: dict[str, float]) -> dict[str, float]:
     """`pick_score: survive`: per group, the share of its live odds that rule `r` touches (ruled out
     or weakened, both counted in full): the chance the answer is among them."""
@@ -425,7 +454,7 @@ def pick(run: Any, k: int) -> list[Any]:
         return any(ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
                    or _similar(_words(t), _words(x)) for x in ch)
 
-    if info(run):
+    if info(run) or edges(run):
         return _pick_info(run, k, pool, skipped, sh, clash)
     rem = {t.id: removal(run, t, sh) for t in pool}
     chosen, gains = ct.greedy(pool, rem, k, clash)
@@ -443,7 +472,8 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
     """`pick_score: info`: the `k` tests with the largest expected information gain under the current
     chances, skipping a test that repeats one already taken or measures the same quantity."""
     r = bayes.expected_r(run)
-    gain = {t.id: bayes.info_gain(run, t, sh, r) for t in pool}
+    value = bayes.edge_cut if edges(run) else bayes.info_gain
+    gain = {t.id: value(run, t, sh, r) for t in pool}
     chosen: list[Any] = []
     for t in sorted(pool, key=lambda t: -gain[t.id]):
         if len(chosen) >= k:
@@ -461,7 +491,7 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
     run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen],
                       gains={t.id: builtins.round(gain[t.id], 4) for t in chosen},
                       expected={t.id: builtins.round(gain[t.id], 4) for t in pool}, repeats=skipped,
-                      odds="bayes", score="info", expected_r=builtins.round(r, 3))
+                      odds="bayes", score="edges" if edges(run) else "info", expected_r=builtins.round(r, 3))
     return chosen
 
 
@@ -477,11 +507,13 @@ def run_step(run: Any, t: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
     rules = "\n".join(f"- {r['id']}: if {r['when']}" for r in t.rules)
+    steps = int(run.param("claim_probe_calls", 6))
     ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
                answer_type=t.answer_type, which=bool(t.blank), kinds=kinds(run), all_kinds=which_on(run),
-               rules=f"**Rules**\n\n{rules}" if rules else "")
+               rules=f"**Rules**\n\n{rules}" if rules else "",
+               steps=steps if run.param("test_turn_notice", False) else 0)
     return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
-                steps=int(run.param("claim_probe_calls", 6)), require=_need_answer)
+                steps=steps, require=_need_answer)
 
 
 def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list[Any]) -> str:
@@ -506,6 +538,15 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
             fired = next((r for r in t.rules if ct._norm(r["id"]) == said), None)
     t.status = "unclear" if said == "unclear" or (not t.answer and fired is None) else "done"
     t.fired = fired["id"] if fired else ""
+    if run.param("denoise_code_check", False):
+        from sheldon.methods.sheldon.denoise import traced  # noqa: PLC0415
+
+        printed = "\n".join(r.result.render(limit=200_000) for r in retrievals)
+        t.printed = bool(retrievals) and traced(f"{t.answer} {out.finding}", printed)
+    if presence_gate(run) and t.presence_items:
+        t.in_data = data_has_any(run, t.presence_items)
+        run.ctx.trace.log("atomic_tests.presence", round=run.round, test=t.id, items=t.presence_items,
+                          in_data=t.in_data)
     verdicts = []
     if fired is not None:
         hit = fired["rule_out"] + fired["weaken"]
@@ -526,6 +567,54 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
     run.ctx.trace.log("atomic_tests.run", round=run.round, test=t.id, answer=t.answer, rule=t.fired,
                       status=t.status, observation=t.observation, verdicts=len(verdicts))
     return t.observation
+
+
+# -- the presence gate ------------------------------------------------------------------------------
+
+#: Data files larger than this are not read by the presence gate; an item found only there reads as absent,
+#: which makes its test count for nothing (the safe side).
+PRESENCE_MAX_BYTES = 200 * 1024 * 1024
+
+
+def data_files(run: Any) -> list[Any]:
+    """The task's own data files: the entries of the shell's start folder that link to files outside it (the
+    benchmark's read-only copy), followed into folders. Files the agent wrote are not data."""
+    from pathlib import Path  # noqa: PLC0415
+
+    from sheldon.core.probes import ShellProbe  # noqa: PLC0415
+
+    probes = getattr(getattr(run.ctx, "tools", None), "probes", None) or {}
+    roots = [Path(p.cwd) for p in probes.values() if isinstance(p, ShellProbe) and getattr(p, "cwd", None)]
+    out = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for entry in sorted(root.iterdir()):
+            if not entry.is_symlink():
+                continue
+            target = entry.resolve()
+            files = [target] if target.is_file() else sorted(x for x in target.rglob("*") if x.is_file())
+            out += [f for f in files if f.stat().st_size <= PRESENCE_MAX_BYTES]
+    return out
+
+
+def data_has_any(run: Any, items: list[str]) -> bool | None:
+    """Whether any item occurs (case-insensitive, as a substring) in a text data file; None when no data file
+    is found, so the gate does nothing. Binary and compressed files are skipped."""
+    import subprocess  # noqa: PLC0415
+
+    files = data_files(run)
+    if not files:
+        return None
+    argv = ["grep", "-r", "-I", "-i", "-F", "-q"] + [x for item in items for x in ("-e", item)] + ["--"]
+    try:
+        for i in range(0, len(files), 200):
+            res = subprocess.run(argv + [str(f) for f in files[i:i + 200]], capture_output=True, timeout=120)
+            if res.returncode == 0:
+                return True
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return False
 
 
 # -- evidence and removal ---------------------------------------------------------------------------

@@ -51,6 +51,15 @@ You write the atomic tests that will tell the live pieces apart.
 {% endif %}
 - Do not write two tests that differ only in a filter, a cut-off, a normalisation or a pseudocount: that is one measurement, so write it once.
 {% endif %}
+{% if links %}
+- In `link`, say how the rules tie the answer to the pieces:
+  - computed: the named pieces state a value, a name or a set, and this test computes that same quantity the way they state it. A rule may rule out a piece whose statement the answer contradicts.
+  - expected: the rules rest on what is usual in the field (a direction, an indicator, a typical pattern), not on what the pieces themselves state. Such a rule can only weaken; it can never rule out.
+  - method: the test computes the answer by a different method, formula or definition than the pieces state. Its answer is shown to the final step but moves no chance, because data cannot tell which reading of the question is meant.
+{% endif %}
+{% if presence %}
+- A test about whether things are present, absent or how often they occur lists those things in `presence_items`, spelled as the data would spell them. When none of them occurs anywhere in the data files, the test counts for nothing.
+{% endif %}
 {% if net %}
 - In `measures`, name the quantity the method computes in a few words, without its filters, cut-offs, normalisation or thresholds. Tests of the same quantity count once against or for a piece.
 {% endif %}

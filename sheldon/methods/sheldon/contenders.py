@@ -98,8 +98,11 @@ def configure(run: Any) -> None:
     if str(run.param("rule_judge", "") or "").lower() == "row" and \
             str(run.param("bayes_score", "share")) not in ("row", "share_row"):
         clash.append("rule_judge: row without bayes_score: row or share_row")
-    if str(run.param("pick_score", "removal")) == "info" and not bayes:
-        clash.append("pick_score: info without contender_update: bayes")
+    if str(run.param("pick_score", "removal")) in ("info", "edges") and not bayes:
+        clash.append(f"pick_score: {run.param('pick_score')} without contender_update: bayes")
+    for k in ("test_links", "presence_gate", "denoise_code_check"):
+        if run.param(k, False) and not (bayes and str(run.param("bayes_score", "share")) == "row"):
+            clash.append(f"{k} without contender_update: bayes and bayes_score: row")
     if clash:
         raise ValueError(f"sheldon: contenders cannot run with {', '.join(clash)}")
     run.ctx.trace.log("contenders.on")
@@ -356,7 +359,8 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                ranges=", ".join(ranges) or "none", kinds=kinds(run), sets=sets(run),
                unsupported=", ".join(g for g in groups if g in s.final_reopened and g in s.reopen_now),
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
-               widen_k=widen_k(run), tests=s.render_atests() if later else "")
+               widen_k=widen_k(run), tests=s.render_atests() if later else "",
+               readings=bool(run.param("contender_number_readings", False)))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)

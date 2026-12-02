@@ -1,0 +1,36 @@
+# CL-2 version 4: config 68 (partner 62a in the CLI environment) with the scoring step rebuilt:
+#   test calls finish      each test call has 10 tool calls (6 in 68), is told how many, and the CLI keeps
+#                          2 more turns for the answer (`answer_turns`)
+#   no re-derivations      `denoise_code_check`: no check call; an answer whose numbers its own commands
+#                          printed counts with r = 1, any other counts for nothing
+#   presence gate          a test about whether things occur names them; when none occurs in the task's own
+#                          data files, the test counts for nothing
+#   link kinds             each test says how its rules tie the answer to the pieces: computed (rule out at
+#                          0.1), expected (floored at 0.5, so it can only weaken), method (counts for nothing)
+#   writer                 not told to be conservative; number tests allowed
+#   number readings        for a number answer the pieces are the readings of the question (method, formula,
+#                          definition), not bands of nearby values
+#   pick                   expected weight of the links between rival pieces that a test cuts (edges)
+#   no pruning             every piece stays listed; the settle rule (0.9) is unchanged
+extends: 68_row_conservative_capped_haiku_cli.yaml
+
+tag: exp260
+notes: CL-2 version 4 (config 68 + test calls that finish, code check in place of reruns, presence gate, link kinds, number tests and readings, edge-cut pick, no pruning); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  writer_conservative: false
+  test_kinds: [yes/no, category, number]
+  claim_probe_calls: 10
+  test_turn_notice: true
+  engine_params:
+    max_steps: 200
+    answer_turns: 2
+  denoise_code_check: true
+  bayes_fixed_r: 1.0
+  presence_gate: true
+  test_links: true
+  link_computed_rule_out: 0.1
+  link_expected_floor: 0.5
+  contender_number_readings: true
+  pick_score: edges
+  bayes_prune: 0

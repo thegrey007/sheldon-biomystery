@@ -230,6 +230,16 @@ class AtomicTest:
     #: `rule_judge: row`: the judge's edited row for the answer that came up (candidate id -> 1 / 0.7 /
     #: 0.05; an unlisted candidate is 1); empty when it kept the writer's row
     judged_row: dict[str, float] = field(default_factory=dict)
+    #: `test_links`: how the rules tie the answer to the pieces: computed (the test computes the quantity the
+    #: pieces state), expected (what is usual in the field), method (another reading of the question; counts
+    #: for nothing); "" when the switch is off
+    link: str = ""
+    #: `presence_gate`: the items whose presence the test checks, and whether any of them occurs in the task's
+    #: own data files (None: not checked; False: none occurs, so the answer counts for nothing)
+    presence_items: list[str] = field(default_factory=list)
+    in_data: bool | None = None
+    #: `denoise_code_check`: the answer's numbers appear in what the test's own commands printed
+    printed: bool | None = None
 
 
 @dataclass

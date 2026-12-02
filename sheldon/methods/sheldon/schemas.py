@@ -452,6 +452,22 @@ class AtomicTestsNetOut(BaseModel):
     tests: list[AtomicTestNetDraft] = Field(default_factory=list)
 
 
+class AtomicTestLinkedDraft(AtomicTestNetDraft):
+    """`test_links` / `presence_gate`: a test also says how its rules tie the answer to the pieces, and which
+    items it checks the presence of."""
+    link: Literal["computed", "expected", "method"] = Field(
+        default="expected", description="computed: the test computes the quantity the named pieces state, the way "
+        "they state it; expected: the rules rest on what is usual in the field, not on what the pieces state; "
+        "method: the test computes the answer by another method or reading than the pieces state")
+    presence_items: list[str] = Field(default_factory=list, description="Only for a test about whether things are "
+                                      "present, absent or how often they occur: the names of those things, as "
+                                      "the data would spell them")
+
+
+class AtomicTestsLinkedOut(BaseModel):
+    tests: list[AtomicTestLinkedDraft] = Field(default_factory=list)
+
+
 class AtomicResultOut(BaseModel):
     answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
                         "number or the name, with the printed value")
@@ -488,6 +504,8 @@ SUBMIT_CLAIM_RESULT = submit_tool("submit_claim_result", "Submit what the test s
                                   ClaimResultOut)
 SUBMIT_TESTS = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsOut)
 SUBMIT_TESTS_NET = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsNetOut)
+SUBMIT_TESTS_LINKED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
+                                  AtomicTestsLinkedOut)
 class JudgedRule(BaseModel):
     id: str = Field(default="", description="The rule's id (r1, r2, ...), unchanged")
     rule_out: list[str] = Field(default_factory=list, description="Ids of the candidates this answer rules out")

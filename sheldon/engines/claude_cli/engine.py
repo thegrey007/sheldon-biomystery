@@ -107,7 +107,8 @@ class ClaudeCliEngine(Engine):
             argv += ["--json-schema", json.dumps(claude_cli.strict_schema(schema))]
         steps = max_steps if max_steps is not None else self.param("max_steps")
         if steps:
-            argv += ["--max-turns", str(int(steps))]
+            # A CLI turn limit counts the turn that submits the answer; `answer_turns` keeps turns for it.
+            argv += ["--max-turns", str(int(steps) + int(self.param("answer_turns", 0) or 0))]
         left = ctx.budget.usd_left()
         if left is not None:
             argv += ["--max-budget-usd", f"{left:.4f}"]

@@ -40,6 +40,34 @@ def _weights(run: Any) -> tuple[float, float]:
     return float(run.param("bayes_weaken", 0.35)), float(run.param("bayes_rule_out", 0.05))
 
 
+def links_on(run: Any) -> bool:
+    """`test_links: true`: each test says how its rules tie the answer to the pieces, and that kind caps
+    its row (`test_weights`)."""
+    return bool(run.param("test_links", False))
+
+
+def counts_nothing(t: Any) -> bool:
+    """A test whose answer moves no chance: another reading of the question (link method), or a test about
+    items none of which occurs in the task's data (`presence_gate`)."""
+    return t.link == "method" or t.in_data is False
+
+
+def test_weights(run: Any, t: Any) -> tuple[float, float, float]:
+    """(weaken, rule out, floor) for test `t`. Under `test_links` a computed test rules out at
+    `link_computed_rule_out`; an expected one (also a test that names no link) is floored at
+    `link_expected_floor`, so it can only weaken; a method test, or one about items absent from the data,
+    is neutral (floor 1). Off: the run's weights and no floor."""
+    wk, wo = _weights(run)
+    if not links_on(run) and t.in_data is not False:
+        return wk, wo, 0.0
+    if counts_nothing(t):
+        return 1.0, 1.0, 1.0
+    if t.link == "computed":
+        return wk, float(run.param("link_computed_rule_out", 0.1)), 0.0
+    floor = float(run.param("link_expected_floor", 0.5))
+    return max(wk, floor), max(wo, floor), floor
+
+
 def likelihood(t: Any, p: str, wk: float, wo: float) -> dict[str, float]:
     """L(outcome | p) for each rule of `t`: the rule's weight for `p` over the sum of its weights."""
     w = {r["id"]: wo if p in r["rule_out"] else wk if p in r["weaken"] else 1.0 for r in t.rules}
@@ -134,10 +162,10 @@ def writer_row(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float
     return {p: (wo if rule and p in rule["rule_out"] else wk if rule and p in rule["weaken"] else 1.0) for p in live}
 
 
-def row_log(t: Any, p: str, wk: float, wo: float) -> float:
-    """log of r * w + (1 - r): the row number softened by the reruns' reliability."""
+def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0) -> float:
+    """log of r * w + (1 - r): the row number softened by the reruns' reliability; w is at least `floor`."""
     r = t.reliability
-    return math.log(r * row_weight(t, p, wk, wo) + (1 - r))
+    return math.log(r * max(row_weight(t, p, wk, wo), floor) + (1 - r))
 
 
 class _View:
@@ -173,6 +201,7 @@ def chances(run: Any) -> dict[str, float]:
     """Each live piece's chance of being its group's answer, from every counted test (from the
     group's restart round on)."""
     s, (wk, wo) = run.state, _weights(run)
+    gated = links_on(run) or bool(run.param("presence_gate", False))
     clusters = _clusters(counted(run))
     out: dict[str, float] = {}
     for g in s.groups:
@@ -189,6 +218,11 @@ def chances(run: Any) -> dict[str, float]:
                 logs = [share_row_logs(t, live, wk, wo) for t in ts]
                 for p in live:
                     logp[p] += sum(lg[p] for lg in logs) / len(ts)
+                continue
+            if gated and row_mode(run):
+                tw = {t.id: test_weights(run, t) for t in ts}
+                for p in live:
+                    logp[p] += sum(row_log(t, p, *tw[t.id]) for t in ts) / len(ts)
                 continue
             for p in live:
                 score = row_log if row_mode(run) else effective_log
@@ -273,7 +307,7 @@ def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
     groups its rules name."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
-    wk, wo = _weights(run)
+    wk, wo = test_weights(run, t)[:2]
     gain = 0.0
     for g in at._groups_of(run, t):
         live = [h.id for h in ct._live(run, g)]
@@ -290,6 +324,37 @@ def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
                 after += po * _entropy([pi[p] * lk[p][o] / po for p in live])
         gain += _entropy(list(pi.values())) - after
     return gain
+
+
+def edge_cut(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
+    """`pick_score: edges`: the expected weight of the links between rival pieces that the test cuts, summed over
+    the groups its rules name: for each pair of live pieces, chance x chance x (1 - the Bhattacharyya overlap of
+    their outcome distributions). Once a group's leader holds `edges_leader_at`, only pairs with the leader count.
+    Equivalence-class edge cutting (Golovin, Krause and Ray 2010) with one class per piece."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+
+    wk, wo = test_weights(run, t)[:2]
+    at_lead = float(run.param("edges_leader_at", 0.35))
+    cut = 0.0
+    for g in at._groups_of(run, t):
+        live = [h.id for h in ct._live(run, g)]
+        tot = sum(ch.get(p, 0.0) for p in live)
+        if len(live) < 2 or tot <= 0:
+            continue
+        pi = {p: ch.get(p, 0.0) / tot for p in live}
+        lk = {p: blended(t, p, r, wk, wo) for p in live}
+        lead = max(live, key=lambda p: pi[p])
+
+        def apart(a: str, b: str) -> float:
+            return 1.0 - sum(math.sqrt(lk[a][o] * lk[b][o]) for o in lk[a])
+
+        if pi[lead] >= at_lead:
+            cut += sum(pi[lead] * pi[q] * apart(lead, q) for q in live if q != lead)
+            continue
+        for i, a in enumerate(live):
+            for b in live[i + 1:]:
+                cut += pi[a] * pi[b] * apart(a, b)
+    return cut
 
 
 def snapshot(run: Any) -> dict[str, dict[str, float]]:

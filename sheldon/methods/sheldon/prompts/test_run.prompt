@@ -17,6 +17,9 @@ You run one test and report its answer.
 - In `rule`, give the id of the rule whose condition the answer meets; none if it meets no condition; unclear if what you ran does not answer the question.
 {% endif %}
 - In `finding`, give what the commands printed, with the numbers, and the retrieval ids in `sources`. Anything else you notice goes in `observations`, as usual.
+{% if steps %}
+- You have {{ steps }} tool calls for the commands. Submit with submit_test_result before they run out; if the commands have not settled the answer by then, submit what they printed with the rule unclear.
+{% endif %}
 - Run only this test. Call submit_test_result once.
 
 [user]
