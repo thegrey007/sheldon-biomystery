@@ -480,15 +480,6 @@ class AtomicTestsScoredOut(BaseModel):
     tests: list[AtomicTestScoredDraft] = Field(default_factory=list)
 
 
-class PieceScore(BaseModel):
-    candidate: str = Field(default="", description="The piece's id as listed (h1, h2, ...)")
-    score: float = Field(default=0.0, description="The score the commands printed for it")
-
-
-class AtomicScoreResultOut(AtomicResultOut):
-    scores: list[PieceScore] = Field(default_factory=list, description="One entry per listed piece the commands "
-                                     "scored")
-
 
 class AtomicResultOut(BaseModel):
     answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
@@ -498,6 +489,15 @@ class AtomicResultOut(BaseModel):
     finding: str = Field(default="", description="What the commands printed, with the numbers")
     sources: list[str] = Field(default_factory=list, description="Retrieval ids it rests on")
     observations: list[ObservationDraft] = Field(default_factory=list)
+
+class PieceScore(BaseModel):
+    candidate: str = Field(default="", description="The piece's id as listed (h1, h2, ...)")
+    score: float = Field(default=0.0, description="The score the commands printed for it")
+
+
+class AtomicScoreResultOut(AtomicResultOut):
+    scores: list[PieceScore] = Field(default_factory=list, description="One entry per listed piece the commands "
+                                     "scored")
 
 
 class DowngradeDraft(BaseModel):
