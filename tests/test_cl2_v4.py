@@ -184,3 +184,28 @@ def test_answer_turns_extend_the_cli_turn_limit(monkeypatch):
     plain = ClaudeCliEngine()
     argv = plain.argv(ctx, system="", model="m", mcp_url=None, schema=None, max_steps=10)
     assert argv[argv.index("--max-turns") + 1] == "10"
+
+
+# ---- judge: a neutral row without a quote ----
+
+def test_an_unquoted_neutral_applies_only_with_the_switch():
+    from sheldon.methods.sheldon import rule_judge
+    from sheldon.methods.sheldon.schemas import RuleJudgeRowCappedOut
+    from tests.test_bayes import _test
+
+    for free, applied in ((False, False), (True, True)):
+        run = _bay(rule_judge="row", judge_values=[1, 0.7], judge_cap=0.25, judge_neutral_unquoted=free, **ROW)
+        ids, rules = _four(run)
+        t = _test(run, rules)
+        out = RuleJudgeRowCappedOut(tests=[{"test": t.id, "verdict": "neutral", "quote": "words not in the notes"}])
+        rule_judge.apply_judge(run, out, [t])
+        assert bool(t.judge.get("applied")) is applied
+        flat = len(set(round(v, 9) for v in bayes.chances(run).values())) == 1
+        assert flat is applied
+    run = _bay(rule_judge="row", judge_values=[1, 0.7], judge_cap=0.25, judge_neutral_unquoted=True, **ROW)
+    ids, rules = _four(run)
+    t = _test(run, rules)
+    edit = RuleJudgeRowCappedOut(tests=[{"test": t.id, "verdict": "edit", "quote": "words not in the notes",
+                                         "row": [{"candidate": ids["tomato"], "weight": 0.7}]}])
+    rule_judge.apply_judge(run, edit, [t])
+    assert not t.judge.get("applied")  # an edit that moves a piece still needs its quote
