@@ -6,7 +6,7 @@ from sheldon.methods.sheldon import contenders as ct
 from sheldon.methods.sheldon.prompts import render
 from sheldon.methods.sheldon.schemas import ContendersOut
 from tests.test_bayes import _bay, _four, _test
-from tests.test_cl2_v5 import V5
+from tests.test_cl2_v5 import ROW, V5
 
 
 def _tested(run):
@@ -47,7 +47,8 @@ def test_relist_shows_the_tests_and_caps_the_new_pieces_once():
     g = next(iter(run.state.groups))
     many = ContendersOut(pieces=[{"group": g, "statement": f"It is {v}", "value": v} for v in ("p", "q", "r")])
     need = step.require
-    assert need(many) and "at most 2" in need(many)
+    sent_back = need(many)
+    assert sent_back and "at most 2" in sent_back
     assert need(many) is None
     before = len(run.state.pieces(g))
     ct.apply_contenders(run, many)
@@ -57,7 +58,7 @@ def test_relist_shows_the_tests_and_caps_the_new_pieces_once():
 def test_a_late_piece_starts_at_the_median_of_the_tested_pieces():
     from sheldon.methods.sheldon import bayes
 
-    run = _bay(contender_relist=1, row_uncovered="median", **V5)
+    run = _bay(contender_relist=1, row_uncovered="median", **ROW)
     ids = _tested(run)
     run.round = 2
     g = next(iter(run.state.groups))
