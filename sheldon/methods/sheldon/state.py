@@ -331,6 +331,8 @@ class State:
         #: `contender_widen: bayes`: group -> the round its list restarted (only tests from that
         #: round on update its chances)
         self.restart: dict[str, int] = {}
+        #: `contender_first_solve`: the answer of one direct solve made before the first list
+        self.first_solve: str = ""
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -1151,6 +1153,7 @@ class State:
             "atests": [asdict(t) for t in self.atests.values()],
             "groups": dict(self.groups),
             "restart": dict(self.restart),
+            "first_solve": self.first_solve,
         }
 
     @classmethod
@@ -1193,4 +1196,5 @@ class State:
             s.atests[x["id"]] = AtomicTest(**{k: v for k, v in x.items() if k in AtomicTest.__annotations__})
         s.groups = {str(k): str(v) for k, v in (snap.get("groups") or {}).items()}
         s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
+        s.first_solve = str(snap.get("first_solve") or "")
         return s

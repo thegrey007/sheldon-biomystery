@@ -616,3 +616,48 @@ def test_the_set_configs():
         assert cfg.params["denoise_max_findings"] == 12
     assert eq.params["contender_odds"] == "equal" and ev.params["contender_odds"] == "evidence"
     assert eq.tag != ev.tag
+
+
+# ---- contender_first_solve ----
+
+def test_the_first_solve_answer_is_shown_and_sent_back_once_when_missing():
+    run = _run("Which organ is this from?", contender_first_solve=True)
+    run.state.first_solve = "liver"
+    step = ct.contenders_step(run)
+    assert "answered: liver" in render(step.template, **step.context).system
+    group = [{"name": "organ", "answers": "x"}]
+    others = [{"group": "organ", "statement": f"It is {o}", "value": o}
+              for o in ("lung", "heart", "kidney", "brain", "skin", "gut", "spleen", "bone")]
+    need = step.require
+    assert "the first solve answered 'liver'" in need(ContendersOut(groups=group, pieces=others))
+    assert need(ContendersOut(groups=group, pieces=others)) is None
+    fresh = ct.contenders_step(run).require
+    assert fresh(ContendersOut(groups=group, pieces=others + [{"group": "organ", "statement": "It is liver",
+                                                               "value": "Liver"}])) is None
+
+
+def test_without_the_first_solve_the_list_prompt_has_no_first_solve_line():
+    run = _run("Which organ is this from?")
+    step = ct.contenders_step(run)
+    assert "first solve" not in render(step.template, **step.context).system
+
+
+def test_the_first_solve_runs_once_and_keeps_its_answer(monkeypatch):
+    import asyncio
+
+    from sheldon.core.types import Usage
+    from sheldon.methods import base, direct
+
+    calls = []
+
+    async def fake_ask(ctx, prompt, **kw):
+        calls.append(kw.get("tag"))
+        return "Final answer: liver", Usage()
+
+    monkeypatch.setattr(base, "ask", fake_ask)
+    monkeypatch.setattr(base, "answer_from_text", lambda ctx, task, text: "liver")
+    monkeypatch.setattr(direct, "build_prompt", lambda task, ctx, rule: task.question)
+    run = _run("Which organ is this from?", contender_first_solve=True)
+    asyncio.run(ct.first_solve(run))
+    assert calls == ["first_solve"] and run.state.first_solve == "liver"
+    assert State.restore(run.state.snapshot()).first_solve == "liver"

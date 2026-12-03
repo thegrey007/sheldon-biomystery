@@ -162,6 +162,24 @@ def kinds(run: Any) -> int:
     return int(run.param("contender_kinds", 0) or 0)
 
 
+def first_solve_on(run: Any) -> bool:
+    """`contender_first_solve`: one direct solve runs before the first list, and its answer is a piece."""
+    return bool(run.param("contender_first_solve", False))
+
+
+async def first_solve(run: Any) -> Usage:
+    """Runs one direct solve of the task and keeps its answer in `state.first_solve`."""
+    from sheldon.methods.base import answer_from_text, ask  # noqa: PLC0415
+    from sheldon.methods.direct import SYSTEM, build_prompt  # noqa: PLC0415
+
+    text, usage = await ask(run.ctx, build_prompt(run.task, run.ctx, False), system=SYSTEM, tag="first_solve",
+                            max_tool_calls=run.param("first_solve_calls", None))
+    answer = answer_from_text(run.ctx, run.task, text)
+    run.state.first_solve = str(answer if answer is not None else "").strip()
+    run.ctx.trace.log("contenders.first_solve", answer=run.state.first_solve[:300], chars=len(text))
+    return usage
+
+
 def grades(run: Any) -> bool:
     """`expect_grades`: expectations are strong / lean, and a lean miss is a strike."""
     return bool(run.param("expect_grades", False))
@@ -309,6 +327,14 @@ def _need_contenders(run: Any, later: bool) -> Any:
                         "one of the groups you wrote.")
         if later:
             return _need_back(run, out, sent)
+        first = run.state.first_solve
+        if first and "first_solve" not in sent:
+            have = " | ".join(_norm(p.value) for p in out.pieces)
+            if _norm(first) not in have and not any(_norm(p.value) and _norm(p.value) in _norm(first)
+                                                    for p in out.pieces):
+                sent.add("first_solve")
+                return (f"the first solve answered {first!r}, and no piece holds that answer. List it as a piece "
+                        "in the group it answers, with its value written as the first solve wrote it.")
         listed = offered(run.task.question)
         if listed:
             have = {_norm(p.value) for p in out.pieces} | {_norm(v) for g in out.groups for v in g.values}
@@ -360,7 +386,8 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                unsupported=", ".join(g for g in groups if g in s.final_reopened and g in s.reopen_now),
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
                widen_k=widen_k(run), tests=s.render_atests() if later else "",
-               readings=bool(run.param("contender_number_readings", False)))
+               readings=bool(run.param("contender_number_readings", False)),
+               first_solve=s.first_solve if not later else "")
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
@@ -940,6 +967,8 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
     s, usage = run.state, Usage()
     first = not s.groups
     groups, ranges = needed(run)
+    if first and first_solve_on(run) and not s.first_solve and run.ctx.budget.ok():
+        usage += await first_solve(run)
     if first or groups or ranges:
         asked = await staged(run, contenders_step(run, later=not first))
         usage += asked.usage
