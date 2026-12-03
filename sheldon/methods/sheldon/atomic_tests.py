@@ -32,6 +32,7 @@ from sheldon.methods.sheldon import score_tests
 from sheldon.methods.sheldon.schemas import (
     SUBMIT_TEST_NAME,
     SUBMIT_TEST_RESULT,
+    SUBMIT_TEST_SCORE_ROWS,
     SUBMIT_TEST_SCORES,
     SUBMIT_TESTS,
     SUBMIT_TESTS_LINKED,
@@ -40,6 +41,7 @@ from sheldon.methods.sheldon.schemas import (
     AtomicNameResultOut,
     AtomicResultOut,
     AtomicScoreResultOut,
+    AtomicScoreRowsResultOut,
     AtomicTestsLinkedOut,
     AtomicTestsNetOut,
     AtomicTestsOut,
@@ -582,7 +584,11 @@ def run_step(run: Any, t: Any) -> Any:
         ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="scores",
                    which=False, kinds=kinds(run), all_kinds=which_on(run), rules="", better=t.better,
                    candidates=score_tests.candidates_text(run, t.score_group),
+                   score_absent=score_tests.absent_on(run),
                    steps=steps if run.param("test_turn_notice", False) else 0)
+        if score_tests.absent_on(run):
+            return Step("test_run", ctx, AtomicScoreRowsResultOut, SUBMIT_TEST_SCORE_ROWS, f"test_run.{t.id}",
+                        steps=steps, require=score_tests.need_scores)
         return Step("test_run", ctx, AtomicScoreResultOut, SUBMIT_TEST_SCORES, f"test_run.{t.id}",
                     steps=steps, require=score_tests.need_scores)
     ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,

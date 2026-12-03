@@ -270,3 +270,42 @@ def test_expected_rater_keeps_the_entries_both_raters_share_and_marks_the_test_a
     assert t.rules[0]["rule_out"] == [ids["A"]] and t.rules[1]["weaken"] == [ids["C"]]
     assert bayes.test_weights(run, t)[1:] == (0.3, 0.0)
     assert render("expected_rater", **step.context)
+
+
+def test_score_absent_keeps_a_piece_with_no_data_rows_out_of_the_row_and_tells_the_final_step():
+    from sheldon.methods.sheldon.schemas import AtomicScoreRowsResultOut
+
+    run = _bay(score_combine="sum", score_row="outlier", score_absent="keep", **V5)
+    ids = _list(run, [f"s{i}" for i in range(8)], group="fruit")
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "score by fall?", "method": "m fall", "measures": "fall", "scores_group": "fruit",
+        "better": "lower"}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    scores = {ids[f"s{i}"]: 10.0 + (i % 3) * 0.1 for i in range(2, 8)}
+    scores[ids["s1"]] = -5.0
+    text = "\n".join(f"{p} {v}" for p, v in scores.items()) + f"\n{ids['s0']} rows 0"
+    entries = [{"candidate": p, "score": v, "rows": 4} for p, v in scores.items()]
+    entries.append({"candidate": ids["s0"], "score": 0.0, "rows": 0})
+    out = AtomicScoreRowsResultOut(answer="scored", rule="scored", finding=text, scores=entries)
+    at.apply_answer(run, t, out, [_printed(text)])
+    assert t.absent == [ids["s0"]] and ids["s0"] not in t.score_row
+    assert "no data rows for: s0" in t.answer
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["s0"]], ch[ids["s1"]])  # the test cannot count against a piece it has no data for
+    assert math.isclose(ch[ids["s2"]] / ch[ids["s1"]], 0.3)
+    step = at.run_step(run, t)
+    r = render("test_run", **step.context)
+    assert step.schema is AtomicScoreRowsResultOut and "rows 0" in r.system + r.user
+
+
+def test_without_score_absent_the_score_form_has_no_rows_field():
+    run = _bay(score_combine="sum", score_row="outlier", **V5)
+    _list(run, ["s0", "s1", "s2"], group="fruit")
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "score by fall?", "method": "m fall", "measures": "fall", "scores_group": "fruit",
+        "better": "lower"}]))
+    step = at.run_step(run, run.state.atests[tid])
+    r = render("test_run", **step.context)
+    assert step.schema is AtomicScoreResultOut and "rows 0" not in r.system + r.user

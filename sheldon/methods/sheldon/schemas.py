@@ -510,6 +510,16 @@ class AtomicScoreResultOut(AtomicResultOut):
                                      "scored")
 
 
+class PieceScoreRows(PieceScore):
+    rows: int = Field(default=-1, description="How many data rows or records the piece's score rests on, as the "
+                      "commands printed; 0 when the commands found no data for the piece")
+
+
+class AtomicScoreRowsResultOut(AtomicResultOut):
+    scores: list[PieceScoreRows] = Field(default_factory=list, description="One entry per listed piece, with the "
+                                         "number of data rows its score rests on")
+
+
 class RaterRule(BaseModel):
     rule: str = Field(default="", description="The rule's id (r1, r2, ...)")
     against: list[str] = Field(default_factory=list, description="Ids of the pieces this outcome counts against")
@@ -670,3 +680,5 @@ SUBMIT_TEST_NAME = submit_tool("submit_test_result", "Submit the test's answer a
                                "once, at the end.", AtomicNameResultOut)
 SUBMIT_TEST_SCORES = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
                                  AtomicScoreResultOut)
+SUBMIT_TEST_SCORE_ROWS = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
+                                     AtomicScoreRowsResultOut)

@@ -14,6 +14,9 @@ You run one test and report its answer.
 {% endif %}
 {% if candidates is defined and candidates %}
 - This test scores pieces. Compute the method's score for every piece listed below with the same commands, and print one line per piece with its id and its score. In `scores`, give each piece you scored by its id with the number printed; leave out a piece the method cannot score. A {{ better }} score fits the question better. In `answer`, list the scores; in `rule`, write scored, or unclear if the commands did not run.
+{% if score_absent is defined and score_absent %}
+- For every piece, print how many data rows or records its score rests on, and give that number in `rows`. A piece for which the commands find no rows has no score: give it with rows 0. Do not write 0 as the score of a piece with no data.
+{% endif %}
 {% elif which %}
 - The answer is a name. Give it as the data or the reference you used spells it. In `rule`, write found, or unclear if what you ran does not answer the question.
 {% if ranking is defined and ranking %}

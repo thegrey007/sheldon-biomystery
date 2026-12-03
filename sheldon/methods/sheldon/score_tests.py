@@ -28,6 +28,12 @@ def enabled(run: Any) -> bool:
     return bool(run.param("score_tests", False))
 
 
+def absent_on(run: Any) -> bool:
+    """`score_absent: keep`: a piece whose score rests on 0 data rows has no score; the test cannot count
+    against it (its factor from that test is 1) and the final step is told the data has no rows for it."""
+    return str(run.param("score_absent", "") or "") == "keep"
+
+
 def is_score(t: Any) -> bool:
     return bool(getattr(t, "score_group", ""))
 
@@ -168,13 +174,16 @@ def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     live = {h.id: h for h in candidates(run, t.score_group)}
     printed = "\n".join(r.result.render(limit=200_000) for r in retrievals)
     check = bool(run.param("denoise_code_check", False))
-    kept, dropped = {}, []
+    kept, dropped, absent = {}, [], []
     for e in getattr(out, "scores", None) or []:
         name = str(e.candidate).strip()
         pid = name if name in live else ""
         if not pid:
             got, is_live = at.match(run, t.score_group, name)
             pid = got if got in live and is_live else ""
+        if absent_on(run) and pid and int(getattr(e, "rows", -1)) == 0:
+            absent.append(pid)
+            continue
         try:
             value = float(e.score)
         except (TypeError, ValueError):
@@ -184,14 +193,18 @@ def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
             continue
         kept[pid] = value
     t.scores = kept
+    t.absent = absent
     t.score_row = (outlier_row if run.param("score_row", "tail") == "outlier" else row_from_scores)(kept, t.better)
     t.printed = bool(kept)
     t.fired = ""
     t.status = "done" if len(kept) >= 2 else "unclear"
     order = sorted(kept, key=lambda p: -kept[p] if t.better != "lower" else kept[p])
     t.answer = "; ".join(f"{live[p].subject} = {kept[p]:g}" for p in order)
+    if absent:
+        t.answer += "; no data rows for: " + ", ".join(live[p].subject for p in absent)
     run.ctx.trace.log("score_tests.scored", round=run.round, test=t.id, group=t.score_group, better=t.better,
-                      scores=kept, row={p: round(w, 4) for p, w in t.score_row.items()}, dropped=dropped)
+                      scores=kept, row={p: round(w, 4) for p, w in t.score_row.items()}, dropped=dropped,
+                      absent=absent)
 
 
 def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
@@ -228,6 +241,9 @@ def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
         per_method = []
         for _, members in methods:
             rows = [t.score_row[p] for t in members if p in t.score_row]
+            if not rows and any(p in getattr(t, "absent", []) for t in members):
+                # the method found no data for this piece, so it cannot count against it
+                rows = [1.0]
             if not rows and summed:
                 # a piece the method did not score counts as a typical piece of that method
                 rows = [statistics.median(max(w, one) for w in t.score_row.values()) for t in members]

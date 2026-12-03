@@ -1,0 +1,12 @@
+# Config 76 with
+#   score_absent keep   a score test reports how many data rows each piece's score rests on; a piece with 0 rows
+#                       has no score, the test cannot count against it (factor 1), and the final step reads
+#                       "no data rows for: ...". Without it, the commands' empty joins printed 0 as a score and
+#                       the outlier rows pushed such a piece down as if it had been measured.
+extends: 76_cl2_v5_uncovered_haiku_cli.yaml
+
+tag: exp271
+notes: CL-2 version 5 (config 76 + score_absent keep); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  score_absent: keep

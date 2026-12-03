@@ -248,6 +248,7 @@ class AtomicTest:
     better: str = ""
     scores: dict[str, float] = field(default_factory=dict)
     score_row: dict[str, float] = field(default_factory=dict)
+    absent: list[str] = field(default_factory=list)
 
 
 @dataclass
