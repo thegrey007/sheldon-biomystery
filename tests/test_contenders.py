@@ -652,9 +652,7 @@ def test_the_first_solve_runs_once_and_keeps_its_answer(monkeypatch):
 
     async def fake_ask(ctx, prompt, **kw):
         calls.append(kw.get("tag"))
-        return "The cells express albumin.
-
-**Final answer:** liver", Usage()
+        return "The cells express albumin.\n\n**Final answer:** liver", Usage()
 
     monkeypatch.setattr(base, "ask", fake_ask)
     monkeypatch.setattr(base, "answer_from_text", lambda ctx, task, text: text)
@@ -666,8 +664,5 @@ def test_the_first_solve_runs_once_and_keeps_its_answer(monkeypatch):
 
 
 def test_the_first_solve_answer_is_the_last_final_answer_line():
-    assert ct.first_solve_answer("work
-Final answer: 76%
-more
-**Final answer:** 77%") == "77%"
+    assert ct.first_solve_answer("work\nFinal answer: 76%\nmore\n**Final answer:** 77%") == "77%"
     assert ct.first_solve_answer("Answer: liver") == ""
