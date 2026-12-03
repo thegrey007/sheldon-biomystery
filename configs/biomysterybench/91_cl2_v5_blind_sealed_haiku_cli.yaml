@@ -1,0 +1,13 @@
+# Config 89 with blind test runners kept from the task's retrievals directory. Rule tests and name tests
+# are run blind to the pieces, but every shell call mounted the retrievals directory, where the list step,
+# the test writer and the score-test runners left the candidate names and their scores, and the tool text
+# told every runner to read it. Under this switch a blind runner's shell has no such mount, no
+# $SHELDON_RETRIEVALS and the base tool text; its own calls are still recorded. Score tests, which are
+# shown the candidates, keep the directory. The task workspace stays shared.
+extends: 89_cl2_v5_plan_question_haiku_cli.yaml
+
+tag: exp282
+notes: CL-2 version 5 (config 89 + blind runners without the retrievals directory); claude-haiku-5-5 via claude-cli.
+
+params:
+  blind_test_runs_see_retrievals: false

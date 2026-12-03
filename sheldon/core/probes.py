@@ -27,6 +27,7 @@ reason, and `tests/test_no_label_leak.py` checks it.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sqlite3
@@ -473,6 +474,15 @@ class ShellProbe(Probe):
         self.record_dir = str(record_dir) if record_dir else None
         if self.record_dir:
             self.env.setdefault("SHELDON_RETRIEVALS", self.record_dir)
+
+    def without_retrievals(self) -> ShellProbe:
+        """A copy in the same workspace and sandbox that is not shown the retrievals directory:
+        no read-only mount of it, no `$SHELDON_RETRIEVALS`, and the base tool text. Its commands
+        join the same running set, so `stop_running` on this probe still ends them."""
+        clone = copy.copy(self)
+        clone.record_dir = None
+        clone.env = {k: v for k, v in self.env.items() if k != "SHELDON_RETRIEVALS"}
+        return clone
 
     @property
     def description(self) -> str:  # type: ignore[override]
@@ -928,6 +938,18 @@ class ProbeSet:
         # the prompts told the agent to grep the directory for them.
         clone.record_dir = self.record_dir
         clone.mirror_dir = self.mirror_dir
+        return clone
+
+    def without_retrievals(self) -> ProbeSet:
+        """A `view()` whose stage cannot read back what other stages retrieved: each shell is a
+        `ShellProbe.without_retrievals` copy and `recall` is left out. The record and the
+        directory stay shared, so this stage's own calls are still recorded and written."""
+        clone = self.view()
+        clone.probes = {
+            name: probe.without_retrievals() if isinstance(probe, ShellProbe) else probe
+            for name, probe in self.probes.items()
+            if not isinstance(probe, RecallProbe)
+        }
         return clone
 
     def __len__(self) -> int:

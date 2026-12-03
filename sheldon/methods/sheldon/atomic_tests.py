@@ -595,6 +595,24 @@ def _need_answer(out: Any) -> str | None:
     return "the form has no finding. Say what the commands printed, with the numbers."
 
 
+def is_blind(t: Any) -> bool:
+    """Whether the test's runner is kept from the pieces: rule tests and name tests are; a score test
+    that scores the candidates is shown them."""
+    return not score_tests.is_score(t) or t.better == "name"
+
+
+def run_tools(run: Any, t: Any) -> Any:
+    """The probe view for the test's runner, or None for the stage's usual view.
+
+    Under `blind_test_runs_see_retrievals: false` a blind runner gets a shell that cannot read the
+    task's retrievals directory, where the list step, the writer and the score-test runners left
+    the candidate names."""
+    tools = getattr(run.ctx, "tools", None)
+    if tools is None or run.param("blind_test_runs_see_retrievals", True) or not is_blind(t):
+        return None
+    return tools.without_retrievals()
+
+
 def run_step(run: Any, t: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
@@ -950,9 +968,9 @@ async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
     chosen = pick(run, int(run.param("contender_k", 8)))
     if chosen and run.ctx.budget.ok():
         if run.param("candidate_analysis_concurrent", True):
-            results = await asyncio.gather(*(staged(run, run_step(run, t)) for t in chosen))
+            results = await asyncio.gather(*(staged(run, run_step(run, t), run_tools(run, t)) for t in chosen))
         else:
-            results = [await staged(run, run_step(run, t)) for t in chosen]
+            results = [await staged(run, run_step(run, t), run_tools(run, t)) for t in chosen]
         for t, got in zip(chosen, results, strict=True):
             usage += got.usage
             apply_answer(run, t, got.parsed, got.retrievals)
