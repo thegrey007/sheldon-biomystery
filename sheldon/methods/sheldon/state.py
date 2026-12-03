@@ -249,6 +249,8 @@ class AtomicTest:
     scores: dict[str, float] = field(default_factory=dict)
     score_row: dict[str, float] = field(default_factory=dict)
     absent: list[str] = field(default_factory=list)
+    #: `score_markers`: piece id -> the features that piece predicts; the score is the share the data show
+    markers: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass

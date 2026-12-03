@@ -422,6 +422,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
                widen_k=widen_k(run), tests=s.render_atests() if later else "",
                readings=bool(run.param("contender_number_readings", False)),
+               standard_reading=bool(run.param("standard_reading", False)),
                first_solve=s.first_solve if not later else "", many=many_on(run))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \

@@ -480,6 +480,23 @@ class AtomicTestsScoredOut(BaseModel):
     tests: list[AtomicTestScoredDraft] = Field(default_factory=list)
 
 
+class PieceFeatures(BaseModel):
+    piece: str = Field(default="", description="The piece's id (h1, h2, ...)")
+    features: list[str] = Field(default_factory=list, description="The things in the data that this piece "
+                                "predicts, spelled as the data would spell them")
+
+
+class AtomicTestMarkedDraft(AtomicTestScoredDraft):
+    """`score_markers`: a score test may list, for each live piece, the features that piece predicts."""
+    markers: list[PieceFeatures] = Field(default_factory=list, description="Only for a feature score test: for "
+                                         "every live piece of the group, the features it predicts; the score is "
+                                         "the share of them the data show")
+
+
+class AtomicTestsMarkedOut(BaseModel):
+    tests: list[AtomicTestMarkedDraft] = Field(default_factory=list)
+
+
 
 class AtomicResultOut(BaseModel):
     answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
@@ -566,6 +583,8 @@ SUBMIT_TESTS_LINKED = submit_tool("submit_tests", "Submit the atomic tests. Call
                                   AtomicTestsLinkedOut)
 SUBMIT_TESTS_SCORED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
                                   AtomicTestsScoredOut)
+SUBMIT_TESTS_MARKED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
+                                  AtomicTestsMarkedOut)
 class JudgedRule(BaseModel):
     id: str = Field(default="", description="The rule's id (r1, r2, ...), unchanged")
     rule_out: list[str] = Field(default_factory=list, description="Ids of the candidates this answer rules out")

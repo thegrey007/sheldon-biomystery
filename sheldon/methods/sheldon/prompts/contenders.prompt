@@ -13,6 +13,9 @@ You list every answer this task could have, before anything is tested.
 - Each piece is one short, self-contained statement naming one value (`value`), in the group it belongs to (`group`).
 {% if readings %}
 - For an answer that is a number, list the readings of the question: each piece is one method, formula or definition that could be what the question means, with the value it gives on the data if you computed it. Do not list a band of nearby values for one reading.
+{% if standard_reading %}
+- The data cannot tell which reading of a quantity is meant; the field's convention does. When the field has an established, published tool that reports the quantity the question names, list as one reading the value that tool reports when it is run on all the files provided, with the settings that the question's words call for and its defaults otherwise, and say in its statement that a test of it runs that tool and not a rewrite of it.
+{% endif %}
 {% endif %}
 - For an answer that is a number or a position, write the pieces in whichever form fits: positions found in the data (one piece per candidate position), a value together with the method that produces it (one piece per method), or ranges that together cover every possible value (mark `precise` on a range already as fine as the question asks).
 {% if sets %}

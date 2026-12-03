@@ -45,8 +45,33 @@ def candidates(run: Any, group: str) -> list[Any]:
     return [h for h in ct._live(run, group) if h.form != ct.NONE_FORM]
 
 
-def candidates_text(run: Any, group: str) -> str:
-    return "\n".join(f"- {h.id}: {h.subject}" for h in candidates(run, group))
+def markers_on(run: Any) -> bool:
+    """`score_markers` (needs `score_tests`): a score test may list, for every live piece of its group, the
+    features that piece predicts; the runner scores each piece by the share of its features the data show. This
+    gives a score to pieces whose fit to the data rests on what is known of each, not on a value they state."""
+    return enabled(run) and bool(run.param("score_markers", False))
+
+
+def markers_of(run: Any, group: str, draft: Any) -> dict[str, list[str]]:
+    """Piece id -> its listed features (stripped, duplicates dropped), for the live named pieces of `group` only."""
+    if not markers_on(run):
+        return {}
+    live = {h.id for h in candidates(run, group)}
+    out: dict[str, list[str]] = {}
+    for m in getattr(draft, "markers", None) or []:
+        pid = str(getattr(m, "piece", "") or "").strip()
+        if pid in live:
+            feats = [str(f).strip() for f in (getattr(m, "features", None) or []) if str(f).strip()]
+            out[pid] = list(dict.fromkeys(out.get(pid, []) + feats))
+    return out
+
+
+def candidates_text(run: Any, group: str, markers: dict[str, list[str]] | None = None) -> str:
+    rows = []
+    for h in candidates(run, group):
+        feats = (markers or {}).get(h.id)
+        rows.append(f"- {h.id}: {h.subject}" + (f" (features: {'; '.join(feats)})" if feats else ""))
+    return "\n".join(rows)
 
 
 def outlier_row(scores: dict[str, float], better: str) -> dict[str, float]:

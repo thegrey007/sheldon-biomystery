@@ -1,0 +1,15 @@
+# Config 82 with
+#   score_markers     a score test may list, for every live piece of a group, the features that piece predicts in
+#                     the data; the runner scores each piece by the share of its features the data show. Rule tests
+#                     that rest on field knowledge move no chance (link_expected_floor 1.0), and a score test of
+#                     names gave every piece one score, so groups of names got no evidence at all.
+#   standard_reading  for a number, one reading is the value that the field's published tool for the quantity
+#                     reports on all the provided files; the data cannot tell readings apart.
+extends: 82_cl2_v5_two_rounds_haiku_cli.yaml
+
+tag: exp279
+notes: CL-2 version 5 (config 82 + feature score tests + standard-tool reading); claude-haiku-5-5 via claude-cli.
+
+params:
+  score_markers: true
+  standard_reading: true

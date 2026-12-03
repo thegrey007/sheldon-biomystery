@@ -36,6 +36,7 @@ from sheldon.methods.sheldon.schemas import (
     SUBMIT_TEST_SCORES,
     SUBMIT_TESTS,
     SUBMIT_TESTS_LINKED,
+    SUBMIT_TESTS_MARKED,
     SUBMIT_TESTS_NET,
     SUBMIT_TESTS_SCORED,
     AtomicNameResultOut,
@@ -43,6 +44,7 @@ from sheldon.methods.sheldon.schemas import (
     AtomicScoreResultOut,
     AtomicScoreRowsResultOut,
     AtomicTestsLinkedOut,
+    AtomicTestsMarkedOut,
     AtomicTestsNetOut,
     AtomicTestsOut,
     AtomicTestsScoredOut,
@@ -220,6 +222,9 @@ def _need_tests(run: Any) -> Any:
                 for name in ("question", "method"):
                     if not str(getattr(t, name, "") or "").strip():
                         return f"test {i} has no {name}. Each test needs one question and the method that answers it."
+                problem = marker_problem(run, i, sg, t)
+                if problem:
+                    return problem
                 covered |= {h.id for h in ct._live(run, sg)}
                 continue
             if not which_on(run) and not score_tests.enabled(run) and t.names_candidate.strip():
@@ -274,7 +279,9 @@ def _need_tests(run: Any) -> Any:
                 "the form has no score test and no name test. Only those, and rule tests that compute what the "
                 "pieces state (`link: computed`), move the chances. Add at least two: a score test where the data "
                 "(with reference data the task allows) give a number for each piece, or a name test that computes "
-                "the answer itself."))
+                "the answer itself." + (" When the pieces are names that the data cannot give a value for, write a "
+                "feature score test: list in `markers` the features each piece predicts." if score_tests.markers_on(run)
+                else "")))
             if problem:
                 return problem
         if naming:
@@ -337,6 +344,26 @@ def linked(run: Any) -> bool:
     return bayes.links_on(run) or presence_gate(run)
 
 
+def marker_problem(run: Any, i: int, group: str, draft: Any) -> str | None:
+    """A feature score test (`score_markers`) must list features for every live named piece of its group, at
+    least `marker_min` each, and no piece may get more than twice the features of another."""
+    if not score_tests.markers_on(run) or not getattr(draft, "markers", None):
+        return None
+    lists = score_tests.markers_of(run, group, draft)
+    want = [h.id for h in score_tests.candidates(run, group)]
+    least = int(run.param("marker_min", 3))
+    missing = [p for p in want if len(lists.get(p, [])) < least]
+    if missing:
+        return (f"test {i} is a feature score test, but {', '.join(missing)} {'has' if len(missing) == 1 else 'have'} "
+                f"fewer than {least} features. List at least {least} features for every live piece of the group, "
+                "the same number for each where you can.")
+    sizes = [len(v) for v in lists.values()]
+    if max(sizes) > 2 * min(sizes):
+        return (f"test {i} lists {min(sizes)} features for one piece and {max(sizes)} for another. A piece with more "
+                "features has more chances to be found: give every piece about the same number.")
+    return None
+
+
 def tests_step(run: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
@@ -345,9 +372,11 @@ def tests_step(run: Any) -> Any:
                pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
-               presence=presence_gate(run), scores=score_tests.enabled(run),
+               presence=presence_gate(run), scores=score_tests.enabled(run), markers=score_tests.markers_on(run),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
-    if score_tests.enabled(run):
+    if score_tests.markers_on(run):
+        schema, tool = AtomicTestsMarkedOut, SUBMIT_TESTS_MARKED
+    elif score_tests.enabled(run):
         schema, tool = AtomicTestsScoredOut, SUBMIT_TESTS_SCORED
     elif linked(run):
         schema, tool = AtomicTestsLinkedOut, SUBMIT_TESTS_LINKED
@@ -372,6 +401,7 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
             t = s.add_atest(d.question, d.method, "number", [], run.round,
                             measures=str(getattr(d, "measures", "") or ""))
             t.score_group, t.better, t.link = sg, d.better, "computed"
+            t.markers = score_tests.markers_of(run, sg, d)
             t.score = score_tests.PRIORITY
             made.append(t.id)
             continue
@@ -583,7 +613,8 @@ def run_step(run: Any, t: Any) -> Any:
     if score_tests.is_score(t):
         ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="scores",
                    which=False, kinds=kinds(run), all_kinds=which_on(run), rules="", better=t.better,
-                   candidates=score_tests.candidates_text(run, t.score_group),
+                   candidates=score_tests.candidates_text(run, t.score_group, t.markers),
+                   markers=bool(t.markers),
                    score_absent=score_tests.absent_on(run),
                    steps=steps if run.param("test_turn_notice", False) else 0)
         if score_tests.absent_on(run):

@@ -14,6 +14,9 @@ You run one test and report its answer.
 {% endif %}
 {% if candidates is defined and candidates %}
 - This test scores pieces. Compute the method's score for every piece listed below with the same commands, and print one line per piece with its id and its score. In `scores`, give each piece you scored by its id with the number printed; leave out a piece the method cannot score. A {{ better }} score fits the question better. In `answer`, list the scores; in `rule`, write scored, or unclear if the commands did not run.
+{% if markers is defined and markers %}
+- Each piece comes with its features. A piece's score is the share of its listed features that the data show, by the test's method: find each feature in the data under the name given (or a plain variant of the spelling), decide whether it counts as shown with the same rule for every piece, and print per piece the features found and the share.
+{% endif %}
 {% if score_absent is defined and score_absent %}
 - For every piece, print how many data rows or records its score rests on, and give that number in `rows`. A piece for which the commands find no rows has no score: give it with rows 0. Do not write 0 as the score of a piece with no data.
 {% endif %}
