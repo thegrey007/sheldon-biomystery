@@ -1,0 +1,9 @@
+# Config 80 with
+#   max_rounds 2   in configs 76 to 79 (60 runs), the gold led its group after round 1 in 18 of 60 runs and after
+#                  round 5 in 16 of 57; rounds 2 to 5 cost about 60% of a run. Two rounds test whether the
+#                  later rounds add accuracy through the final step.
+extends: 80_cl2_v5_absent_haiku_cli.yaml
+
+tag: exp273
+max_rounds: 2
+notes: CL-2 version 5 (config 80 with 2 rounds); claude-haiku-5-5 via claude-cli.
