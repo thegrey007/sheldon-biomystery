@@ -27,6 +27,7 @@ No prompt text here gives a worked example from any domain.
 from __future__ import annotations
 
 import math
+import statistics
 from typing import Any
 
 from sheldon.methods.sheldon import contenders as ct
@@ -169,6 +170,27 @@ def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0) -> float:
     return math.log(r * max(row_weight(t, p, wk, wo), floor) + (1 - r))
 
 
+def covered(t: Any) -> set[str]:
+    """The pieces some rule of `t` (or the judge's row) names: the ones the test says something about."""
+    out = {p for r in t.rules for p in list(r.get("rule_out", [])) + list(r.get("weaken", []))}
+    return out | {p for p, w in (t.judged_row or {}).items() if w != 1.0}
+
+
+def row_logs(run: Any, t: Any, live: list[str], wk: float, wo: float, floor: float = 0.0) -> dict[str, float]:
+    """`row_log` for every live piece. Under `row_uncovered: median` a piece that no rule of the test names
+    (written before it was listed, while it was dormant, or left out) gets the median number of the pieces
+    the test names, so the test moves it as a typical named piece and not as one it fits best."""
+    out = {p: row_log(t, p, wk, wo, floor) for p in live}
+    if str(run.param("row_uncovered", "keep")) != "median":
+        return out
+    named = covered(t)
+    seen = [out[p] for p in live if p in named]
+    if not seen:
+        return out
+    mid = statistics.median(seen)
+    return {p: (v if p in named else mid) for p, v in out.items()}
+
+
 class _View:
     """A test read by its judged rule table."""
 
@@ -221,13 +243,17 @@ def chances(run: Any) -> dict[str, float]:
                     logp[p] += sum(lg[p] for lg in logs) / len(ts)
                 continue
             if gated and row_mode(run):
-                tw = {t.id: test_weights(run, t) for t in ts}
+                logs = [row_logs(run, t, live, *test_weights(run, t)) for t in ts]
                 for p in live:
-                    logp[p] += sum(row_log(t, p, *tw[t.id]) for t in ts) / len(ts)
+                    logp[p] += sum(lg[p] for lg in logs) / len(ts)
+                continue
+            if row_mode(run):
+                logs = [row_logs(run, t, live, wk, wo) for t in ts]
+                for p in live:
+                    logp[p] += sum(lg[p] for lg in logs) / len(ts)
                 continue
             for p in live:
-                score = row_log if row_mode(run) else effective_log
-                logp[p] += sum(score(t, p, wk, wo) for t in ts) / len(ts)
+                logp[p] += sum(effective_log(t, p, wk, wo) for t in ts) / len(ts)
         if run.param("score_tests", False):
             from sheldon.methods.sheldon import score_tests  # noqa: PLC0415
 

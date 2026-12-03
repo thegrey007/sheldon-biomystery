@@ -199,3 +199,18 @@ def test_pick_fill_runs_tests_that_move_no_chance_and_the_writer_is_asked_for_sc
     assert len(at.pick(run, 2)) == 1
     need = at._need_tests(run)(Out(tests=[{"question": "q2?", "method": "m2", "rules": rules, "measures": "y"}]))
     assert need and "no score test" in need
+
+
+def test_row_uncovered_median_gives_a_piece_no_rule_names_the_typical_number():
+    from tests.test_bayes import _four, _test
+
+    for mode, expect_equal in (("keep", True), ("median", False)):
+        run = _bay(row_uncovered=mode, **ROW)
+        ids, _ = _four(run)
+        _test(run, [{"when": "yes", "rule_out": [ids["A"]]}, {"when": "no", "rule_out": [ids["tomato"]]}])
+        ch = bayes.chances(run)
+        assert ch[ids["C"]] == ch[ids["B"]]
+        assert (abs(ch[ids["C"]] - ch[ids["tomato"]]) < 1e-12) is expect_equal
+        if not expect_equal:
+            assert ch[ids["A"]] < ch[ids["C"]] < ch[ids["tomato"]]
+            assert abs(ch[ids["C"]] / ch[ids["tomato"]] - math.sqrt(0.05)) < 1e-9

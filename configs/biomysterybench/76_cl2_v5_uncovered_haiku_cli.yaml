@@ -1,0 +1,12 @@
+# Config 75 with
+#   row_uncovered median   a piece that no rule of a test names (listed later, dormant while the test was written,
+#                          or left out) gets the median row number of the pieces the test names. With 1 (as in 75),
+#                          every test that pushes the named pieces down lifts the unnamed ones, so pieces added late
+#                          and dormant pieces rose above the leader on hb028.
+extends: 75_cl2_v5_fill_haiku_cli.yaml
+
+tag: exp267
+notes: CL-2 version 5 (config 75 + row_uncovered median); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  row_uncovered: median
