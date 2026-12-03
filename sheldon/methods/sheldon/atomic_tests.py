@@ -860,14 +860,12 @@ def rater_step(run: Any, tests: list[Any]) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
     from sheldon.methods.sheldon.schemas import SUBMIT_EXPECTED_RATER, ExpectedRaterOut  # noqa: PLC0415
 
-    pieces = "
-".join(f"- {h.id} ({h.group}): {h.subject}" for h in ct._live(run) if h.form != ct.NONE_FORM)
+    pieces = "\n".join(f"- {h.id} ({h.group}): {h.subject}" for h in ct._live(run) if h.form != ct.NONE_FORM)
     lines = []
     for t in tests:
         lines.append(f"- [{t.id}] {t.question} Method: {t.method}")
         lines += [f"  - {r['id']}: if {r['when']}" for r in t.rules]
-    ctx = dict(situation=run.situation(), pieces=pieces or "(none)", tests="
-".join(lines))
+    ctx = dict(situation=run.situation(), pieces=pieces or "(none)", tests="\n".join(lines))
     return Step("expected_rater", ctx, ExpectedRaterOut, SUBMIT_EXPECTED_RATER, "expected_rater", steps=0,
                 tools=False)
 
