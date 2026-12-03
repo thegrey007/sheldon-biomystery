@@ -1,0 +1,11 @@
+# Config 76 with
+#   piece_dedupe   a piece whose value (case and punctuation aside) is already listed in its group is not added
+#                  again. In config 76, hb012 listed Sample_13 five times in one group, recsvh SBS3 three times and
+#                  hb026 heart twice, which split each value's chance across copies.
+extends: 76_cl2_v5_uncovered_haiku_cli.yaml
+
+tag: exp269
+notes: CL-2 version 5 (config 76 + piece_dedupe); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  piece_dedupe: true

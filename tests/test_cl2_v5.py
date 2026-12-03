@@ -239,3 +239,14 @@ def test_name_ranking_ties_the_live_pieces_in_the_top_and_counts_name_tests_once
     ch = bayes.chances(run)
     assert math.isclose(ch[ids["b"]], ch[ids["c"]])
     assert math.isclose(ch[ids["a"]] / ch[ids["b"]], 0.3)  # two name tests, one method
+
+
+def test_piece_dedupe_lists_one_piece_per_value():
+    from sheldon.methods.sheldon import contenders as ct
+
+    run = _bay(piece_dedupe=True, **V5)
+    ids = _list(run, ["Sample_13", "Sample_05"], group="fruit")
+    assert ct._piece(run, "fruit", "the mother is sample 13", "sample_13", "value", False, "") is None
+    assert len([h for h in run.state.pieces("fruit") if ct._norm(h.subject) == "sample 13"]) == 1
+    assert ct._piece(run, "fruit", "a third", "Sample_02", "value", False, "") is not None
+    assert ids

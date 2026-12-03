@@ -373,6 +373,12 @@ def contenders_step(run: Any, later: bool = False) -> Any:
 def _piece(run: Any, group: str, statement: str, value: str, form: str, precise: bool, why: str,
            kind: str = "") -> Any:
     s = run.state
+    if run.param("piece_dedupe", False) and _norm(value):
+        # one value is one rival: a second piece with it would split its chance
+        same = [x for x in s.pieces(group) if _norm(x.subject) == _norm(value) and not x.rejected]
+        if same:
+            run.ctx.trace.log("contenders.duplicate", round=run.round, group=group, value=value[:80], kept=same[0].id)
+            return None
     h = s.add(statement, why, "", run.round)
     if h is None:
         return None
@@ -422,6 +428,11 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
         h = _piece(run, group, p.statement.strip() or f"{group}: {p.value.strip()}", p.value, p.form,
                    p.precise, p.why.strip(), str(getattr(p, "kind", "") or ""))
         if h is None:
+            same = [x for x in s.pieces(group) if run.param("piece_dedupe", False) and _norm(x.subject) == _norm(p.value)
+                    and not x.rejected and x.status != SHELVED]
+            parent = s.hypotheses.get(_pid(p.narrows))
+            if same and parent is not None and parent.form in ("range", "set") and parent.status != SHELVED:
+                narrowed.setdefault(parent.id, []).append(same[0].id)
             continue
         added.append(h.id)
         parent = s.hypotheses.get(_pid(p.narrows))
