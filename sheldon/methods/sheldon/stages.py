@@ -46,8 +46,8 @@ from sheldon.methods.sheldon.state import PENDING, SHELVED, TESTED
 
 async def plan(run: Run) -> Usage:
     """Split the statement into the problem and the form of the answer. A split
-    whose situation is empty or implausibly short is rejected and the whole
-    statement stands."""
+    whose situation is empty, implausibly short, or missing a passage of the
+    benchmark's `kept_passages` is rejected and the whole statement stands."""
     if not run.param("plan", True):
         return Usage()
     ctx = run.ctx
@@ -56,10 +56,14 @@ async def plan(run: Run) -> Usage:
     ctx.budget.charge(res.usage)
     out: PlanOut | None = res.parsed
     floor = min(int(run.param("plan_min_chars", 120)), len(run.task.question))
-    ok = bool(out and len(out.situation.strip()) >= floor)
+    # Compared with whitespace collapsed, so a rewrapped passage still counts as kept.
+    situation = " ".join(out.situation.split()) if out else ""
+    dropped = [p for p in ctx.benchmark.kept_passages(run.task) if " ".join(p.split()) not in situation]
+    ok = bool(out and len(out.situation.strip()) >= floor and not dropped)
     if ok:
         run.plan = out
-    ctx.trace.log("plan", accepted=ok, requirements=list(out.requirements)[:12] if out else [])
+    ctx.trace.log("plan", accepted=ok, dropped_passages=len(dropped),
+                  requirements=list(out.requirements)[:12] if out else [])
     return res.usage
 
 

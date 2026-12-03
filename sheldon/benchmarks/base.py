@@ -127,6 +127,12 @@ class Benchmark(ABC):
         """
         return task.question
 
+    def kept_passages(self, task: Task) -> list[str]:
+        """Passages of `task.question` that every stage must see word for word,
+        such as the rules of what the agent may look up. A plan whose situation
+        drops one is rejected, so the whole question stands. Defaults to none."""
+        return []
+
     def deliverable(self, task: Task) -> str:
         """The full specification of the final artifact, for the stage that
         writes it. Defaults to the one-line `answer_format`, which is all most

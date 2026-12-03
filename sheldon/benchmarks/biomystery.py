@@ -147,6 +147,13 @@ class BioMysteryBench(Benchmark):
         shown = self.allowed_hosts(domains) if self.opts.get("egress") else domains
         return f"Network access is limited to: {', '.join(shown)}."
 
+    def kept_passages(self, task: Task) -> list[str]:
+        """The question, the rules and the network note: the investigating
+        stages see only `situation`, so each of these must stay in it."""
+        kept = [RULES, self.network_note(list(task.payload.get("allowed_domains") or []))]
+        question = task.payload.get("question")
+        return [question, *kept] if question else kept
+
     def load(self, split: str = "mixed10", limit: int | None = None, seed: int = 0) -> list[Task]:
         """The tasks of `split`. `benchmark_opts.questions` maps a task id to a
         question that replaces upstream's (`meta.question_replaced` marks it)."""

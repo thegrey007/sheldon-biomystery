@@ -1,0 +1,11 @@
+# Config 82 on code with the plan-question fix (no param changes). The plan step split each statement into
+# `situation`, which every CL stage reads, and `deliverable`, which only the final step reads, and it moved
+# the answer-form and method sentences of the question into `deliverable`. In the config 82 runs the list
+# step, the test writer and the runners never saw, for example, "Use the whole-amplicon quantification
+# window (CRISPResso -w 0)" or "Provide answers as gastrula fate-map region names". The plan prompt now
+# keeps the question word for word in `situation`, and a split that drops the question, the rules or the
+# network note is rejected, so the whole statement stands (the fix SHELDON has had since 2026-11-02).
+extends: 82_cl2_v5_two_rounds_haiku_cli.yaml
+
+tag: exp281
+notes: CL-2 version 5 (config 82 + the question kept in the plan situation); claude-haiku-5-5 via claude-cli.
