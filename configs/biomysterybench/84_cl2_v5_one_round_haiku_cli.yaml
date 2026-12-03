@@ -1,0 +1,6 @@
+# Config 76 with one round: list, one set of tests, chances, then the final step.
+extends: 76_cl2_v5_uncovered_haiku_cli.yaml
+
+tag: exp275
+max_rounds: 1
+notes: CL-2 version 5 (config 76 with 1 round); claude-haiku-5-5 via claude-cli.
