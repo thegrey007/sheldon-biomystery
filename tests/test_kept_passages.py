@@ -27,7 +27,12 @@ def test_kept_passages_are_in_the_question():
     assert all(p in task.question for p in bench.kept_passages(task))
 
 
-def plan_with(situation: str) -> SimpleNamespace:
+ENGINE_TEXT = ("# Environment\nYou have been invoked in the following environment:\n - Primary working directory: "
+               "/work/sheldon/.cache/claude-cli\n - Platform: linux\n - Shell: bash\nYou are powered by the model "
+               "named Haiku.")
+
+
+def plan_with(situation: str, **params) -> SimpleNamespace:
     bench, task = bench_task()
     reply = SimpleNamespace(parsed=PlanOut(situation=situation, deliverable="Name the disease."), usage=Usage())
 
@@ -36,7 +41,7 @@ def plan_with(situation: str) -> SimpleNamespace:
 
     ctx = SimpleNamespace(llm=SimpleNamespace(complete=complete), budget=SimpleNamespace(charge=lambda _u: None),
                           trace=SimpleNamespace(log=lambda *_a, **_k: None), benchmark=bench)
-    run = SimpleNamespace(ctx=ctx, task=task, plan=None, param=lambda _key, default=None: default)
+    run = SimpleNamespace(ctx=ctx, task=task, plan=None, param=lambda key, default=None: params.get(key, default))
     asyncio.run(stages.plan(run))
     return run
 
@@ -65,3 +70,25 @@ def test_plan_that_moves_the_question_to_the_deliverable_is_rejected():
 def test_plan_that_keeps_only_the_answer_form_of_the_question_is_rejected():
     _, task = bench_task()
     assert plan_with(task.question.replace(QUESTION, "Answer with one disease name.")).plan is None
+
+
+def test_foreign_words_count_only_text_that_is_not_in_the_source():
+    source = "The samples were taken from three patients. Name the shared disease in one word."
+    assert stages.foreign_words("the samples were taken from three patients.", source) == 0
+    assert stages.foreign_words("The   samples were TAKEN from three\npatients", source) == 0
+    assert stages.foreign_words("Platform linux shell bash. The samples were taken from three patients.", source) == 4
+    assert stages.foreign_words("one two three", source) == 3
+
+
+def test_plan_that_copies_engine_text_is_rejected_only_under_the_limit():
+    _, task = bench_task()
+    leaked = ENGINE_TEXT + "\n\n" + task.question
+    assert stages.foreign_words(leaked, task.question) > 5
+    assert plan_with(leaked).plan is not None
+    assert plan_with(leaked, plan_foreign_word_limit=5).plan is None
+    assert plan_with(task.question, plan_foreign_word_limit=5).plan is not None
+    assert "expert" in task.question
+    edited = task.question.replace("expert", "skilled", 1)
+    # The edit is the 4th word, so the 3 words before it are in no run of 6 that the statement holds.
+    assert stages.foreign_words(edited, task.question) == 4
+    assert plan_with(edited, plan_foreign_word_limit=5).plan is not None

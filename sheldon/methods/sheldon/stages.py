@@ -13,6 +13,7 @@ both modes.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from sheldon.core.probes import Retrieval
@@ -44,10 +45,25 @@ from sheldon.methods.sheldon.state import PENDING, SHELVED, TESTED
 # -- plan ---------------------------------------------------------------------
 
 
+def foreign_words(text: str, source: str, n: int = 6) -> int:
+    """How many words of `text` lie in no run of `n` consecutive words that `source` also holds:
+    text that did not come from `source`. Case and punctuation are ignored."""
+    src = re.findall(r"[a-z0-9]+", source.lower())
+    grams = {tuple(src[i:i + n]) for i in range(len(src) - n + 1)}
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    covered = [False] * len(words)
+    for i in range(len(words) - n + 1):
+        if tuple(words[i:i + n]) in grams:
+            covered[i:i + n] = [True] * n
+    return covered.count(False)
+
+
 async def plan(run: Run) -> Usage:
     """Split the statement into the problem and the form of the answer. A split
     whose situation is empty, implausibly short, or missing a passage of the
-    benchmark's `kept_passages` is rejected and the whole statement stands."""
+    benchmark's `kept_passages` is rejected and the whole statement stands. So is
+    one whose situation holds more than `plan_foreign_word_limit` words that are
+    not in the statement (the engine's own system text, copied as if it were the task)."""
     if not run.param("plan", True):
         return Usage()
     ctx = run.ctx
@@ -59,10 +75,13 @@ async def plan(run: Run) -> Usage:
     # Compared with whitespace collapsed, so a rewrapped passage still counts as kept.
     situation = " ".join(out.situation.split()) if out else ""
     dropped = [p for p in ctx.benchmark.kept_passages(run.task) if " ".join(p.split()) not in situation]
-    ok = bool(out and len(out.situation.strip()) >= floor and not dropped)
+    foreign = foreign_words(out.situation, run.task.question) if out else 0
+    limit = run.param("plan_foreign_word_limit", None)
+    ok = bool(out and len(out.situation.strip()) >= floor and not dropped
+              and (limit is None or foreign <= int(limit)))
     if ok:
         run.plan = out
-    ctx.trace.log("plan", accepted=ok, dropped_passages=len(dropped),
+    ctx.trace.log("plan", accepted=ok, dropped_passages=len(dropped), foreign_words=foreign,
                   requirements=list(out.requirements)[:12] if out else [])
     return res.usage
 
