@@ -250,3 +250,23 @@ def test_piece_dedupe_lists_one_piece_per_value():
     assert len([h for h in run.state.pieces("fruit") if ct._norm(h.subject) == "sample 13"]) == 1
     assert ct._piece(run, "fruit", "a third", "Sample_02", "value", False, "") is not None
     assert ids
+
+
+def test_expected_rater_keeps_the_entries_both_raters_share_and_marks_the_test_agreed():
+    from tests.test_bayes import _four
+    from sheldon.methods.sheldon.schemas import ExpectedRaterOut
+
+    run = _bay(expected_rater=True, link_agreed_rule_out=0.3, **V5)
+    ids, rules = _four(run)
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[
+        {"question": "q?", "method": "m", "rules": rules, "measures": "x", "link": "expected"}]))
+    t = run.state.atests[tid]
+    assert bayes.test_weights(run, t)[2] == 1.0  # expected: neutral
+    step = at.rater_step(run, [t])
+    assert "tomato" in step.context["pieces"] and ids["A"] not in step.context["tests"]
+    at.apply_rater(run, [t], ExpectedRaterOut(tests=[{"test": tid, "rules": [
+        {"rule": "r1", "against": [ids["A"]]}, {"rule": "r2", "against": [ids["tomato"], ids["C"]]}]}]))
+    assert t.link == "agreed" and t.writer_rules[0]["rule_out"] == [ids["A"], ids["B"]]
+    assert t.rules[0]["rule_out"] == [ids["A"]] and t.rules[1]["weaken"] == [ids["C"]]
+    assert bayes.test_weights(run, t)[1:] == (0.3, 0.0)
+    assert render("expected_rater", **step.context)

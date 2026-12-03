@@ -854,6 +854,49 @@ def _net_marks(run: Any, t: Any, fired: dict[str, Any], live: set[str], lean: li
 
 # -- the round --------------------------------------------------------------------------------------
 
+def rater_step(run: Any, tests: list[Any]) -> Any:
+    """`expected_rater`: one no-tools call that, for each rule of each test, lists the pieces that outcome
+    counts against, without the writer's lists."""
+    from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
+    from sheldon.methods.sheldon.schemas import SUBMIT_EXPECTED_RATER, ExpectedRaterOut  # noqa: PLC0415
+
+    pieces = "
+".join(f"- {h.id} ({h.group}): {h.subject}" for h in ct._live(run) if h.form != ct.NONE_FORM)
+    lines = []
+    for t in tests:
+        lines.append(f"- [{t.id}] {t.question} Method: {t.method}")
+        lines += [f"  - {r['id']}: if {r['when']}" for r in t.rules]
+    ctx = dict(situation=run.situation(), pieces=pieces or "(none)", tests="
+".join(lines))
+    return Step("expected_rater", ctx, ExpectedRaterOut, SUBMIT_EXPECTED_RATER, "expected_rater", steps=0,
+                tools=False)
+
+
+def apply_rater(run: Any, tests: list[Any], out: Any) -> None:
+    """Keep in each rule only the pieces both the writer and the rater count against; the test's link becomes
+    `agreed` (weights `link_agreed_weaken` / `link_agreed_rule_out`). A test the rater left out stays as it was."""
+    by_test = {}
+    for e in (getattr(out, "tests", None) or []):
+        tid = re.sub(r"[^a-z0-9]", "", str(e.test).lower())
+        by_test[tid] = {re.sub(r"[^a-z0-9]", "", str(r.rule).lower()): {ct._pid(x) for x in r.against}
+                        for r in e.rules}
+    kept, cut = {}, {}
+    for t in tests:
+        rated = by_test.get(t.id)
+        if rated is None:
+            continue
+        t.writer_rules = [dict(r) for r in t.rules]
+        n_before = sum(len(r["rule_out"]) + len(r["weaken"]) for r in t.rules)
+        for r in t.rules:
+            against = rated.get(r["id"], set())
+            r["rule_out"] = [p for p in r["rule_out"] if p in against]
+            r["weaken"] = [p for p in r["weaken"] if p in against]
+        t.link = "agreed"
+        kept[t.id] = sum(len(r["rule_out"]) + len(r["weaken"]) for r in t.rules)
+        cut[t.id] = n_before - kept[t.id]
+    run.ctx.trace.log("atomic_tests.rated", round=run.round, kept=kept, cut=cut)
+
+
 async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
     from sheldon.methods.sheldon import denoise, rule_judge  # noqa: PLC0415
     from sheldon.methods.sheldon.run import staged  # noqa: PLC0415
@@ -862,6 +905,13 @@ async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
     asked = await staged(run, tests_step(run))
     usage += asked.usage
     apply_tests(run, asked.parsed)
+    if run.param("expected_rater", False) and run.ctx.budget.ok():
+        rated = [t for t in run.state.atests.values() if t.round == run.round and t.status == "proposed"
+                 and t.link in ("expected", "") and not score_tests.is_score(t) and len(t.rules) >= 2]
+        if rated:
+            asked = await staged(run, rater_step(run, rated))
+            usage += asked.usage
+            apply_rater(run, rated, asked.parsed)
     chosen = pick(run, int(run.param("contender_k", 8)))
     if chosen and run.ctx.budget.ok():
         if run.param("candidate_analysis_concurrent", True):

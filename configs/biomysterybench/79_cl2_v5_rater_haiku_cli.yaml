@@ -1,0 +1,14 @@
+# Config 78 with
+#   expected_rater   after the tests are written, one no-tools call sees each rule test that rests on what is
+#                    usual in the field (`link: expected`) without the writer's lists and says, per rule, which
+#                    pieces that outcome counts against. Each rule keeps only the entries both lists share, and
+#                    the test counts with weaken 0.7 and rule out 0.3 (`link: agreed`). In config 76, 142 of 269
+#                    tests run could move no chance (all expected), and on hb028, hb050 and rectax no test could.
+extends: 78_cl2_v5_dedupe_haiku_cli.yaml
+
+tag: exp270
+notes: CL-2 version 5 (config 78 + expected_rater); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  expected_rater: true
+  link_agreed_rule_out: 0.3

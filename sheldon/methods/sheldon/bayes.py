@@ -64,6 +64,8 @@ def test_weights(run: Any, t: Any) -> tuple[float, float, float]:
         return wk, wo, 0.0
     if counts_nothing(t):
         return 1.0, 1.0, 1.0
+    if t.link == "agreed":
+        return (float(run.param("link_agreed_weaken", wk)), float(run.param("link_agreed_rule_out", 0.3)), 0.0)
     if t.link == "computed":
         return (float(run.param("link_computed_weaken", wk)), float(run.param("link_computed_rule_out", 0.1)), 0.0)
     floor = float(run.param("link_expected_floor", 0.5))

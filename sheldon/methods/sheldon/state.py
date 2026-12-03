@@ -234,6 +234,8 @@ class AtomicTest:
     #: pieces state), expected (what is usual in the field), method (another reading of the question; counts
     #: for nothing); "" when the switch is off
     link: str = ""
+    #: `expected_rater`: the writer's rules before a second rater's lists cut them to the entries both share
+    writer_rules: list[dict[str, Any]] = field(default_factory=list)
     #: `presence_gate`: the items whose presence the test checks, and whether any of them occurs in the task's
     #: own data files (None: not checked; False: none occurs, so the answer counts for nothing)
     presence_items: list[str] = field(default_factory=list)

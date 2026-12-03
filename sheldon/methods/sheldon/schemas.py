@@ -510,6 +510,20 @@ class AtomicScoreResultOut(AtomicResultOut):
                                      "scored")
 
 
+class RaterRule(BaseModel):
+    rule: str = Field(default="", description="The rule's id (r1, r2, ...)")
+    against: list[str] = Field(default_factory=list, description="Ids of the pieces this outcome counts against")
+
+
+class RaterTest(BaseModel):
+    test: str = Field(default="", description="The test's id (t1, t2, ...)")
+    rules: list[RaterRule] = Field(default_factory=list)
+
+
+class ExpectedRaterOut(BaseModel):
+    tests: list[RaterTest] = Field(default_factory=list)
+
+
 class DowngradeDraft(BaseModel):
     claim: str = Field(default="", description="The claim's id")
     piece: str = Field(default="", description="The piece's id")
@@ -530,6 +544,8 @@ SUBMIT_CONTENDERS_BACK = submit_tool("submit_contenders", "Submit the groups and
 SUBMIT_CONTENDERS_KIND_BACK = submit_tool("submit_contenders", "Submit the groups and pieces. Call once, at the end.",
                                           ContendersOutKindBack)
 SUBMIT_CLAIMS_GRADED = submit_tool("submit_claims", "Submit the claims. Call once, at the end.", ClaimsOutGraded)
+SUBMIT_EXPECTED_RATER = submit_tool("submit_expected_rater", "Submit, per test and rule, the pieces each outcome "
+                                    "counts against. Call once, at the end.", ExpectedRaterOut)
 SUBMIT_EXPECTS_CHECK = submit_tool("submit_expects_check", "Submit the expectations to downgrade. Call once, at the end.",
                                    ExpectsCheckOut)
 SUBMIT_CLAIM_RESULT = submit_tool("submit_claim_result", "Submit what the test showed. Call once, at the end.",
