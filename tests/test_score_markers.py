@@ -69,6 +69,6 @@ def test_snapshot_keeps_the_markers():
 
 
 def test_the_standard_tool_reading_is_asked_only_when_on():
-    base = dict(situation="s", readings=True)
+    base = dict(situation="s", readings=True, many=False, sets=False, kinds=0, first_solve="", later=False)
     assert "established, published tool" in render("contenders", standard_reading=True, **base).system
     assert "established, published tool" not in render("contenders", standard_reading=False, **base).system
