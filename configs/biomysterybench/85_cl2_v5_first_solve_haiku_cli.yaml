@@ -1,7 +1,7 @@
 # Config 82 (two rounds) with one direct solve before the first list; its answer is listed as a piece.
 extends: 82_cl2_v5_two_rounds_haiku_cli.yaml
 
-tag: exp276
+tag: exp277
 params:
   contender_first_solve: true
 notes: CL-2 version 5 (config 82 with a first direct solve listed as a piece); claude-haiku-5-5 via claude-cli.

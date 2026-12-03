@@ -167,15 +167,25 @@ def first_solve_on(run: Any) -> bool:
     return bool(run.param("contender_first_solve", False))
 
 
+FIRST_SOLVE_END = "End with one line that starts with `Final answer:` and holds only the answer, with no reasons."
+_FINAL_LINE = re.compile(r"^[\s*_#>-]*final answer[\s*_]*:[\s*_]*(.+?)[\s*_]*$", re.I | re.M)
+
+
+def first_solve_answer(text: str) -> str:
+    """The answer on the last `Final answer:` line of a first solve, or ""."""
+    found = _FINAL_LINE.findall(str(text or ""))
+    return found[-1].strip()[:400] if found else ""
+
+
 async def first_solve(run: Any) -> Usage:
     """Runs one direct solve of the task and keeps its answer in `state.first_solve`."""
     from sheldon.methods.base import answer_from_text, ask  # noqa: PLC0415
     from sheldon.methods.direct import SYSTEM, build_prompt  # noqa: PLC0415
 
-    text, usage = await ask(run.ctx, build_prompt(run.task, run.ctx, False), system=SYSTEM, tag="first_solve",
+    prompt = f"{build_prompt(run.task, run.ctx, False)}\n\n{FIRST_SOLVE_END}"
+    text, usage = await ask(run.ctx, prompt, system=SYSTEM, tag="first_solve",
                             max_tool_calls=run.param("first_solve_calls", None))
-    answer = answer_from_text(run.ctx, run.task, text)
-    run.state.first_solve = str(answer if answer is not None else "").strip()
+    run.state.first_solve = first_solve_answer(text) or str(answer_from_text(run.ctx, run.task, text) or "")[:400].strip()
     run.ctx.trace.log("contenders.first_solve", answer=run.state.first_solve[:300], chars=len(text))
     return usage
 
