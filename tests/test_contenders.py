@@ -666,3 +666,33 @@ def test_the_first_solve_runs_once_and_keeps_its_answer(monkeypatch):
 def test_the_first_solve_answer_is_the_last_final_answer_line():
     assert ct.first_solve_answer("work\nFinal answer: 76%\nmore\n**Final answer:** 77%") == "77%"
     assert ct.first_solve_answer("Answer: liver") == ""
+
+
+# ---- contender_many ----
+
+@pytest.mark.parametrize("q, many", [("Which genes were knocked out in samples 1,2,3?", True),
+                                     ("Identify the six samples that were treated.", True),
+                                     ("Identify all samples from female donors.", True),
+                                     ("Which gene was knocked down?", False),
+                                     ("Which virus was used?", False),
+                                     ("What species is the host?", False)])
+def test_a_question_that_asks_for_several_values_is_found(q, many):
+    assert ct.asks_many(q) is many
+
+
+def test_one_group_of_single_values_for_a_plural_question_is_sent_back_once():
+    q = "Which genes were knocked out in samples 1,2,3?"
+    run = _run(q, contender_many=True)
+    step = ct.contenders_step(run)
+    assert "each candidate as an item" in render(step.template, **step.context).system
+    one = ContendersOut(groups=[{"name": "gene", "answers": "x"}],
+                        pieces=[{"group": "gene", "statement": f"It is {g}", "value": g} for g in GENES[:8]])
+    assert "asks for several values" in step.require(one)
+    assert step.require(one) is None
+    template = ContendersOut(groups=[{"name": "knocked out", "answers": "x", "items": GENES[:3],
+                                      "values": ["in", "not in"]}])
+    assert ct.contenders_step(run).require(template) is None
+    off = _run(q)
+    assert ct.contenders_step(off).require(one) is None
+    assert "each candidate as an item" not in render(ct.contenders_step(off).template,
+                                                     **ct.contenders_step(off).context).system

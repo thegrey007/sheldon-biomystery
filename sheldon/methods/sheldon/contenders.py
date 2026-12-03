@@ -240,6 +240,23 @@ _OFFER = re.compile(r"\b(candidates?|choose from|from the following)\b", re.I)
 _SEQ = re.compile(r"[^,:;\n]{1,60}(?:,[^,:;\n]{1,60}){3,}")
 
 
+_NUMBER_WORDS = r"two|three|four|five|six|seven|eight|nine|ten|twelve|\d+"
+_MANY = re.compile(rf"\b(which|what)\s+(\w+\s+){{0,2}}\w+[^s\W]s\s+(are|were|have|had)\b"
+                   rf"|\b(identify|name|list|find)\s+(the\s+)?({_NUMBER_WORDS})\s+(\w+\s+){{0,2}}\w+s\b"
+                   rf"|\b(identify|name|list|find)\s+(all|every)\b", re.I)
+
+
+def asks_many(question: str) -> bool:
+    """True when the question asks for several values: a plural "which/what ...s are/were/have", or
+    "identify/name/list/find" with a count or "all"."""
+    return bool(_MANY.search(str(question or "")))
+
+
+def many_on(run: Any) -> bool:
+    """`contender_many`: a question that asks for several values must not be one group of single values."""
+    return bool(run.param("contender_many", False))
+
+
 def offered(question: str) -> list[str]:
     """The candidates a question lists (after "candidate(s)", "choose from" or
     "from the following": a comma list of four or more items), or []."""
@@ -345,6 +362,14 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 sent.add("first_solve")
                 return (f"the first solve answered {first!r}, and no piece holds that answer. List it as a piece "
                         "in the group it answers, with its value written as the first solve wrote it.")
+        if many_on(run) and "many" not in sent and asks_many(run.task.question):
+            plain = [g.name.strip() for g in out.groups if g.name.strip() and g.name.strip() not in template]
+            if len(plain) == 1 and not template:
+                sent.add("many")
+                return (f'the question asks for several values, but group "{plain[0]}" holds pieces of which '
+                        "only one can be right. Write a template instead: each candidate is an item, and the "
+                        "values say whether it is part of the answer (for example in / not in), so each "
+                        "candidate is decided on its own.")
         listed = offered(run.task.question)
         if listed:
             have = {_norm(p.value) for p in out.pieces} | {_norm(v) for g in out.groups for v in g.values}
@@ -397,7 +422,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
                widen_k=widen_k(run), tests=s.render_atests() if later else "",
                readings=bool(run.param("contender_number_readings", False)),
-               first_solve=s.first_solve if not later else "")
+               first_solve=s.first_solve if not later else "", many=many_on(run))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)

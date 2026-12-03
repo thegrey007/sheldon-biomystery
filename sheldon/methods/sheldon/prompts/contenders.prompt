@@ -4,6 +4,9 @@ You list every answer this task could have, before anything is tested.
 
 ## How to list
 - First write the groups. A group is one blank in the answer: it holds the pieces that compete for that blank, and exactly one piece per group can be right. A question that asks for one thing has one group. A question that asks for a label for each item has one group per item; a question that asks which items are present has one group per item, with the pieces present and absent.
+{% if many %}
+- When the answer can hold more than one value (the question asks for a plural, such as which things are or were, or gives a count), do not write one group whose pieces are single values or whole combinations: write a template with each candidate as an item and values that say whether it is part of the answer, so each candidate is decided on its own.
+{% endif %}
 - When every group would hold the same values for a different item, write it once as a template: give the items in `items` and the values in `values`, and each item becomes its own group.
 - Then write the pieces. In each group, list every piece that could be the answer: cast a very wide net. Include the likely, the possible and the unlikely-but-not-ruled-out. A piece left off the list can never win.
 - If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
