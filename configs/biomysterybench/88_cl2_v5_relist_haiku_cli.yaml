@@ -1,0 +1,15 @@
+# Config 82 with
+#   contender_relist 1   the list turn at the start of round 2 reopens every group: it sees the round-1 tests and
+#                        observations and may add at most relist_k pieces they name that the list lacks, including
+#                        another kind of answer. The list was closed after round 1, so a gold answer that it missed
+#                        could never win. Late pieces get the median row of each earlier test (row_uncovered median,
+#                        score_combine sum), so they do not start above the tested pieces.
+#   relist_k 5
+extends: 82_cl2_v5_two_rounds_haiku_cli.yaml
+
+tag: exp280
+notes: CL-2 version 5 (config 82 + list revision after round 1); claude-haiku-5-5 via claude-cli.
+
+params:
+  contender_relist: 1
+  relist_k: 5

@@ -44,7 +44,13 @@ You list every answer this task could have, before anything is tested.
 
 {{ observations }}
 
-{% if widen == "bayes" %}
+{% if relist %}
+**Tests run**
+
+{{ tests }}
+
+The list above was written before any test ran. Read the tests run and the observations, and add the pieces they point to that the list does not hold, at most {{ relist_k }} in all: a value that a test or an observation names and no piece holds, or a piece of another kind of answer than the list holds, when the question's words fit that kind as well as the listed kind. Put each new piece in the group it competes in, and give in `why` the test or observation that raised it. Do not add a piece only because it is near a piece already listed. If the list already holds every answer that the findings leave open, add nothing.
+{% elif widen == "bayes" %}
 **Tests run**
 
 {{ tests }}

@@ -306,7 +306,32 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
                 ranges.append(h.id)
                 if g not in groups:
                     groups.append(g)
+    if relist_due(run):
+        groups += [g for g in s.groups if g not in groups and _live(run, g)]
     return groups, ranges
+
+
+def relist_due(run: Any) -> bool:
+    """`contender_relist: N` (0 = off): the list turn at the start of round N + 1 reopens every group, so
+    pieces the first N rounds of tests point to can be added."""
+    n = int(run.param("contender_relist", 0) or 0)
+    return n > 0 and run.round == n + 1 and bool(run.state.groups) and bool(run.state.atests)
+
+
+def relist_k(run: Any) -> int:
+    return int(run.param("relist_k", 5))
+
+
+def _need_relist(run: Any, out: Any, sent: set[str]) -> str | None:
+    """`contender_relist`: more than `relist_k` new pieces is sent back once."""
+    if not relist_due(run):
+        return None
+    n = len(out.pieces)
+    if n > relist_k(run) and "relist_many" not in sent:
+        sent.add("relist_many")
+        return (f"you added {n} pieces; add at most {relist_k(run)} in all, the ones the findings point to "
+                "most directly.")
+    return None
 
 
 def widen_k(run: Any) -> int:
@@ -353,7 +378,7 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 return (f'piece {i} names the group "{p.group}", which is not in `groups`. Put every piece in '
                         "one of the groups you wrote.")
         if later:
-            return _need_back(run, out, sent)
+            return _need_back(run, out, sent) or _need_relist(run, out, sent)
         first = run.state.first_solve
         if first and "first_solve" not in sent:
             have = " | ".join(_norm(p.value) for p in out.pieces)
@@ -423,7 +448,8 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                widen_k=widen_k(run), tests=s.render_atests() if later else "",
                readings=bool(run.param("contender_number_readings", False)),
                standard_reading=bool(run.param("standard_reading", False)),
-               first_solve=s.first_solve if not later else "", many=many_on(run))
+               first_solve=s.first_solve if not later else "", many=many_on(run),
+               relist=later and relist_due(run), relist_k=relist_k(run))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
