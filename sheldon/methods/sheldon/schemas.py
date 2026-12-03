@@ -495,6 +495,16 @@ class PieceScore(BaseModel):
     score: float = Field(default=0.0, description="The score the commands printed for it")
 
 
+class RankedName(BaseModel):
+    name: str = Field(default="", description="The item as the data or the reference spells it")
+    value: float = Field(default=0.0, description="The method's value for it, as printed")
+
+
+class AtomicNameResultOut(AtomicResultOut):
+    ranking: list[RankedName] = Field(default_factory=list, description="The method's top items, best first, at "
+                                      "most 10, each with its printed value; the answer is the first")
+
+
 class AtomicScoreResultOut(AtomicResultOut):
     scores: list[PieceScore] = Field(default_factory=list, description="One entry per listed piece the commands "
                                      "scored")
@@ -640,5 +650,7 @@ SUBMIT_FINAL_CONTENDERS = submit_tool("submit_final", "Submit the final answer, 
                                       "Call once.", FinalContendersOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)
+SUBMIT_TEST_NAME = submit_tool("submit_test_result", "Submit the test's answer and the top of its ranking. Call "
+                               "once, at the end.", AtomicNameResultOut)
 SUBMIT_TEST_SCORES = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
                                  AtomicScoreResultOut)

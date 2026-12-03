@@ -214,3 +214,28 @@ def test_row_uncovered_median_gives_a_piece_no_rule_names_the_typical_number():
         if not expect_equal:
             assert ch[ids["A"]] < ch[ids["C"]] < ch[ids["tomato"]]
             assert abs(ch[ids["C"]] / ch[ids["tomato"]] - math.sqrt(0.05)) < 1e-9
+
+
+def test_name_ranking_ties_the_live_pieces_in_the_top_and_counts_name_tests_once():
+    from sheldon.methods.sheldon.schemas import AtomicNameResultOut
+
+    run = _bay(name_ranking=True, score_combine="sum", **V5)
+    ids = _list(run, ["a", "b", "c", "d"], group="fruit")
+    made = at.apply_tests(run, AtomicTestsScoredOut(tests=[
+        {"question": "which fits?", "method": "m1", "measures": "fit", "names_candidate": "fruit"},
+        {"question": "which fits after a filter?", "method": "m2", "measures": "fit filtered",
+         "names_candidate": "fruit"}]))
+    t1, t2 = (run.state.atests[x] for x in made)
+    step = at.run_step(run, t1)
+    assert step.context["ranking"] is True
+    for t in (t1, t2):
+        t.status = "picked"
+        out = AtomicNameResultOut(answer="b", rule="found", finding="b 0.35, kiwi 0.36, c 0.37",
+                                  ranking=[{"name": "b", "value": 0.35}, {"name": "kiwi", "value": 0.36},
+                                           {"name": "c", "value": 0.37}])
+        at.apply_answer(run, t, out, [_printed("b 0.35 kiwi 0.36 c 0.37")])
+    assert t1.score_row[ids["b"]] == 1.0 and t1.score_row[ids["c"]] == 1.0 and t1.score_row[ids["a"]] == 0.0
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert math.isclose(ch[ids["b"]], ch[ids["c"]])
+    assert math.isclose(ch[ids["a"]] / ch[ids["b"]], 0.3)  # two name tests, one method

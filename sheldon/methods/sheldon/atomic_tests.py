@@ -30,12 +30,14 @@ from sheldon.methods.sheldon import bayes
 from sheldon.methods.sheldon import contenders as ct
 from sheldon.methods.sheldon import score_tests
 from sheldon.methods.sheldon.schemas import (
+    SUBMIT_TEST_NAME,
     SUBMIT_TEST_RESULT,
     SUBMIT_TEST_SCORES,
     SUBMIT_TESTS,
     SUBMIT_TESTS_LINKED,
     SUBMIT_TESTS_NET,
     SUBMIT_TESTS_SCORED,
+    AtomicNameResultOut,
     AtomicResultOut,
     AtomicScoreResultOut,
     AtomicTestsLinkedOut,
@@ -569,7 +571,11 @@ def run_step(run: Any, t: Any) -> Any:
     if score_tests.is_score(t) and t.better == "name":
         ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="name",
                    which=True, kinds=kinds(run), all_kinds=which_on(run), rules="", candidates="", better="",
+                   ranking=bool(run.param("name_ranking", False)),
                    steps=steps if run.param("test_turn_notice", False) else 0)
+        if run.param("name_ranking", False):
+            return Step("test_run", ctx, AtomicNameResultOut, SUBMIT_TEST_NAME, f"test_run.{t.id}",
+                        steps=steps, require=_need_answer)
         return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
                     steps=steps, require=_need_answer)
     if score_tests.is_score(t):

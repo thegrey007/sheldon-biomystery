@@ -16,6 +16,9 @@ You run one test and report its answer.
 - This test scores pieces. Compute the method's score for every piece listed below with the same commands, and print one line per piece with its id and its score. In `scores`, give each piece you scored by its id with the number printed; leave out a piece the method cannot score. A {{ better }} score fits the question better. In `answer`, list the scores; in `rule`, write scored, or unclear if the commands did not run.
 {% elif which %}
 - The answer is a name. Give it as the data or the reference you used spells it. In `rule`, write found, or unclear if what you ran does not answer the question.
+{% if ranking is defined and ranking %}
+- Print the method's top 10 items with their values, best first, and give them in `ranking` (the answer is the first). Items whose values are near the first one are near-ties; the ranking shows them.
+{% endif %}
 {% else %}
 - In `rule`, give the id of the rule whose condition the answer meets; none if it meets no condition; unclear if what you ran does not answer the question.
 {% endif %}

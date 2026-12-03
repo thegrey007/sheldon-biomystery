@@ -136,9 +136,16 @@ def apply_name(run: Any, t: Any, out: Any) -> None:
             if h is not None:
                 pid, live, added = h.id, True, h.id
     t.answer, t.fired = name, ""
+    ranked = set()
+    if pid and live and run.param("name_ranking", False):
+        # every live piece in the reported top of the ranking ties with the first: the test does not split them
+        for e in (getattr(out, "ranking", None) or [])[:10]:
+            got, is_live = first_named(run, t.score_group, str(getattr(e, "name", "") or ""))
+            if got and is_live:
+                ranked.add(ct._norm(run.state.hypotheses[got].subject))
     if pid and live:
-        same = ct._norm(run.state.hypotheses[pid].subject)
-        t.scores = {h.id: (1.0 if h.id == pid or ct._norm(h.subject) == same else 0.0)
+        same = {ct._norm(run.state.hypotheses[pid].subject)} | ranked
+        t.scores = {h.id: (1.0 if h.id == pid or ct._norm(h.subject) in same else 0.0)
                     for h in candidates(run, t.score_group)}
         t.score_row = dict(t.scores)
         t.status = "done"
@@ -198,6 +205,15 @@ def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
     methods: list[tuple[str, list[Any]]] = []
     for t in tests:
         key = at.measure_key(t)
+        if t.better == "name" and run.param("name_ranking", False):
+            # name tests of a group read the top of similar rankings: they count as one method
+            key = "name test"
+            hit = next((m for k, m in methods if k == key), None)
+            if hit is not None:
+                hit.append(t)
+            else:
+                methods.append((key, [t]))
+            continue
         for k, members in methods:
             if at.same_measure(k, key):
                 members.append(t)

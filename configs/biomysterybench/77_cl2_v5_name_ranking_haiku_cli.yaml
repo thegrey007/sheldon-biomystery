@@ -1,0 +1,12 @@
+# Config 76 with
+#   name_ranking   a name test also reports the method's top 10 items with their values; every live piece among
+#                  them keeps 1 (a near-tie with the first is not split), and the name tests of one group count as
+#                  one method. On hb003 in config 75, two name tests with near-copies of one question each named
+#                  the top of a near-tied ranking and gave it about 11 times the chance of the gold.
+extends: 76_cl2_v5_uncovered_haiku_cli.yaml
+
+tag: exp268
+notes: CL-2 version 5 (config 76 + name_ranking); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  name_ranking: true
