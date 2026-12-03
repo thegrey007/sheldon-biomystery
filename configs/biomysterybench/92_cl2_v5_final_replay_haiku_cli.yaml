@@ -1,0 +1,10 @@
+# Final-step replay of a finished config 82 run: the run opens on the source run's final state (resume_from,
+# set by 92a to 92c) and runs no round, so only the final step runs, on the same candidates, chances, tests and
+# raw outputs. The final step is on the source run's model, so the share of tasks whose answer changes is the
+# run-to-run spread of the final step alone.
+extends: 82_cl2_v5_two_rounds_haiku_cli.yaml
+max_rounds: 0
+tag: exp283
+notes: final-step replay of a config 82 run on claude-haiku-5-5 (rounds 0).
+params:
+  rounds: 0

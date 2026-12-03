@@ -1,0 +1,11 @@
+# Config 92 with the final step on Opus 5.5 (same tools and step limit); every other part of the evidence is the
+# source run's. Paired per task with config 92 on the same source run, it shows how many final answers a stronger
+# reader of the same evidence changes, against the spread of the Haiku replay.
+extends: 92_cl2_v5_final_replay_haiku_cli.yaml
+tag: exp284
+notes: final-step replay of a config 82 run with the final step on claude-opus-5-5 (rounds 0).
+params:
+  finalize_engine: claude-cli
+  finalize_engine_params:
+    model: claude-opus-5-5
+    max_steps: 200

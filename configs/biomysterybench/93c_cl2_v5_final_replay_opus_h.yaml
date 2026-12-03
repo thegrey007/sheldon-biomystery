@@ -1,0 +1,5 @@
+# Config 93 on the config 82 run exp273__2bfb7f5ca8.
+extends: 93_cl2_v5_final_replay_opus_cli.yaml
+tag: exp284h
+params:
+  resume_from: exp273__2bfb7f5ca8

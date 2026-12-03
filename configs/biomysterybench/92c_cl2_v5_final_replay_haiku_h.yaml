@@ -1,0 +1,5 @@
+# Config 92 on the config 82 run exp273__2bfb7f5ca8.
+extends: 92_cl2_v5_final_replay_haiku_cli.yaml
+tag: exp283h
+params:
+  resume_from: exp273__2bfb7f5ca8
