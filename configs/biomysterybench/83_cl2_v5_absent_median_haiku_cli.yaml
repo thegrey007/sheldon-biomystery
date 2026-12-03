@@ -1,0 +1,13 @@
+# Config 76 with
+#   score_absent median   a score test reports the data rows behind each score; a piece with 0 rows has no score
+#                         (an empty join no longer prints 0 as a measured value), it counts as a typical piece
+#                         of the test, and the final step reads "no data rows for: ...". Under `keep` (config
+#                         80) such pieces could not lose chance, and list entries that are not values ("absent
+#                         from dataset", set descriptions) rose to the lead on hb012 and recjgw.
+extends: 76_cl2_v5_uncovered_haiku_cli.yaml
+
+tag: exp274
+notes: CL-2 version 5 (config 76 + score_absent median); claude-haiku-5-5 via claude-cli; 5 rounds.
+
+params:
+  score_absent: median

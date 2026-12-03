@@ -309,3 +309,25 @@ def test_without_score_absent_the_score_form_has_no_rows_field():
     step = at.run_step(run, run.state.atests[tid])
     r = render("test_run", **step.context)
     assert step.schema is AtomicScoreResultOut and "rows 0" not in r.system + r.user
+
+
+def test_score_absent_median_counts_a_piece_with_no_rows_as_a_typical_piece():
+    from sheldon.methods.sheldon.schemas import AtomicScoreRowsResultOut
+
+    run = _bay(score_combine="sum", score_row="outlier", score_absent="median", **V5)
+    ids = _list(run, [f"s{i}" for i in range(8)], group="fruit")
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "score by fall?", "method": "m fall", "measures": "fall", "scores_group": "fruit",
+        "better": "lower"}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    scores = {ids[f"s{i}"]: 10.0 + (i % 3) * 0.1 for i in range(2, 8)}
+    scores[ids["s1"]] = -5.0
+    text = "\n".join(f"{p} {v}" for p, v in scores.items())
+    entries = [{"candidate": p, "score": v, "rows": 4} for p, v in scores.items()]
+    entries.append({"candidate": ids["s0"], "score": 0.0, "rows": 0})
+    at.apply_answer(run, t, AtomicScoreRowsResultOut(answer="scored", rule="scored", finding=text, scores=entries),
+                    [_printed(text)])
+    denoise.code_check(run)
+    ch = bayes.chances(run)
+    assert t.absent == [ids["s0"]] and math.isclose(ch[ids["s0"]], ch[ids["s2"]])

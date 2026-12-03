@@ -29,9 +29,10 @@ def enabled(run: Any) -> bool:
 
 
 def absent_on(run: Any) -> bool:
-    """`score_absent: keep`: a piece whose score rests on 0 data rows has no score; the test cannot count
-    against it (its factor from that test is 1) and the final step is told the data has no rows for it."""
-    return str(run.param("score_absent", "") or "") == "keep"
+    """`score_absent: keep | median`: a score test reports the data rows behind each score; a piece with 0 rows
+    has no score and the final step is told the data has no rows for it. Under `keep` the test cannot count
+    against such a piece (factor 1); under `median` it counts as a typical piece of the test."""
+    return str(run.param("score_absent", "") or "") in ("keep", "median")
 
 
 def is_score(t: Any) -> bool:
@@ -237,11 +238,12 @@ def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
     two = float(run.param("score_floor_two", 0.02))
     out = {}
     summed = run.param("score_combine", "max") == "sum"
+    keep_absent = str(run.param("score_absent", "") or "") == "keep"
     for p in live:
         per_method = []
         for _, members in methods:
             rows = [t.score_row[p] for t in members if p in t.score_row]
-            if not rows and any(p in getattr(t, "absent", []) for t in members):
+            if not rows and keep_absent and any(p in getattr(t, "absent", []) for t in members):
                 # the method found no data for this piece, so it cannot count against it
                 rows = [1.0]
             if not rows and summed:
