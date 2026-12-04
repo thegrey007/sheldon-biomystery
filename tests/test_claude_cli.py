@@ -403,3 +403,45 @@ def test_model_param_sets_the_cli_model_and_none_keeps_the_run_model(monkeypatch
     asyncio.run(cli_engine.ClaudeCliEngine().run(ctx, "q", system="S"))
     asyncio.run(cli_engine.ClaudeCliEngine(model="claude-opus-5-5").run(ctx, "q", system="S"))
     assert seen == [ctx.llm.model, "claude-opus-5-5"]
+
+
+def _form_call(form: dict) -> dict:
+    return {"type": "assistant", "message": {"id": f"m{len(form)}", "content": [
+        {"type": "tool_use", "name": "StructuredOutput", "input": form}]}}
+
+
+SPENT = result(subtype="error_max_structured_output_retries", is_error=True, result="")
+SCORES = {"answer": "h1 0.55; h2 0.93", "scores": [{"candidate": "h1", "score": 0.55}, {"candidate": "h2", "score": 0.93}]}
+
+
+def test_parse_stream_keeps_the_last_form_attempt():
+    res = claude_cli.parse_stream(stream(init(["StructuredOutput"]), _form_call({"answer": "x"}), _form_call(SCORES),
+                                         SPENT), 0, "")
+    assert res.last_form_attempt == SCORES and res.structured is None
+    assert claude_cli.parse_stream(stream(init([]), result()), 0, "").last_form_attempt is None
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_a_run_whose_forms_were_all_rejected_keeps_the_last_one_only_when_on(monkeypatch, on):
+    from sheldon.methods.sheldon.schemas import AtomicScoreResultOut  # noqa: PLC0415
+    from sheldon.methods.stage import from_call  # noqa: PLC0415
+
+    async def fake_run(argv, prompt, **kw):
+        return claude_cli.parse_stream(stream(init(["StructuredOutput", "mcp__harness__run_shell"]),
+                                              _form_call({"answer": "x"}), _form_call(SCORES), SPENT), 0, "")
+
+    monkeypatch.setattr(cli_engine.claude_cli, "run", fake_run)
+    monkeypatch.setattr(cli_engine, "record_spend", lambda **kw: None)
+    schema = AtomicScoreResultOut.model_json_schema()
+    tool = {"name": "submit", "input_schema": schema}
+    ctx = context()
+    res = asyncio.run(cli_engine.ClaudeCliEngine(last_form_attempt_counts=on).run(
+        ctx, "q", system="S", extra_tools=[tool], stop_on={"submit"}))
+    out = from_call(res, "submit", AtomicScoreResultOut)
+    if not on:
+        assert res.stopped_by == "error:error_max_structured_output_retries" and out is None
+        return
+    assert res.stopped_by == "submit" and res.tool_calls[0].input == SCORES
+    assert [s.candidate for s in out.scores] == ["h1", "h2"] and out.rule == "unclear" and out.sources == []
+    [kept] = [e for kind, e in ctx.trace.events if kind == "engine.form_attempt_kept"]
+    assert set(kept["missing"]) == {"rule", "finding", "sources", "observations"}

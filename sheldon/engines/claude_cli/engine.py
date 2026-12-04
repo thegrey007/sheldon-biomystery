@@ -17,6 +17,10 @@ result comes back, and context compaction. The model sees each probe as
 
 A step that must end in a submit tool gets that tool's input schema as
 `--json-schema`, and the structured output comes back as the call to it.
+The schema lists every property as required, and the CLI ends a run whose
+forms it rejected a set number of times with no structured output. Under
+`last_form_attempt_counts: true` the last form the model tried then counts as
+the call; the step's model gives the properties it left out their defaults.
 
 The per-task dollar budget is passed as `--max-budget-usd`; the CLI's cost is a
 list-price figure on a subscription. `max_steps` becomes `--max-turns`.
@@ -29,6 +33,7 @@ message. Each step's stream-json transcript is kept beside the task's trace.
       timeout_seconds: 14400   # when the budget sets no time limit
       probe_timeout: 1900      # seconds one probe call may take; above the shell's own timeout
       model: null              # this engine's model; null takes the run's model
+      last_form_attempt_counts: false
 
 `model` lets one stage run on another model through `<stage>_engine: claude-cli` and
 `<stage>_engine_params: {model: ...}` while the rest of the loop stays on the run's model.
@@ -79,8 +84,7 @@ def mcp_wait_environment(probe_timeout: float) -> dict[str, str]:
         "MCP_TIMEOUT": str(MCP_CONNECT_TIMEOUT_MS),
         "MAX_MCP_OUTPUT_TOKENS": str(MAX_MCP_OUTPUT_TOKENS),
     }
-#: The CLI's own tool that carries the `--json-schema` answer; it runs no command.
-STRUCTURED_OUTPUT_TOOL = "StructuredOutput"
+STRUCTURED_OUTPUT_TOOL = claude_cli.STRUCTURED_OUTPUT_TOOL
 
 
 @engines.register("claude-cli")
@@ -208,6 +212,15 @@ class ClaudeCliEngine(Engine):
             # The model must act only through the probes; anything else breaks the comparison.
             ctx.trace.log("engine.error", engine=self.name, reason="built-in tools offered", tools=unexpected)
             return EngineResult(text="", usage=res.usage, stopped_by="error:builtin_tools", iterations=1)
+
+        if (res.subtype == claude_cli.FORM_RETRIES_SPENT and schema_name and isinstance(res.last_form_attempt, dict)
+                and self.param("last_form_attempt_counts", False)):
+            form = res.last_form_attempt
+            ctx.trace.log("engine.form_attempt_kept", engine=self.name, tag=tag,
+                          missing=[k for k in (schema or {}).get("properties", {}) if k not in form])
+            return EngineResult(text=json.dumps(form), usage=res.usage,
+                                tool_calls=[ToolCall(name=schema_name, input=form)], stopped_by=schema_name,
+                                iterations=res.num_turns, notes=work_log(res.stream))
 
         if res.is_error or not (res.text or res.structured is not None):
             ctx.trace.log("engine.error", engine=self.name, subtype=res.subtype, code=res.exit_code,

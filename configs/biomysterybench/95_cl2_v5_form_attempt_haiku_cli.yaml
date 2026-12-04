@@ -1,0 +1,13 @@
+# Config 94 where a step whose forms the CLI rejected keeps its last form. The CLI's --json-schema lists every
+# property as required, so a form that leaves out a field the step does not need (sources, observations, the
+# rule of a score test, the confidence of the final answer) is sent back; after its last retry the CLI ends
+# with no structured output, and the step's recovery call rebuilds the form from its notes, without the
+# command outputs. Under this switch the last form the model tried counts, with defaults for what it left out.
+extends: 94_cl2_v5_group_repeats_haiku_cli.yaml
+
+tag: exp286
+notes: CL-2 version 5 (config 94 + last_form_attempt_counts); claude-haiku-5-5 via claude-cli.
+
+params:
+  engine_params:
+    last_form_attempt_counts: true

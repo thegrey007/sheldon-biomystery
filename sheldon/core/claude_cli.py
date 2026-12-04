@@ -110,6 +110,15 @@ class CliResult:
     num_turns: int = 0
     #: the plan's limit windows from the last `rate_limit_info` event of the stream (see plan_gate)
     plan_windows: dict[str, dict] = field(default_factory=dict)
+    #: the input of the last `StructuredOutput` call, which the CLI may have rejected against the schema
+    last_form_attempt: Any = None
+
+
+#: The CLI's own tool that carries the `--json-schema` answer; it runs no command.
+STRUCTURED_OUTPUT_TOOL = "StructuredOutput"
+
+#: The result subtype of a run whose every `StructuredOutput` call the CLI rejected against the schema.
+FORM_RETRIES_SPENT = "error_max_structured_output_retries"
 
 
 #: Waits before each repeat of a call that found no login. The CLI checks the
@@ -339,6 +348,7 @@ def parse_stream(stream: str, exit_code: int, stderr: str) -> CliResult:
     message_ids: set[str] = set()
     tool_uses: list[str] = []
     plan_windows: dict[str, dict] = {}
+    last_form_attempt: Any = None
     for line in stream.splitlines():
         try:
             event = json.loads(line)
@@ -356,13 +366,17 @@ def parse_stream(stream: str, exit_code: int, stderr: str) -> CliResult:
             message = event.get("message") or {}
             if message.get("id"):
                 message_ids.add(message["id"])
-            tool_uses += [b.get("name", "") for b in message.get("content") or [] if b.get("type") == "tool_use"]
+            for block in message.get("content") or []:
+                if block.get("type") == "tool_use":
+                    tool_uses.append(block.get("name", ""))
+                    if block.get("name") == STRUCTURED_OUTPUT_TOOL:
+                        last_form_attempt = block.get("input")
         elif kind == "result":
             result = event
     if result is None:
         return CliResult(text="", is_error=True, subtype="no_result", exit_code=exit_code, stderr=stderr,
                          stream=stream, model=model, tool_uses=tool_uses, tools_offered=offered,
-                         mcp_status=mcp_status, plan_windows=plan_windows)
+                         mcp_status=mcp_status, plan_windows=plan_windows, last_form_attempt=last_form_attempt)
     u = result.get("usage") or {}
     usage = Usage(
         calls=max(len(message_ids), 1),
@@ -387,6 +401,7 @@ def parse_stream(stream: str, exit_code: int, stderr: str) -> CliResult:
         mcp_status=mcp_status,
         num_turns=int(result.get("num_turns") or 0),
         plan_windows=plan_windows,
+        last_form_attempt=last_form_attempt,
     )
 
 
