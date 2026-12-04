@@ -701,6 +701,25 @@ SUBMIT_RULE_JUDGE_DIALS = submit_tool("submit_rule_judgement", "Submit how much 
                                       RuleJudgeDialsOut)
 SUBMIT_FINAL_CONTENDERS = submit_tool("submit_final", "Submit the final answer, its reason and your confidence. "
                                       "Call once.", FinalContendersOut)
+SETUP_DESCRIPTION = ("What you set up in the workspace that a later test on the same data can reuse: each file you "
+                     "saved (its path and what it holds), the source or command that worked to get a reference, an "
+                     "annotation or a tool, and each setup step that did not work and why. No scores and no results "
+                     "about the question; empty if you set up nothing.")
+
+
+def with_setup(model: type[BaseModel]) -> type[BaseModel]:
+    """`runner_setup_notes`: the runner form `model` with a `setup` field for what later runners can reuse."""
+    return create_model(f"{model.__name__}Setup", __base__=model,
+                        setup=(str, Field(default="", description=SETUP_DESCRIPTION)))
+
+
+class RunnerSetupOut(BaseModel):
+    """`runner_setup_call`: the shared setup made before a round's test runners."""
+    setup: str = Field(default="", description=SETUP_DESCRIPTION)
+    sources: list[str] = Field(default_factory=list, description="Retrieval ids of the setup commands")
+
+
+SUBMIT_RUNNER_SETUP = submit_tool("submit_setup", "Submit what you set up. Call once, at the end.", RunnerSetupOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)
 SUBMIT_TEST_NAME = submit_tool("submit_test_result", "Submit the test's answer and the top of its ranking. Call "

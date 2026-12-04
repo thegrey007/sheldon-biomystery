@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import re
+from dataclasses import replace
 from typing import Any
 
 from sheldon.core.types import Usage
@@ -50,7 +51,11 @@ from sheldon.methods.sheldon.schemas import (
     AtomicTestsNetOut,
     AtomicTestsOut,
     AtomicTestsScoredOut,
+    RunnerSetupOut,
+    SUBMIT_RUNNER_SETUP,
+    with_setup,
 )
+from sheldon.methods.stage import submit_tool
 
 NOT_LISTED = "the answer is not one of the listed pieces"
 REPEAT = 0.8  # word-set overlap at which a test counts as one already run
@@ -722,7 +727,62 @@ def run_tools(run: Any, t: Any) -> Any:
     return tools.without_retrievals()
 
 
+def setup_notes_on(run: Any) -> bool:
+    return bool(run.param("runner_setup_notes", False)) or bool(run.param("runner_setup_call", False))
+
+
+def _names_a_piece(run: Any, text: str) -> bool:
+    low = f" {ct._norm(text)} "
+    return any(len(v) >= 4 and f" {v} " in low for v in
+               {ct._norm(h.subject) for h in run.state.hypotheses.values() if h.group and h.form != ct.NONE_FORM})
+
+
+def render_setup_notes(run: Any, blind: bool = True) -> str:
+    """The setup notes so far, newest last, at most `setup_notes_chars` (4000) characters, oldest cut first; for
+    a runner kept from the pieces (`blind`), a note that names a piece's value is left out."""
+    notes = [n for n in run.state.setup_notes if not (blind and _names_a_piece(run, n["text"]))]
+    lines = [f"- from {n['by']} (round {n['round']}): {n['text']}" for n in notes]
+    cap, out, size = int(run.param("setup_notes_chars", 4000)), [], 0
+    for line in reversed(lines):
+        if size + len(line) > cap and out:
+            break
+        out.append(line)
+        size += len(line) + 1
+    return "\n".join(reversed(out))
+
+
+def keep_setup_note(run: Any, by: str, text: str) -> None:
+    text = " ".join(str(text or "").split())[:int(run.param("setup_note_chars", 800))]
+    if not text:
+        return
+    run.state.setup_notes.append({"by": by, "round": run.round, "text": text})
+    run.ctx.trace.log("atomic_tests.setup_note", round=run.round, by=by, chars=len(text))
+
+
 def run_step(run: Any, t: Any) -> Any:
+    """The test's runner call; under `runner_setup_notes` (or `runner_setup_call`) the form also asks what was
+    set up (`setup`) and the prompt shows the setup notes of earlier runners."""
+    step = _plain_run_step(run, t)
+    if not setup_notes_on(run):
+        return step
+    schema = with_setup(step.schema)
+    tool = submit_tool(step.tool["name"], step.tool["description"], schema)
+    ctx = {**step.context, "setup_on": True, "setup_notes": render_setup_notes(run, blind=is_blind(t))}
+    return replace(step, context=ctx, schema=schema, tool=tool)
+
+
+def setup_step(run: Any, chosen: list[Any]) -> Any:
+    """`runner_setup_call`: one call before the round's runners that prepares, in the shared workspace, what the
+    chosen tests' methods need, blind to the pieces and to every answer."""
+    from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
+
+    tests = "\n".join(f"- [{t.id}] {t.question} Method: {t.method}" for t in chosen)
+    ctx = dict(situation=run.situation(), tests=tests, setup_notes=render_setup_notes(run))
+    return Step("runner_setup", ctx, RunnerSetupOut, SUBMIT_RUNNER_SETUP, "runner_setup",
+                steps=int(run.param("runner_setup_steps", 12)))
+
+
+def _plain_run_step(run: Any, t: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
     rules = "\n".join(f"- {r['id']}: if {r['when']}" for r in t.rules)
@@ -772,6 +832,8 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
 
     s = run.state
     out = out or AtomicResultOut()
+    if setup_notes_on(run):
+        keep_setup_note(run, t.id, getattr(out, "setup", ""))
     file_observations(run, out.observations, retrievals, "test_run")
     if score_tests.is_score(t):
         score_tests.apply(run, t, out, retrievals)
@@ -1086,6 +1148,13 @@ async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
     if not chosen and stop_without_gain(run):
         run.ctx.trace.log("atomic_tests.no_gain", round=run.round,
                           written=[t.id for t in run.state.atests.values() if t.round == run.round])
+    if chosen and run.ctx.budget.ok() and run.param("runner_setup_call", False):
+        tools = getattr(run.ctx, "tools", None)
+        view = tools.without_retrievals() if tools is not None and not run.param(
+            "blind_test_runs_see_retrievals", True) else None
+        made = await staged(run, setup_step(run, chosen), view)
+        usage += made.usage
+        keep_setup_note(run, "setup", getattr(made.parsed, "setup", "") if made.parsed else "")
     if chosen and run.ctx.budget.ok():
         if run.param("candidate_analysis_concurrent", True):
             results = await asyncio.gather(*(staged(run, run_step(run, t), run_tools(run, t)) for t in chosen))

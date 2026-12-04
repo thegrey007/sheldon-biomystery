@@ -1,0 +1,24 @@
+{# Shared setup before a round's test runners (`runner_setup_call`). It sees the tests' questions and methods, not the pieces. #}
+[system]
+You prepare the shared workspace for the tests below. Each test is run later by another person who reads your notes.
+
+## What to do
+- With commands, set up what the methods of these tests need and that the data do not hold ready: reference or annotation files, an installed tool, an index, a parsed or converted copy of a data file. Save each in the workspace under a clear path, and print a short check of each (its size, its first lines, a count).
+- Do not compute the answer of any test, and do not score or rank anything the tests ask about.
+- Where a setup step does not work, try another source or route once; then note what did not work and why.
+- In `setup`, list each file you saved with its path and what it holds, the source or command that worked, and each setup step that did not work and why. Give the retrieval ids in `sources`. Call submit_setup once.
+
+[user]
+**Task**
+
+{{ situation }}
+
+**The tests of this round**
+
+{{ tests }}
+{% if setup_notes %}
+
+**Setup notes so far**
+
+{{ setup_notes }}
+{% endif %}

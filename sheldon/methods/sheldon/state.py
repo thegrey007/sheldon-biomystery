@@ -327,6 +327,8 @@ class State:
         self.groups: dict[str, str] = {}
         #: template name -> its item groups, in the order the list step gave the items
         self.templates: dict[str, list[str]] = {}
+        #: `runner_setup_notes` / `runner_setup_call`: what runners set up in the shared workspace (by, round, text)
+        self.setup_notes: list[dict] = []
         self.contenders_on: bool = False
         #: `contender_widen`: group -> the round its list was last reopened
         self.reopened: dict[str, int] = {}

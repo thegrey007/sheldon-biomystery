@@ -1,0 +1,12 @@
+# Config 98c with runner_setup_notes and runner_setup_call: every test runner reports what it set up in the shared
+# workspace (saved files, the source or command that worked, steps that did not work), later runners see those
+# notes, and one call before each round's runners sets up what the round's test methods need, blind to the pieces.
+extends: 98c_cl2_v5_item_blind_haiku_cli.yaml
+
+tag: exp293
+notes: >-
+  CL-2 version 5 (config 98c + runner_setup_notes + runner_setup_call); claude-haiku-5-5 via claude-cli.
+
+params:
+  runner_setup_notes: true
+  runner_setup_call: true

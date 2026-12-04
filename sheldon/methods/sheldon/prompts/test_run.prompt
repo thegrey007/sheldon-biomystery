@@ -38,13 +38,21 @@ You run one test and report its answer.
 {% if steps %}
 - You have {{ steps }} tool calls for the commands. Submit with submit_test_result before they run out; if the commands have not settled the answer by then, submit what they printed with the rule unclear.
 {% endif %}
+{% if setup_on is defined and setup_on %}
+- Earlier tests on the same data may have set up files in the workspace; their notes are below. Reuse what fits your method, and check a file before you rely on it. In `setup`, say what you set up that a later test can reuse (each saved file with its path and what it holds, the source or command that worked, each setup step that did not work and why), with no scores and no results about the question.
+{% endif %}
 - Run only this test. Call submit_test_result once.
 
 [user]
 **Task**
 
 {{ situation }}
+{% if setup_on is defined and setup_on and setup_notes %}
 
+**Setup notes from earlier tests**
+
+{{ setup_notes }}
+{% endif %}
 **The test**
 
 [{{ id }}] {{ question }}
