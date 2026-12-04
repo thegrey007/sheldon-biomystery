@@ -562,3 +562,15 @@ def test_no_shared_leader_line_without_the_switch_or_without_a_clear_leader(monk
     _apart(run)
     _lead(run, monkeypatch, {})
     assert at.shared_leaders(run) == []
+
+
+def test_an_expected_test_counts_like_any_rule_when_the_floor_is_zero():
+    run = _bay(**{**V5, "link_expected_floor": 0.0})
+    _list(run, ["A", "B", "C"], group="gene")
+    text = render("tests", **at.tests_step(run).context).system
+    assert "Such a rule weakens and rules out like any other rule." in text
+    assert "(`link: expected`) moves no chance" not in text and "can never rule out" not in text
+    assert bayes.expected_counts(run)
+    t = SimpleNamespace(link="expected", in_data=None)
+    weaken, rule_out, floor = bayes.test_weights(run, t)
+    assert floor == 0.0 and rule_out < 1.0 and weaken < 1.0

@@ -1,0 +1,15 @@
+# Config 98e with two switches removed that gained nothing:
+# - link_expected_floor 0.0: a rule test linked expected (its rules rest on field knowledge) weakens and rules out
+#   with the run's weights again, as in config 62a. With floor 1.0 (configs 72 to 98e) such a test runs but moves
+#   no chance, and the groups whose evidence needs field knowledge end tied.
+# - item_blind_keeps_scores off.
+extends: 98e_cl2_v5_runner_setup_haiku_cli.yaml
+
+tag: exp294
+notes: >-
+  CL-2 version 5 (config 98e with expected rule tests counted, link_expected_floor 0.0, and item_blind_keeps_scores
+  off); claude-haiku-5-5 via claude-cli.
+
+params:
+  link_expected_floor: 0.0
+  item_blind_keeps_scores: false

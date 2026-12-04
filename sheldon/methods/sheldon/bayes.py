@@ -55,6 +55,12 @@ def expected_is_neutral(run: Any) -> bool:
             and float(run.param("link_expected_floor", 0.5)) >= 1.0)
 
 
+def expected_counts(run: Any) -> bool:
+    """`link_expected_floor` 0 under `test_links`: a test linked expected weakens and rules out with the run's
+    weights, like a rule test with no link kind."""
+    return links_on(run) and float(run.param("link_expected_floor", 0.5)) <= 0.0
+
+
 def counts_nothing(t: Any) -> bool:
     """A test whose answer moves no chance: another reading of the question (link method), or a test about
     items none of which occurs in the task's data (`presence_gate`)."""
