@@ -215,8 +215,38 @@ def _item(group: str, template: str) -> str:
     return group[len(template) + 2:] if group.startswith(template + ": ") else group
 
 
+def table_ids_on(run: Any) -> bool:
+    """`score_table_ids`: the runner of a template score test sees each value with an id (v1, v2, ...) and heads
+    the table with the ids, and is told that every number must be one the commands printed; the header is read by
+    id, by name, or by a short name whose words fit one value only."""
+    return templates_on(run) and bool(run.param("score_table_ids", False))
+
+
+def columns_on(run: Any) -> bool:
+    """`score_columns`: a template score table in which no item has two scored values is read down each value's
+    column (`column_rows`)."""
+    return templates_on(run) and bool(run.param("score_columns", False))
+
+
+def template_values(run: Any, t: Any) -> list[str]:
+    """Every value of the template's item groups, in group order then piece order, any status, "none of these"
+    left out; the position in this list is the value's id (v1 is the first), so the ids do not move when a
+    piece is removed."""
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    values: list[str] = []
+    seen: set[str] = set()
+    for g in t.score_items:
+        for h in run.state.pieces(g):
+            if h.form != ct.NONE_FORM and ct._norm(h.subject) and ct._norm(h.subject) not in seen:
+                seen.add(ct._norm(h.subject))
+                values.append(h.subject)
+    return values
+
+
 def items_text(run: Any, t: Any) -> str:
-    """What the runner of a template score test scores: the items, and the values live in any of them."""
+    """What the runner of a template score test scores: the items, and the values live in any of them (with
+    their ids under `score_table_ids`)."""
     from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
 
     values: list[str] = []
@@ -225,8 +255,66 @@ def items_text(run: Any, t: Any) -> str:
             if ct._norm(h.subject) not in {ct._norm(v) for v in values}:
                 values.append(h.subject)
     items = [_item(g, t.score_group) for g in t.score_items]
+    if table_ids_on(run):
+        ids = {ct._norm(v): i for i, v in enumerate(template_values(run, t), 1)}
+        shown = "; ".join(f"v{ids[ct._norm(v)]} = {v}" for v in values if ct._norm(v) in ids)
+        return (f"Items ({len(items)}): " + ", ".join(items) + f"\n\nValues ({len(values)}), to score for every "
+                f"item, each with its id: {shown}")
     return (f"Items ({len(items)}): " + ", ".join(items) + f"\n\nValues ({len(values)}), to score for every item: "
             + ", ".join(values))
+
+
+_VALUE_ID = re.compile(r"\[?\s*v\s*(\d+)\s*\]?", re.I)
+
+
+def header_value(header: str, values: list[str]) -> str:
+    """The template value a table header cell names: by id (v3, [v3]), by its name, or by a short name of two or
+    more words that all occur in exactly one value; "" when none fits."""
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    cell = str(header or "").strip()
+    m = _VALUE_ID.fullmatch(cell)
+    if m and 1 <= int(m.group(1)) <= len(values):
+        return values[int(m.group(1)) - 1]
+    for v in values:
+        if ct._norm(v) == ct._norm(cell):
+            return v
+    words = set(re.findall(r"[a-z0-9]+", cell.lower()))
+    if len(words) >= 2:
+        fits = [v for v in values if words <= set(re.findall(r"[a-z0-9]+", v.lower()))]
+        if len(fits) == 1:
+            return fits[0]
+    return ""
+
+
+def column_rows(scores: dict[str, dict[str, float]], value_of: dict[str, str],
+                better: str) -> tuple[dict[str, float], float]:
+    """Rows from a table read down each value's column (group -> piece id -> score, one value per item): within a
+    column of 2 or more items, scores are signed so that higher fits better, the noise scale is 1.4826 x their
+    median absolute deviation (their standard deviation when that is 0), and an item whose gap below the
+    column's best is at least sqrt(2 ln n) x sqrt(2) x scale puts that value at 0; the rest keep 1. Returns
+    (piece id -> weight, the mean scale over the columns)."""
+    sign = -1.0 if better == "lower" else 1.0
+    by_value: dict[str, dict[str, float]] = collections.defaultdict(dict)
+    for row in scores.values():
+        for p, v in row.items():
+            by_value[value_of.get(p, p)][p] = sign * v
+    out: dict[str, float] = {}
+    scales = []
+    for col in by_value.values():
+        if len(col) < 2:
+            out.update(dict.fromkeys(col, 1.0))
+            continue
+        xs = list(col.values())
+        med = statistics.median(xs)
+        scale = 1.4826 * statistics.median(abs(x - med) for x in xs) or statistics.pstdev(xs)
+        if scale <= 0:
+            out.update(dict.fromkeys(col, 1.0))
+            continue
+        scales.append(scale)
+        top, cut = max(xs), math.sqrt(2 * math.log(len(xs)))
+        out.update({p: 0.0 if (top - x) / (math.sqrt(2) * scale) >= cut else 1.0 for p, x in col.items()})
+    return out, (sum(scales) / len(scales) if scales else 0.0)
 
 
 def _lower_quartile(values: list[float]) -> float:
@@ -356,40 +444,55 @@ def table_entries(text: str) -> list[tuple[str, str, float]]:
 def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     """A template score test's answer: keep each (item, value, score) of the form's table that names an item of
     the template and a live piece of that item's group (and, under `denoise_code_check`, a number its commands
-    printed), then build one row per item (`item_rows`)."""
+    printed), then build one row per item (`item_rows`); under `score_columns`, a table in which no item is scored
+    on two values is read down its columns (`column_rows`)."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
     from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
 
     by_item = {ct._norm(_item(g, t.score_group)): g for g in t.score_items}
     check = bool(run.param("denoise_code_check", False))
     numbers = _printed_numbers("\n".join(r.result.render(limit=200_000) for r in retrievals)) if check else []
+    values = template_values(run, t) if table_ids_on(run) else []
     kept: dict[str, dict[str, float]] = {}
-    dropped = 0
+    dropped = unprinted = 0
     for item, name, value in table_entries(getattr(out, "score_table", "")):
         g = by_item.get(ct._norm(item))
         live = {h.id for h in candidates(run, g)} if g else set()
+        if values:
+            name = header_value(name, values) or name
         pid = name if name in live else ""
         if g and not pid:
             got, is_live = at.match(run, g, name)
             pid = got if got in live and is_live else ""
+        if pid and check and not _in_printed(value, numbers):
+            unprinted += 1
         if not pid or (check and not _in_printed(value, numbers)):
             dropped += 1
             continue
         kept.setdefault(g, {})[pid] = value
     hyps = run.state.hypotheses
-    rows, scale = item_rows(kept, {p: ct._norm(hyps[p].subject) for row in kept.values() for p in row}, t.better,
-                            "outlier" if run.param("score_row", "tail") == "outlier" else "tail",
-                            value_baseline=bool(run.param("score_value_baseline", False)))
+    value_of = {p: ct._norm(hyps[p].subject) for row in kept.values() for p in row}
+    by_column = columns_on(run) and len(kept) >= 2 and not any(len(row) >= 2 for row in kept.values())
+    if by_column:
+        rows, scale = column_rows(kept, value_of, t.better)
+    else:
+        rows, scale = item_rows(kept, value_of, t.better,
+                                "outlier" if run.param("score_row", "tail") == "outlier" else "tail",
+                                value_baseline=bool(run.param("score_value_baseline", False)))
     t.scores = {p: v for row in kept.values() for p, v in row.items()}
     t.score_row = rows
     t.absent = []
     t.printed = bool(t.scores)
     t.fired = ""
-    t.status = "done" if any(len(row) >= 2 for row in kept.values()) else "unclear"
+    t.status = "done" if any(len(row) >= 2 for row in kept.values()) or (by_column and scale > 0) else "unclear"
     best = []
     for g in t.score_items:
         row = kept.get(g, {})
         ones = [p for p in row if rows.get(p) == 1.0]
+        if by_column and row:
+            best.append(f"{_item(g, t.score_group)}: " + ", ".join(
+                f"{hyps[p].subject} {'kept' if rows.get(p) == 1.0 else 'far below the best item'}" for p in row))
+            continue
         if len(row) < 2:
             best.append(f"{_item(g, t.score_group)}: not scored")
         elif len(ones) == len(row):
@@ -400,7 +503,8 @@ def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     run.ctx.trace.log("score_tests.item_scored", round=run.round, test=t.id, template=t.score_group,
                       better=t.better, items=len(t.score_items), scored=len(kept), entries=len(t.scores),
                       dropped=dropped, scale=round(scale, 6),
-                      clear=sum(1 for g in kept if any(rows.get(p) == 0.0 for p in kept[g])))
+                      clear=sum(1 for g in kept if any(rows.get(p) == 0.0 for p in kept[g])),
+                      **({"unprinted": unprinted} if check else {}), **({"by_column": True} if by_column else {}))
 
 
 def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:

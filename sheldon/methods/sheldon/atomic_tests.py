@@ -705,6 +705,7 @@ def run_step(run: Any, t: Any) -> Any:
         ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
                    answer_type="item scores", which=False, kinds=kinds(run), all_kinds=which_on(run), rules="",
                    better=t.better, candidates="", items=score_tests.items_text(run, t),
+                   table_ids=score_tests.table_ids_on(run),
                    steps=steps if run.param("test_turn_notice", False) else 0)
         return Step("test_run", ctx, AtomicItemScoreResultOut, SUBMIT_TEST_ITEM_SCORES, f"test_run.{t.id}",
                     steps=steps, require=score_tests.need_item_scores)

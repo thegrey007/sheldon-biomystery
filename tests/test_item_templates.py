@@ -410,3 +410,91 @@ def test_templates_of_one_item_each_with_the_same_values_join_one_template():
     assert list(run.state.templates.values()) == [["alpha: alpha", "beta: beta", "gamma: gamma"]]
     name = next(iter(run.state.templates))
     assert score_tests.template_of(run, name) == ["alpha: alpha", "beta: beta", "gamma: gamma"]
+
+
+# ---- template tables: value ids, printed numbers, one-value columns ----
+
+FORM = dict(score_table_ids=True, score_columns=True, **SHARED)
+
+
+def _run_table(run, text, printed=None, better="higher"):
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "How strongly does each sample express the markers?", "method": "mean marker level",
+        "measures": "marker level", "scores_group": "Tissue", "better": better}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    out = AtomicItemScoreResultOut(answer="scored", rule="scored", finding="m", score_table=text)
+    at.apply_answer(run, t, out, [_printed(printed if printed is not None else text)])
+    return t
+
+
+def test_a_header_cell_is_read_by_id_by_name_or_by_a_short_name_that_fits_one_value():
+    values = ["the same gene (single locus)", "different genes (not single locus)", "no gene"]
+    assert score_tests.header_value("v2", values) == values[1]
+    assert score_tests.header_value("[v1]", values) == values[0]
+    assert score_tests.header_value("No gene", values) == values[2]
+    assert score_tests.header_value("same gene", values) == values[0]
+    assert score_tests.header_value("single locus", values) == ""
+    assert score_tests.header_value("v9", values) == ""
+
+
+def test_the_runner_sees_value_ids_and_the_printed_numbers_line_only_when_on():
+    run = _bay(**FORM)
+    _template(run)
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "q?", "method": "m", "measures": "x", "scores_group": "Tissue", "better": "higher"}]))
+    text = render("test_run", **at.run_step(run, run.state.atests[tid]).context)
+    assert "v1 = liver; v2 = heart; v3 = brain" in text.user
+    assert "each value's id as listed" in text.system and "a number worked out outside the commands" in text.system
+    run = _bay(**ON)
+    _template(run)
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "q?", "method": "m", "measures": "x", "scores_group": "Tissue", "better": "higher"}]))
+    text = render("test_run", **at.run_step(run, run.state.atests[tid]).context)
+    assert "v1 = liver" not in text.user and "a number worked out outside the commands" not in text.system
+
+
+def test_a_table_headed_by_value_ids_keeps_every_entry():
+    run = _bay(**FORM)
+    groups = _template(run)
+    matrix = _matrix()
+    text = "\n".join(["item\tv1\tv2\tv3"] + [f"{i}\t" + "\t".join(str(matrix[i][v]) for v in TISSUES) for i in ITEMS])
+    t = _run_table(run, text)
+    assert len(t.scores) == len(ITEMS) * len(TISSUES) and t.status == "done"
+    assert _leaders(run, groups) == TRUE
+
+
+def test_a_table_with_one_scored_value_is_read_down_its_column():
+    run = _bay(**FORM)
+    _template(run)
+    # only the liver column: S1-S3 hold liver, the rest are far below
+    col = {"S1": 9.0, "S2": 9.4, "S3": 8.8, "S4": 1.0, "S5": 1.2, "S6": 0.8, "S7": 1.1, "S8": 0.9}
+    text = "\n".join(["item\tliver\theart\tbrain"] + [f"{i}\t{v}\t\t" for i, v in col.items()])
+    t = _run_table(run, text)
+    assert t.status == "done"
+    hyps = run.state.hypotheses
+    row = {hyps[p].group.split(": ")[1]: w for p, w in t.score_row.items()}
+    assert row == {"S1": 1.0, "S2": 1.0, "S3": 1.0, "S4": 0.0, "S5": 0.0, "S6": 0.0, "S7": 0.0, "S8": 0.0}
+    assert "S4: liver far below the best item" in t.answer
+
+
+def test_off_a_one_value_table_is_not_scored():
+    run = _bay(**SHARED)
+    _template(run)
+    col = {"S1": 9.0, "S2": 9.4, "S3": 8.8, "S4": 1.0, "S5": 1.2, "S6": 0.8, "S7": 1.1, "S8": 0.9}
+    text = "\n".join(["item\tliver\theart\tbrain"] + [f"{i}\t{v}\t\t" for i, v in col.items()])
+    assert _run_table(run, text).status == "unclear"
+
+
+def test_numbers_the_commands_did_not_print_are_dropped_and_counted():
+    run = _bay(**FORM)
+    assert run.param("denoise_code_check", False)
+    _template(run)
+    matrix = _matrix()
+    text = "\n".join(["item\tv1\tv2\tv3"] + [f"{i}\t" + "\t".join(str(matrix[i][v]) for v in TISSUES) for i in ITEMS])
+    seen = []
+    run.ctx.trace = SimpleNamespace(log=lambda kind, **kw: seen.append((kind, kw)))
+    t = _run_table(run, text, printed="nothing numeric here")
+    assert t.scores == {} and t.status == "unclear"
+    [(_, kw)] = [x for x in seen if x[0] == "score_tests.item_scored"]
+    assert kw["unprinted"] == len(ITEMS) * len(TISSUES)
