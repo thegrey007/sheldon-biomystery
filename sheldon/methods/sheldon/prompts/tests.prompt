@@ -62,6 +62,9 @@ You write the atomic tests that will tell the live pieces apart.
 {% if templates is defined and templates %}
 - A score test may score a whole template at once: give the template's name in `scores_group` (templates here: {{ templates }}). The person who runs it computes, with the same commands, a score for every value of every item of the template, and code {% if value_baseline is defined and value_baseline %}first compares each value's score in one item with the same value's scores in the other items, so a value that scores high in every item gains nothing{% if item_blind_keeps is defined and item_blind_keeps %} (a test whose scores are the same in every item counts in every item as it is){% endif %}, then {% endif %}compares each item's values with its own best, so one test covers every item. Score a template this way, not with one test per item.
 {% endif %}
+{% if shared_leaders is defined and shared_leaders %}
+- {{ shared_leaders }}
+{% endif %}
 - A name test computes the answer itself over all the data, without seeing the pieces: give the group in `names_candidate`, the quantity in `measures`, and leave `rules` empty. Code matches the name it returns to a piece, or lists it as a new piece. Its answer keeps that piece and puts the other pieces down, so write it only when the method computes exactly what the group asks for.
 - Write a score test whenever the data, with reference data the task allows, give a number for each piece that says how well it fits what the question asks: a fit, a match, an error, a count of conflicts, an enrichment. Write two or more score tests with different methods for the same group, and write the rule tests for what a score cannot reach. A rule test whose rules rest on what is usual in the field (`link: expected`) moves no chance.
 {% if markers is defined and markers %}

@@ -532,3 +532,33 @@ def test_the_writer_hears_of_item_blind_tests_only_when_the_switch_is_on():
     _apart(run)
     text = render("tests", **at.tests_step(run).context).system + render("tests", **at.tests_step(run).context).user
     assert "same in every item counts in every item" in text
+
+
+def _lead(run, monkeypatch, leads):
+    """Chances where each item of `leads` has its named value at 0.6 and its other values at 0.2."""
+    ch = {h.id: (0.6 if leads.get(h.group) == h.subject else 0.2) for h in run.state.hypotheses.values()}
+    monkeypatch.setattr(bayes, "chances", lambda run: ch)
+
+
+def test_items_of_a_template_that_lead_with_one_value_are_named_to_the_writer(monkeypatch):
+    run = _bay(**SHARED, separate_shared_leaders=True)
+    _apart(run)
+    _lead(run, monkeypatch, {"T1": "cap", "T2": "cap", "T3": "pole"})
+    assert at.shared_leaders(run) == [("Region of column pair", "cap", ["T1", "T2"])]
+    step = at.tests_step(run)
+    text = render("tests", **step.context).system + render("tests", **step.context).user
+    assert "items `T1`, `T2` all lead with the value `cap`" in text
+    _lead(run, monkeypatch, {"T1": "cap", "T2": "rim", "T3": "pole"})
+    assert at.shared_leaders(run) == []
+
+
+def test_no_shared_leader_line_without_the_switch_or_without_a_clear_leader(monkeypatch):
+    run = _bay(**SHARED)
+    _apart(run)
+    _lead(run, monkeypatch, {"T1": "cap", "T2": "cap"})
+    assert at.shared_leaders(run) == []
+    assert "do not tell some items apart" not in render("tests", **at.tests_step(run).context).user
+    run = _bay(**SHARED, separate_shared_leaders=True)
+    _apart(run)
+    _lead(run, monkeypatch, {})
+    assert at.shared_leaders(run) == []

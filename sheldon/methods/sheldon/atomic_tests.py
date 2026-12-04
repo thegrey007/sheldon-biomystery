@@ -417,10 +417,41 @@ def _template_line(run: Any, name: str, groups: list[str]) -> str:
     return f"{name} ({len(groups)} items: groups {shown})"
 
 
+def shared_leaders(run: Any) -> list[tuple[str, str, list[str]]]:
+    """`separate_shared_leaders`: per template, the leading values that lead two or more of its items, each as
+    (template, value, items). A leader counts when its chance is at least twice its item's median chance."""
+    if not run.param("separate_shared_leaders", False) or not bayes.on(run):
+        return []
+    s, ch, out = run.state, bayes.chances(run), []
+    for name, groups in s.templates.items():
+        by_value: dict[str, list[str]] = {}
+        for g in groups:
+            named = [h for h in ct._live(run, g) if h.form != ct.NONE_FORM]
+            if len(named) < 2:
+                continue
+            values = sorted(ch.get(h.id, 0.0) for h in named)
+            median = values[len(values) // 2]
+            top = max(named, key=lambda h: ch.get(h.id, 0.0))
+            if ch.get(top.id, 0.0) >= 2 * median > 0:
+                by_value.setdefault(top.subject, []).append(g)
+        out += [(name, v, gs) for v, gs in by_value.items() if len(gs) > 1]
+    return out
+
+
+def _shared_leaders_line(found: list[tuple[str, str, list[str]]]) -> str:
+    parts = [f"in template {t}, items {', '.join(f'`{g}`' for g in gs)} all lead with the value `{v}`"
+             for t, v, gs in found]
+    return ("The tests so far do not tell some items apart: " + "; ".join(parts) + ". If the question needs a "
+            "different value for each of these items, write at least one test whose answer differs between these "
+            "items: it measures a property that one item has and the other does not, not how well each value fits "
+            "every item alike.")
+
+
 def tests_step(run: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
     s = run.state
+    found = shared_leaders(run)
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
                pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
@@ -431,7 +462,11 @@ def tests_step(run: Any) -> Any:
                                    if score_tests.template_of(run, k)),
                value_baseline=bool(run.param("score_value_baseline", False)),
                item_blind_keeps=bool(run.param("item_blind_keeps_scores", False)),
+               shared_leaders=_shared_leaders_line(found) if found else "",
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
+    if found:
+        run.ctx.trace.log("atomic_tests.shared_leaders", round=run.round,
+                          leaders=[{"template": t, "value": v, "items": gs} for t, v, gs in found])
     if score_tests.markers_on(run):
         schema, tool = AtomicTestsMarkedOut, SUBMIT_TESTS_MARKED
     elif score_tests.enabled(run):

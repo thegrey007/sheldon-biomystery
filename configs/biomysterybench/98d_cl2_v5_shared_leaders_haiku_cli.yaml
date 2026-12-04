@@ -1,0 +1,11 @@
+# Config 98c with separate_shared_leaders: when two or more items of a template lead with the same value, the test
+# writer of the next round is told so, and told that if the question needs a different value for each item, at
+# least one test must measure a property that tells those items apart.
+extends: 98c_cl2_v5_item_blind_haiku_cli.yaml
+
+tag: exp292
+notes: >-
+  CL-2 version 5 (config 98c + separate_shared_leaders); claude-haiku-5-5 via claude-cli.
+
+params:
+  separate_shared_leaders: true
