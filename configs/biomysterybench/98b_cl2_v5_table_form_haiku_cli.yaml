@@ -4,12 +4,16 @@
 #   number must be one its commands printed (a replicate mean worked out outside the commands is dropped).
 # - score_columns: a table in which no item is scored on two values (one test per value) is read down each value's
 #   column; an item far below the column's best puts that value at 0.
+# - accepted_form_counts (engine): a CLI call that exits with code 0 and no result event after the CLI accepted a
+#   form gives that form as its answer, in place of a call with no tools that rebuilds the form from the prompt.
 extends: 98_cl2_v5_shared_values_haiku_cli.yaml
 
 tag: exp290
 notes: >-
-  CL-2 version 5 (config 98 + score_table_ids + score_columns); claude-haiku-5-5 via claude-cli.
+  CL-2 version 5 (config 98 + score_table_ids + score_columns + accepted_form_counts); claude-haiku-5-5 via claude-cli.
 
 params:
   score_table_ids: true
   score_columns: true
+  engine_params:
+    accepted_form_counts: true

@@ -24,7 +24,7 @@ import sys
 import tempfile
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -112,10 +112,18 @@ class CliResult:
     plan_windows: dict[str, dict] = field(default_factory=dict)
     #: the input of the last `StructuredOutput` call, which the CLI may have rejected against the schema
     last_form_attempt: Any = None
+    #: the input of the last `StructuredOutput` call that the CLI accepted against the schema
+    accepted_form: Any = None
+    #: how many parts of the call gave their accepted form as the answer for lack of a result event
+    forms_without_result: int = 0
 
 
 #: The CLI's own tool that carries the `--json-schema` answer; it runs no command.
 STRUCTURED_OUTPUT_TOOL = "StructuredOutput"
+
+#: The subtype of a run that ended with exit code 0 and no result event after the CLI accepted a form, when
+#: that form is taken as the answer (`form_without_result`).
+FORM_WITHOUT_RESULT = "form_without_result"
 
 #: The result subtype of a run whose every `StructuredOutput` call the CLI rejected against the schema.
 FORM_RETRIES_SPENT = "error_max_structured_output_retries"
@@ -193,12 +201,15 @@ async def ensure_folder(folder: Path, attempts: int = 4, wait_seconds: float = 5
 
 async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, str],
               timeout_seconds: float, followup: Callable[[CliResult], str | None] | None = None,
-              followup_turns: int = 0) -> CliResult:
+              followup_turns: int = 0, keep_accepted_form: bool = False) -> CliResult:
     """Run one CLI process to completion and read its `result` event.
 
     With `followup`, the session is kept on disk, and each finished result is given to `followup`: a message it
     returns goes to the same session with `--resume` (with at least `followup_turns` turns), and the parts are
     joined; None ends the call. `followup` sets its own limit.
+
+    With `keep_accepted_form`, a process that exits with code 0 and no result event after the CLI accepted a
+    form gives that form as its answer (`form_without_result`), before `followup` sees it.
 
     A call that found no login is repeated after each of `LOGIN_RETRY_SECONDS`, and a call that could
     not reach the API after each of `CONNECTION_RETRY_SECONDS`; such a repeat starts the session again.
@@ -218,8 +229,12 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
         sessions.append(str(uuid.uuid4()))
         return session_argv(argv, sessions[-1])
 
+    async def call(args: list[str], text: str) -> CliResult:
+        res = await _run_gated(args, text, cwd=cwd, env=env, timeout_seconds=timeout_seconds)
+        return form_without_result(res) if keep_accepted_form else res
+
     try:
-        res = await _run_gated(fresh_argv(), prompt, cwd=cwd, env=env, timeout_seconds=timeout_seconds)
+        res = await call(fresh_argv(), prompt)
         logins, connections = list(LOGIN_RETRY_SECONDS), list(CONNECTION_RETRY_SECONDS)
         plan_repeats = PLAN_LIMIT_REPEATS
         while True:
@@ -235,8 +250,7 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
                 plan_gate.close_until(until)
                 print(f"  claude CLI reached the plan limit; the session goes on after the reset at "
                       f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(until))}", file=sys.stderr)
-                part = await _run_gated(resume_argv(argv, sessions[-1], res), CONTINUE_PROMPT, cwd=cwd, env=env,
-                                        timeout_seconds=timeout_seconds)
+                part = await call(resume_argv(argv, sessions[-1], res), CONTINUE_PROMPT)
                 res = joined(res, part)
                 continue
             else:
@@ -247,15 +261,25 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
                 if followup_turns and "--max-turns" in more[:-1]:
                     i = more.index("--max-turns") + 1
                     more[i] = str(max(int(more[i]), int(followup_turns)))
-                part = await _run_gated(more, message, cwd=cwd, env=env, timeout_seconds=timeout_seconds)
+                part = await call(more, message)
                 res = joined(res, part)
                 continue
             print(f"  claude CLI {why}; repeating the call in {delay:.0f}s", file=sys.stderr)
             await asyncio.sleep(delay)
-            res = await _run_gated(fresh_argv(), prompt, cwd=cwd, env=env, timeout_seconds=timeout_seconds)
+            res = await call(fresh_argv(), prompt)
     finally:
         for session in sessions:
             forget_session(env, session)
+
+
+def form_without_result(res: CliResult) -> CliResult:
+    """`res` with its accepted form as the answer when the process exited with code 0 and wrote no result event
+    after the CLI accepted a `StructuredOutput` form; any other result unchanged. Usage stays as read: without a
+    result event the stream carries no cost."""
+    if res.subtype != "no_result" or res.exit_code != 0 or not isinstance(res.accepted_form, dict):
+        return res
+    return replace(res, text=json.dumps(res.accepted_form), structured=res.accepted_form, is_error=False,
+                   subtype=FORM_WITHOUT_RESULT, forms_without_result=res.forms_without_result + 1)
 
 
 #: The prompt of a session that goes on after the plan limit reset.
@@ -290,7 +314,9 @@ def joined(first: CliResult, then: CliResult) -> CliResult:
         tool_uses=first.tool_uses + then.tool_uses, tools_offered=then.tools_offered or first.tools_offered,
         mcp_status=then.mcp_status or first.mcp_status, num_turns=first.num_turns + then.num_turns,
         plan_windows=plan_gate.merge(first.plan_windows, then.plan_windows),
-        last_form_attempt=then.last_form_attempt if then.last_form_attempt is not None else first.last_form_attempt)
+        last_form_attempt=then.last_form_attempt if then.last_form_attempt is not None else first.last_form_attempt,
+        accepted_form=then.accepted_form if then.accepted_form is not None else first.accepted_form,
+        forms_without_result=first.forms_without_result + then.forms_without_result)
 
 
 def forget_session(env: dict[str, str], session: str) -> None:
@@ -364,6 +390,8 @@ def parse_stream(stream: str, exit_code: int, stderr: str) -> CliResult:
     tool_uses: list[str] = []
     plan_windows: dict[str, dict] = {}
     last_form_attempt: Any = None
+    form_inputs: dict[str, Any] = {}
+    accepted_form: Any = None
     for line in stream.splitlines():
         try:
             event = json.loads(line)
@@ -386,12 +414,20 @@ def parse_stream(stream: str, exit_code: int, stderr: str) -> CliResult:
                     tool_uses.append(block.get("name", ""))
                     if block.get("name") == STRUCTURED_OUTPUT_TOOL:
                         last_form_attempt = block.get("input")
+                        form_inputs[str(block.get("id", ""))] = block.get("input")
+        elif kind == "user":
+            content = (event.get("message") or {}).get("content")
+            for block in content if isinstance(content, list) else []:
+                if (isinstance(block, dict) and block.get("type") == "tool_result"
+                        and str(block.get("tool_use_id", "")) in form_inputs and not block.get("is_error")):
+                    accepted_form = form_inputs[str(block["tool_use_id"])]
         elif kind == "result":
             result = event
     if result is None:
         return CliResult(text="", is_error=True, subtype="no_result", exit_code=exit_code, stderr=stderr,
                          stream=stream, model=model, tool_uses=tool_uses, tools_offered=offered,
-                         mcp_status=mcp_status, plan_windows=plan_windows, last_form_attempt=last_form_attempt)
+                         mcp_status=mcp_status, plan_windows=plan_windows, last_form_attempt=last_form_attempt,
+                         accepted_form=accepted_form)
     u = result.get("usage") or {}
     usage = Usage(
         calls=max(len(message_ids), 1),
@@ -417,6 +453,7 @@ def parse_stream(stream: str, exit_code: int, stderr: str) -> CliResult:
         num_turns=int(result.get("num_turns") or 0),
         plan_windows=plan_windows,
         last_form_attempt=last_form_attempt,
+        accepted_form=accepted_form,
     )
 
 

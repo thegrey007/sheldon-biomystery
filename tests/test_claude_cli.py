@@ -445,3 +445,96 @@ def test_a_run_whose_forms_were_all_rejected_keeps_the_last_one_only_when_on(mon
     assert [s.candidate for s in out.scores] == ["h1", "h2"] and out.rule == "unclear" and out.sources == []
     [kept] = [e for kind, e in ctx.trace.events if kind == "engine.form_attempt_kept"]
     assert set(kept["missing"]) == {"rule", "finding", "sources", "observations"}
+
+
+# ---- a form the CLI accepted before it exited with no result event (accepted_form_counts) ----
+
+def _form_with_id(form: dict, call_id: str) -> dict:
+    return {"type": "assistant", "message": {"id": f"m-{call_id}", "content": [
+        {"type": "tool_use", "id": call_id, "name": "StructuredOutput", "input": form}]}}
+
+
+def _form_reply(call_id: str, accepted: bool) -> dict:
+    text = "Structured output provided successfully" if accepted else "Output does not match required schema: x"
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": call_id, "content": text, **({} if accepted else {"is_error": True})}]}}
+
+
+def test_parse_stream_keeps_the_last_form_the_cli_accepted_and_not_a_rejected_one():
+    good, bad = {"answer": "good"}, {"answer": "bad"}
+    res = claude_cli.parse_stream(stream(init(["StructuredOutput"]), _form_with_id(good, "a"), _form_reply("a", True),
+                                         _form_with_id(bad, "b"), _form_reply("b", False)), 0, "")
+    assert res.subtype == "no_result" and res.accepted_form == good and res.last_form_attempt == bad
+    plain = claude_cli.parse_stream(stream(init([]), {"type": "user", "message": {"content": "text only"}}, result()),
+                                    0, "")
+    assert plain.accepted_form is None and plain.subtype == "success"
+
+
+def test_form_without_result_takes_the_accepted_form_only_after_a_clean_exit_with_no_result():
+    form = {"answer": "x"}
+    lost = claude_cli.parse_stream(stream(init(["StructuredOutput"]), _form_with_id(form, "a"), _form_reply("a", True)),
+                                   0, "")
+    kept = claude_cli.form_without_result(lost)
+    assert kept.structured == form and not kept.is_error and kept.forms_without_result == 1
+    assert kept.subtype == claude_cli.FORM_WITHOUT_RESULT and json.loads(kept.text) == form
+    killed = claude_cli.parse_stream(stream(init(["StructuredOutput"]), _form_with_id(form, "a"),
+                                            _form_reply("a", True)), -9, "")
+    assert claude_cli.form_without_result(killed) is killed
+    rejected = claude_cli.parse_stream(stream(init(["StructuredOutput"]), _form_with_id(form, "a"),
+                                              _form_reply("a", False)), 0, "")
+    assert claude_cli.form_without_result(rejected) is rejected
+    finished = claude_cli.parse_stream(stream(init([]), result()), 0, "")
+    assert claude_cli.form_without_result(finished) is finished
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_a_resumed_part_with_no_result_gives_its_accepted_form_to_the_followup_only_when_kept(monkeypatch, keep):
+    first, second = {"n": 1}, {"n": 2}
+    parts = [claude_cli.CliResult(text="", structured=first, subtype="success", num_turns=2),
+             claude_cli.parse_stream(stream(init(["StructuredOutput"]), _form_with_id(second, "a"),
+                                            _form_reply("a", True)), 0, "")]
+
+    async def fake(argv, prompt, **kw):
+        return parts.pop(0)
+
+    monkeypatch.setattr(claude_cli, "_run_gated", fake)
+    monkeypatch.setattr(claude_cli, "forget_session", lambda env, s: None)
+    monkeypatch.setattr(claude_cli.plan_gate, "is_enabled", lambda: False)
+    seen = []
+
+    def followup(res):
+        seen.append(res.structured)
+        return "send it again" if len(seen) == 1 else None
+
+    res = asyncio.run(claude_cli.run(["claude", "-p", "--max-turns", "5"], "go", cwd=".", env={}, timeout_seconds=10,
+                                     followup=followup, keep_accepted_form=keep))
+    if keep:
+        assert seen == [first, second] and res.structured == second and not res.is_error
+        assert res.forms_without_result == 1
+    else:
+        assert seen == [first, None] and res.structured is None and res.subtype == "no_result"
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_the_engine_counts_an_accepted_form_with_no_result_event_only_when_on(monkeypatch, on):
+    from sheldon.methods.sheldon.schemas import AtomicScoreResultOut  # noqa: PLC0415
+
+    async def fake_run(argv, prompt, *, keep_accepted_form=False, **kw):
+        res = claude_cli.parse_stream(stream(init(["StructuredOutput", "mcp__harness__run_shell"]),
+                                             _form_with_id(SCORES, "a"), _form_reply("a", True)), 0, "")
+        return claude_cli.form_without_result(res) if keep_accepted_form else res
+
+    monkeypatch.setattr(cli_engine.claude_cli, "run", fake_run)
+    monkeypatch.setattr(cli_engine, "record_spend", lambda **kw: None)
+    tool = {"name": "submit", "input_schema": AtomicScoreResultOut.model_json_schema()}
+    ctx = context()
+    res = asyncio.run(cli_engine.ClaudeCliEngine(accepted_form_counts=on).run(
+        ctx, "q", system="S", extra_tools=[tool], stop_on={"submit"}))
+    kinds = [kind for kind, _ in ctx.trace.events]
+    if not on:
+        assert res.stopped_by == "error:no_result" and not res.tool_calls
+        assert "engine.form_without_result" not in kinds
+        return
+    assert res.stopped_by == "submit" and res.tool_calls[0].input == SCORES
+    [event] = [e for kind, e in ctx.trace.events if kind == "engine.form_without_result"]
+    assert event["parts"] == 1 and event["subtype"] == claude_cli.FORM_WITHOUT_RESULT

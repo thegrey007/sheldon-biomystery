@@ -22,6 +22,10 @@ forms it rejected a set number of times with no structured output. Under
 `last_form_attempt_counts: true` the last form the model tried then counts as
 the call; the step's model gives the properties it left out their defaults.
 
+The CLI can exit with code 0 and write no result event after it accepted a
+form. Under `accepted_form_counts: true` the last form it accepted then counts
+as the call, and a hand-in check runs on it as on any form.
+
 Under `handin_resume: true` the engine takes a stage's hand-in check
 (`handin_checks`): a form the check sends back goes to the same session with
 `--resume` and the check's message, at most `check_retries` times, and the
@@ -40,6 +44,7 @@ message. Each step's stream-json transcript is kept beside the task's trace.
       probe_timeout: 1900      # seconds one probe call may take; above the shell's own timeout
       model: null              # this engine's model; null takes the run's model
       last_form_attempt_counts: false
+      accepted_form_counts: false
       handin_resume: false
       handin_resume_stages: []
       handin_resume_turns: 8   # turns a sent-back form gets at least, to look again before it submits
@@ -219,6 +224,8 @@ class ClaudeCliEngine(Engine):
         followup = self.handin_followup(ctx, handin, schema_name, tag, events)
         more = ({"followup": followup, "followup_turns": int(self.param("handin_resume_turns", 8) or 0)}
                 if followup is not None else {})
+        if self.param("accepted_form_counts", False):
+            more["keep_accepted_form"] = True
         try:
             for attempt in range(1, MCP_CONNECT_ATTEMPTS + 1):
                 res = await claude_cli.run(argv, prompt, cwd=cwd, env=env,
@@ -248,6 +255,9 @@ class ClaudeCliEngine(Engine):
             tools_offered=res.tools_offered, probe_calls=len(bridge.calls) if bridge is not None else 0,
             transcript=transcript.name if transcript else None,
         )
+        if res.forms_without_result:
+            ctx.trace.log("engine.form_without_result", engine=self.name, tag=tag, parts=res.forms_without_result,
+                          subtype=res.subtype)
         # With `--json-schema` the CLI offers its own StructuredOutput tool for the final answer.
         unexpected = [t for t in res.tools_offered if not t.startswith(f"mcp__{SERVER}__")
                       and not (schema is not None and t == STRUCTURED_OUTPUT_TOOL)]
