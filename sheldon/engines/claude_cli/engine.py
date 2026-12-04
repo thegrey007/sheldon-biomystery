@@ -17,8 +17,9 @@ result comes back, and context compaction. The model sees each probe as
 
 A step that must end in a submit tool gets that tool's input schema as
 `--json-schema`, and the structured output comes back as the call to it.
-The schema lists every property as required, and the CLI ends a run whose
-forms it rejected a set number of times with no structured output. Under
+The schema lists every property as required (under `form_requires_all_fields:
+false`, only the properties the tool's own schema requires), and the CLI ends a
+run whose forms it rejected a set number of times with no structured output. Under
 `last_form_attempt_counts: true` the last form the model tried then counts as
 the call; the step's model gives the properties it left out their defaults.
 
@@ -44,6 +45,7 @@ message. Each step's stream-json transcript is kept beside the task's trace.
       probe_timeout: 1900      # seconds one probe call may take; above the shell's own timeout
       model: null              # this engine's model; null takes the run's model
       last_form_attempt_counts: false
+      form_requires_all_fields: true
       accepted_form_counts: false
       handin_resume: false
       handin_resume_stages: []
@@ -209,6 +211,9 @@ class ClaudeCliEngine(Engine):
             return EngineResult(text="", stopped_by="unavailable")
 
         schema, schema_name = _terminal_schema(extra_tools, stop_on)
+        if schema_name and not self.param("form_requires_all_fields", True):
+            # The tool's own schema: a field with a default may be left out and takes its default.
+            schema = next(t["input_schema"] for t in extra_tools or [] if t.get("name") == schema_name)
         probe_timeout = float(self.param("probe_timeout", 1900))
         bridge = (ProbeBridge(ctx.tools, asyncio.get_running_loop(), trace=ctx.trace, timeout=probe_timeout)
                   if ctx.tools else None)

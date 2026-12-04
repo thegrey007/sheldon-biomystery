@@ -447,6 +447,26 @@ def test_a_run_whose_forms_were_all_rejected_keeps_the_last_one_only_when_on(mon
     assert set(kept["missing"]) == {"rule", "finding", "sources", "observations"}
 
 
+@pytest.mark.parametrize("all_required", [True, False])
+def test_the_form_schema_requires_only_the_fields_without_a_default_when_asked(monkeypatch, all_required):
+    from sheldon.methods.sheldon.schemas import AtomicScoreResultOut  # noqa: PLC0415
+
+    sent = []
+
+    async def fake_run(argv, prompt, **kw):
+        sent.append(json.loads(argv[argv.index("--json-schema") + 1]))
+        return claude_cli.parse_stream(stream(init(["StructuredOutput"]), result()), 0, "")
+
+    monkeypatch.setattr(cli_engine.claude_cli, "run", fake_run)
+    monkeypatch.setattr(cli_engine, "record_spend", lambda **kw: None)
+    tool = {"name": "submit", "input_schema": AtomicScoreResultOut.model_json_schema()}
+    asyncio.run(cli_engine.ClaudeCliEngine(form_requires_all_fields=all_required).run(
+        context(), "q", system="S", extra_tools=[tool], stop_on={"submit"}))
+    required = set(sent[0].get("required", []))
+    assert required == ({"answer", "rule", "finding", "sources", "observations", "scores"} if all_required else set())
+    assert sent[0]["additionalProperties"] is False
+
+
 # ---- a form the CLI accepted before it exited with no result event (accepted_form_counts) ----
 
 def _form_with_id(form: dict, call_id: str) -> dict:
