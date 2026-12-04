@@ -1,0 +1,12 @@
+# Config 98b with item_blind_keeps_scores: a template score table whose rows are the same in every item (the test
+# does not tell the items apart, for example a count per candidate that finds both parents but not which is
+# which) is scored without score_value_baseline, so its row counts in every item. With the baseline such a row
+# goes flat in every item and the test counts for nothing.
+extends: 98b_cl2_v5_table_form_haiku_cli.yaml
+
+tag: exp291
+notes: >-
+  CL-2 version 5 (config 98b + item_blind_keeps_scores); claude-haiku-5-5 via claude-cli.
+
+params:
+  item_blind_keeps_scores: true

@@ -498,3 +498,37 @@ def test_numbers_the_commands_did_not_print_are_dropped_and_counted():
     assert t.scores == {} and t.status == "unclear"
     [(_, kw)] = [x for x in seen if x[0] == "score_tests.item_scored"]
     assert kw["unprinted"] == len(ITEMS) * len(TISSUES)
+
+
+def test_a_table_with_the_same_row_in_every_item_is_item_blind():
+    # two parents found by one count per candidate; the count does not say which parent is which
+    scores = {"mother": {"m-s5": 98.0, "m-s13": 90.0, "m-s1": 941.0, "m-s2": 838.0},
+              "father": {"f-s5": 98.0, "f-s13": 90.0, "f-s1": 941.0, "f-s2": 838.0}}
+    value_of = {p: p.split("-")[1] for row in scores.values() for p in row}
+    assert score_tests.is_item_blind(scores, value_of)
+    scores["father"]["f-s1"] = 940.0
+    assert not score_tests.is_item_blind(scores, value_of)
+    assert not score_tests.is_item_blind({"mother": scores["mother"]}, value_of)
+
+
+def test_the_value_baseline_takes_all_of_an_item_blind_row_and_without_it_the_row_keeps_the_two_parents():
+    scores = {"mother": {"m-s5": 98.0, "m-s13": 90.0, "m-s1": 941.0, "m-s2": 838.0, "m-s3": 850.0},
+              "father": {"f-s5": 98.0, "f-s13": 90.0, "f-s1": 941.0, "f-s2": 838.0, "f-s3": 850.0}}
+    value_of = {p: p.split("-")[1] for row in scores.values() for p in row}
+    based, _ = score_tests.item_rows(scores, value_of, "lower", "outlier", value_baseline=True)
+    assert set(based.values()) == {1.0}
+    plain, _ = score_tests.item_rows(scores, value_of, "lower", "outlier")
+    for g in ("m", "f"):
+        assert plain[f"{g}-s5"] == plain[f"{g}-s13"] == 1.0
+        assert plain[f"{g}-s1"] == plain[f"{g}-s2"] == plain[f"{g}-s3"] == 0.0
+
+
+def test_the_writer_hears_of_item_blind_tests_only_when_the_switch_is_on():
+    run = _bay(**SHARED)
+    _apart(run)
+    text = render("tests", **at.tests_step(run).context).system + render("tests", **at.tests_step(run).context).user
+    assert "same in every item counts in every item" not in text
+    run = _bay(**SHARED, item_blind_keeps_scores=True)
+    _apart(run)
+    text = render("tests", **at.tests_step(run).context).system + render("tests", **at.tests_step(run).context).user
+    assert "same in every item counts in every item" in text

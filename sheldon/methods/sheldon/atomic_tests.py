@@ -430,6 +430,7 @@ def tests_step(run: Any) -> Any:
                templates=", ".join(_template_line(run, k, v) for k, v in s.templates.items()
                                    if score_tests.template_of(run, k)),
                value_baseline=bool(run.param("score_value_baseline", False)),
+               item_blind_keeps=bool(run.param("item_blind_keeps_scores", False)),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
     if score_tests.markers_on(run):
         schema, tool = AtomicTestsMarkedOut, SUBMIT_TESTS_MARKED

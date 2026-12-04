@@ -341,6 +341,20 @@ def value_baselined(scores: dict[str, dict[str, float]], value_of: dict[str, str
             for g, row in scores.items()}
 
 
+def is_item_blind(scores: dict[str, dict[str, float]], value_of: dict[str, str]) -> bool:
+    """True when 2 or more items are scored and every value scored in 2 or more items has the same score in each
+    of them: the test does not tell the items apart, so its row is evidence on which values the answer uses."""
+    by_value: dict[str, list[float]] = collections.defaultdict(list)
+    for row in scores.values():
+        for p, v in row.items():
+            by_value[value_of.get(p, p)].append(v)
+    shared = [vs for vs in by_value.values() if len(vs) >= 2]
+    if len(scores) < 2 or not shared:
+        return False
+    size = max(abs(v) for vs in shared for v in vs) or 1.0
+    return all(max(vs) - min(vs) <= 1e-9 * size for vs in shared)
+
+
 def item_rows(scores: dict[str, dict[str, float]], value_of: dict[str, str], better: str,
               mode: str = "outlier", value_baseline: bool = False) -> tuple[dict[str, float], float]:
     """One row per item from an items-by-values score matrix (group -> piece id -> score); returns (piece id ->
@@ -473,12 +487,13 @@ def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     hyps = run.state.hypotheses
     value_of = {p: ct._norm(hyps[p].subject) for row in kept.values() for p in row}
     by_column = columns_on(run) and len(kept) >= 2 and not any(len(row) >= 2 for row in kept.values())
+    blind = bool(run.param("item_blind_keeps_scores", False)) and is_item_blind(kept, value_of)
     if by_column:
         rows, scale = column_rows(kept, value_of, t.better)
     else:
         rows, scale = item_rows(kept, value_of, t.better,
                                 "outlier" if run.param("score_row", "tail") == "outlier" else "tail",
-                                value_baseline=bool(run.param("score_value_baseline", False)))
+                                value_baseline=bool(run.param("score_value_baseline", False)) and not blind)
     t.scores = {p: v for row in kept.values() for p, v in row.items()}
     t.score_row = rows
     t.absent = []
@@ -504,7 +519,8 @@ def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
                       better=t.better, items=len(t.score_items), scored=len(kept), entries=len(t.scores),
                       dropped=dropped, scale=round(scale, 6),
                       clear=sum(1 for g in kept if any(rows.get(p) == 0.0 for p in kept[g])),
-                      **({"unprinted": unprinted} if check else {}), **({"by_column": True} if by_column else {}))
+                      **({"unprinted": unprinted} if check else {}), **({"by_column": True} if by_column else {}),
+                      **({"item_blind": True} if blind else {}))
 
 
 def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
