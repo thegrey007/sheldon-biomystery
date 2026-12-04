@@ -42,15 +42,20 @@ def _matrix(true=TRUE, high=5.0, noise=None):
             for i, (item, t) in enumerate(true.items())}
 
 
+def _table(matrix, sep="\t"):
+    values = list(next(iter(matrix.values())))
+    return "\n".join([sep.join(["item", *values])]
+                     + [sep.join([i, *(str(row.get(v, "")) for v in values)]) for i, row in matrix.items()])
+
+
 def _score_template(run, matrix, better="higher", name="Tissue"):
     [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
         "question": "How strongly does each sample express each tissue's markers?", "method": "mean marker level",
         "measures": "marker level", "scores_group": name, "better": better}]))
     t = run.state.atests[tid]
     t.status = "picked"
-    entries = [{"item": i, "value": v, "score": s} for i, row in matrix.items() for v, s in row.items()]
-    text = "\n".join(f"{e['item']} {e['value']} {e['score']}" for e in entries)
-    out = AtomicItemScoreResultOut(answer="scored", rule="scored", finding=text, item_scores=entries)
+    text = _table(matrix)
+    out = AtomicItemScoreResultOut(answer="scored", rule="scored", finding="mean marker level", score_table=text)
     at.apply_answer(run, t, out, [_printed(text)])
     return t
 
@@ -95,6 +100,21 @@ def test_lower_better_flips_the_row():
               "S3": {"S3-a": 0.1, "S3-b": 9.2, "S3-c": 8.8}}
     rows, _ = score_tests.item_rows(scores, {p: p.split("-")[1] for row in scores.values() for p in row}, "lower")
     assert [p for p, w in rows.items() if w == 1.0] == ["S1-a", "S2-b", "S3-a"]
+
+
+@pytest.mark.parametrize("text", [
+    "item\tliver\theart\nS1\t5.1\t\nS2\t0.2\t4.0",
+    "| item | liver | heart |\n|---|---|---|\n| S1 | 5.1 | |\n| S2 | 0.2 | 4.0 |",
+    "item,liver,heart\nS1,5.1,n/a\nS2,0.2,4.0",
+    "item   liver   heart\nS1     5.1     NaN\nS2     0.2     4.0",
+])
+def test_the_score_table_is_read_with_any_common_separator_and_empty_cells_skipped(text):
+    assert score_tests.table_entries(text) == [("S1", "liver", 5.1), ("S2", "liver", 0.2), ("S2", "heart", 4.0)]
+
+
+def test_a_table_with_fewer_than_two_scores_is_sent_back():
+    assert score_tests.need_item_scores(AtomicItemScoreResultOut(score_table="item\tliver\nS1\t5")) is not None
+    assert score_tests.need_item_scores(AtomicItemScoreResultOut(score_table="item\tliver\nS1\t5\nS2\t1")) is None
 
 
 # ---- one score test over a template ----
@@ -147,7 +167,7 @@ def test_the_runner_is_shown_the_items_and_the_values():
     step = at.run_step(run, run.state.atests[tid])
     assert step.schema is AtomicItemScoreResultOut
     text = render("test_run", **step.context)
-    assert "Items (8): S1, S2" in text.user and "liver, heart, brain" in text.user and "item_scores" in text.system
+    assert "Items (8): S1, S2" in text.user and "liver, heart, brain" in text.user and "score_table" in text.system
 
 
 def test_template_groups_render_one_line_each():

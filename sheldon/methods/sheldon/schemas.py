@@ -527,16 +527,12 @@ class AtomicScoreResultOut(AtomicResultOut):
                                      "scored")
 
 
-class ItemScore(BaseModel):
-    item: str = Field(default="", description="The item as listed")
-    value: str = Field(default="", description="The value as listed")
-    score: float = Field(default=0.0, description="The score the commands printed for this value of this item")
-
-
 class AtomicItemScoreResultOut(AtomicResultOut):
-    """`score_templates`: the scores of every listed value for every listed item."""
-    item_scores: list[ItemScore] = Field(default_factory=list, description="One entry per item and value the "
-                                         "commands scored")
+    """`score_templates`: the scores of every listed value for every listed item, as one table."""
+    score_table: str = Field(default="", description="The scores as a tab-separated table: a header line with "
+                             "the word item and then the values as listed, then one line per item with the item as "
+                             "listed and its score for each value, as printed; leave a cell empty where the method "
+                             "gives no score")
 
 
 class PieceScoreRows(PieceScore):

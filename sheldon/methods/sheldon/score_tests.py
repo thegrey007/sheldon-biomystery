@@ -293,9 +293,42 @@ def _in_printed(value: float, numbers: list[float]) -> bool:
     return i < len(numbers) and numbers[i] <= value + tol
 
 
+def _cells(line: str, sep: str) -> list[str]:
+    if sep == "|":
+        return [c.strip() for c in line.strip().strip("|").split("|")]
+    if sep == "  ":
+        return [c.strip() for c in re.split(r"\s{2,}", line.strip())]
+    return [c.strip() for c in line.split(sep)]
+
+
+def table_entries(text: str) -> list[tuple[str, str, float]]:
+    """The (item, value, score) entries of a score table: a header line that names the values after a first
+    cell, then one line per item with its scores. Cells are split by the first of tab, `|` or comma found in the
+    header line, else by runs of 2 or more spaces; separator lines and cells that are not finite numbers are
+    skipped."""
+    lines = [ln for ln in str(text or "").splitlines() if ln.strip() and not re.fullmatch(r"[\s|:+=-]+", ln)]
+    if len(lines) < 2:
+        return []
+    sep = next((s for s in ("\t", "|", ",") if s in lines[0]), "  ")
+    values = _cells(lines[0], sep)[1:]
+    out: list[tuple[str, str, float]] = []
+    for ln in lines[1:]:
+        cells = _cells(ln, sep)
+        if not cells or not cells[0]:
+            continue
+        for value, cell in zip(values, cells[1:]):
+            try:
+                x = float(cell)
+            except ValueError:
+                continue
+            if value and math.isfinite(x):
+                out.append((cells[0], value, x))
+    return out
+
+
 def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
-    """A template score test's answer: keep each reported (item, value, score) that names an item of the
-    template and a live piece of that item's group (and, under `denoise_code_check`, a number its commands
+    """A template score test's answer: keep each (item, value, score) of the form's table that names an item of
+    the template and a live piece of that item's group (and, under `denoise_code_check`, a number its commands
     printed), then build one row per item (`item_rows`)."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
     from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
@@ -305,19 +338,14 @@ def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     numbers = _printed_numbers("\n".join(r.result.render(limit=200_000) for r in retrievals)) if check else []
     kept: dict[str, dict[str, float]] = {}
     dropped = 0
-    for e in getattr(out, "item_scores", None) or []:
-        g = by_item.get(ct._norm(str(getattr(e, "item", "") or "")))
+    for item, name, value in table_entries(getattr(out, "score_table", "")):
+        g = by_item.get(ct._norm(item))
         live = {h.id for h in candidates(run, g)} if g else set()
-        name = str(getattr(e, "value", "") or "").strip()
         pid = name if name in live else ""
         if g and not pid:
             got, is_live = at.match(run, g, name)
             pid = got if got in live and is_live else ""
-        try:
-            value = float(getattr(e, "score", math.nan))
-        except (TypeError, ValueError):
-            value = math.nan
-        if not pid or math.isnan(value) or (check and not _in_printed(value, numbers)):
+        if not pid or (check and not _in_printed(value, numbers)):
             dropped += 1
             continue
         kept.setdefault(g, {})[pid] = value
@@ -456,7 +484,8 @@ def need_scores(out: Any) -> str | None:
 
 
 def need_item_scores(out: Any) -> str | None:
-    if len(getattr(out, "item_scores", None) or []) >= 2:
+    if len(table_entries(getattr(out, "score_table", ""))) >= 2:
         return None
-    return ("the form has fewer than two item scores. Give, for every listed item, the score of every listed "
-            "value the commands scored, with the number they printed.")
+    return ("the score table has fewer than two scores. Give it tab-separated: a header line with the word item "
+            "and then the values as listed, then one line per item with the item as listed and its score for "
+            "each value, as the commands printed it.")
