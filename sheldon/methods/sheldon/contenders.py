@@ -103,6 +103,9 @@ def configure(run: Any) -> None:
     for k in ("test_links", "presence_gate", "denoise_code_check", "score_tests"):
         if run.param(k, False) and not (bayes and str(run.param("bayes_score", "share")) == "row"):
             clash.append(f"{k} without contender_update: bayes and bayes_score: row")
+    unknown = [c for c in (run.param("contender_checks", None) or []) if c not in LIST_CHECKS]
+    if unknown:
+        clash.append(f"contender_checks naming {', '.join(map(str, unknown))} (known: {', '.join(LIST_CHECKS)})")
     if clash:
         raise ValueError(f"sheldon: contenders cannot run with {', '.join(clash)}")
     run.ctx.trace.log("contenders.on")
@@ -277,21 +280,24 @@ def many_on(run: Any) -> bool:
 
 
 def offered(question: str) -> list[str]:
-    """The candidates a question lists (after "candidate(s)", "choose from" or
-    "from the following": a comma list of four or more items), or []."""
+    """The candidates a question lists: a comma list of four or more items in the sentence that follows
+    "candidate(s)", "choose from" or "from the following", or []. The search stops at the end of that sentence
+    (a full stop before a capital letter, or a blank line), so a later list of the task statement, such as its
+    allowed network hosts, is not taken."""
     q = str(question or "")
-    m = _OFFER.search(q)
-    if not m:
-        return []
-    seqs = _SEQ.findall(q[m.end():])
-    if not seqs:
-        return []
-    items = []
-    for raw in max(seqs, key=lambda x: x.count(",")).split(","):
-        item = re.sub(r"^\s*(and|or)\s+", "", raw.strip(), flags=re.I).strip().rstrip(".").strip()
-        if item:
-            items.append(item)
-    return items
+    for m in _OFFER.finditer(q):
+        para = q[m.end():].lstrip(" \t:\n").split("\n\n", 1)[0]
+        sentence = re.split(r"\.\s+(?=[A-Z])", para, maxsplit=1)[0]
+        seqs = _SEQ.findall(sentence)
+        if not seqs:
+            continue
+        items = []
+        for raw in max(seqs, key=lambda x: x.count(",")).split(","):
+            item = re.sub(r"^\s*(and|or)\s+", "", raw.strip(), flags=re.I).strip().rstrip(".").strip()
+            if item:
+                items.append(item)
+        return items
+    return []
 
 
 def _pid(text: str) -> str:
@@ -381,6 +387,16 @@ def _need_back(run: Any, out: Any, sent: set[str]) -> str | None:
     return None
 
 
+#: The list-step checks that `contender_checks` can name (unset = all). A form with no groups, a piece with no
+#: value or a piece in a group not written is always sent back.
+LIST_CHECKS = ("first_solve", "per_item", "many", "listed", "size", "kinds")
+
+
+def _check_on(run: Any, name: str) -> bool:
+    names = run.param("contender_checks", None)
+    return names is None or name in names
+
+
 def _need_contenders(run: Any, later: bool) -> Any:
     s, least = run.state, int(run.param("contender_min", 8))
     sent: set[str] = set()
@@ -399,15 +415,15 @@ def _need_contenders(run: Any, later: bool) -> Any:
         if later:
             return _need_back(run, out, sent) or _need_relist(run, out, sent)
         first = run.state.first_solve
-        if first and "first_solve" not in sent:
+        if first and "first_solve" not in sent and _check_on(run, "first_solve"):
             have = " | ".join(_norm(p.value) for p in out.pieces)
             if _norm(first) not in have and not any(_norm(p.value) and _norm(p.value) in _norm(first)
                                                     for p in out.pieces):
                 sent.add("first_solve")
                 return (f"the first solve answered {first!r}, and no piece holds that answer. List it as a piece "
                         "in the group it answers, with its value written as the first solve wrote it.")
-        if item_templates_on(run) and "per_item" not in sent and not template and asks_per_item(
-                " ".join([str(run.task.question or "")] + list(run.requirements()))):
+        if item_templates_on(run) and _check_on(run, "per_item") and "per_item" not in sent and not template \
+                and asks_per_item(" ".join([str(run.task.question or "")] + list(run.requirements()))):
             sent.add("per_item")
             run.ctx.trace.log("contenders.per_item_sent_back", round=run.round)
             return ("the question asks for a value for each of several items. If the answer gives each item its "
@@ -416,7 +432,7 @@ def _need_contenders(run: Any, later: bool) -> Any:
                     "not labels or groups that several items share, since items that share a label can still "
                     "differ; its values are every value an item can take. If the answer is one value for the "
                     "whole question, keep your groups and submit them again.")
-        if many_on(run) and "many" not in sent and asks_many(run.task.question):
+        if many_on(run) and _check_on(run, "many") and "many" not in sent and asks_many(run.task.question):
             plain = [g.name.strip() for g in out.groups if g.name.strip() and g.name.strip() not in template]
             if len(plain) == 1 and not template:
                 sent.add("many")
@@ -428,7 +444,7 @@ def _need_contenders(run: Any, later: bool) -> Any:
         if listed:
             have = {_norm(p.value) for p in out.pieces} | {_norm(v) for g in out.groups for v in g.values}
             missing = [x for x in listed if _norm(x) not in have]
-            if missing:
+            if missing and _check_on(run, "listed"):
                 return (f"the question lists candidates that are not among your pieces: {', '.join(missing)}. "
                         "Copy every listed candidate into its group, word for word.")
             return None
@@ -439,10 +455,10 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 continue
             mine = [p for p in out.pieces if p.group.strip() == name]
             n = len(mine)
-            if n < least:
+            if n < least and _check_on(run, "size"):
                 return (f'group "{name}" has {n} pieces. Cast a wider net: list at least {least} pieces that '
                         "could fill this blank, including the unlikely ones not yet ruled out.")
-            if not k:
+            if not k or not _check_on(run, "kinds"):
                 continue
             for i, p in enumerate(out.pieces, 1):
                 if p.group.strip() == name and not str(getattr(p, "kind", "") or "").strip():

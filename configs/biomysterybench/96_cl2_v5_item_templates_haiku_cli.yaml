@@ -4,18 +4,20 @@
 #   every item from its own chances.
 # - score_templates: one score test may score a whole template; code makes one row per item, with a noise scale
 #   pooled over the items that the test puts on the same value.
-# - engine handin_resume for the list step: the list checks (group size, listed candidates, kinds, the per-item
-#   template) send a form back to the same CLI session, at most handin_retries (2) times.
+# - engine handin_resume for the list step: a form that a list check sends back goes to the same CLI session, at
+#   most handin_retries (2) times. contender_checks limits the checks to the per-item template and the candidates
+#   the question lists; the group size and kind checks, which no CLI run has had, stay off.
 extends: 95_cl2_v5_form_attempt_haiku_cli.yaml
 
 tag: exp287
 notes: >-
-  CL-2 version 5 (config 95 + item_templates + score_templates + list-step hand-in on the CLI);
-  claude-haiku-5-5 via claude-cli.
+  CL-2 version 5 (config 95 + item_templates + score_templates + list-step hand-in on the CLI for the per-item
+  and listed-candidate checks); claude-haiku-5-5 via claude-cli.
 
 params:
   item_templates: true
   score_templates: true
+  contender_checks: [per_item, listed]
   engine_params:
     handin_resume: true
     handin_resume_stages: [contenders]

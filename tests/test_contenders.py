@@ -67,6 +67,17 @@ def test_the_listed_candidates_are_found_in_the_question():
     assert ct.offered("Which organ is this from?") == []
 
 
+def test_a_later_comma_list_of_the_task_statement_is_not_taken_as_the_candidates():
+    rules = ("\n\n## Rules\n\nNetwork access is limited to: conda.anaconda.org, repo.anaconda.com, ncbi.nlm.nih.gov, "
+             "ensembl.org, uniprot.org, pypi.org.")
+    q = ("Match each treatment group to the correct compound from the following candidates: Geldanamycin, "
+         "Trichostatin A, Rapamycin, Doxorubicin. Provide your answer as a list matching each group (A, B, C, D) "
+         "to its compound." + rules)
+    assert ct.offered(q) == ["Geldanamycin", "Trichostatin A", "Rapamycin", "Doxorubicin"]
+    assert ct.offered(RECX4_Q + rules) == GENES
+    assert ct.offered("Name the candidate gene." + rules) == []
+
+
 def test_a_list_missing_listed_candidates_is_sent_back_naming_them():
     run = _run(RECX4_Q)
     need = ct.contenders_step(run).require
@@ -88,6 +99,21 @@ def test_a_narrow_group_and_a_stray_piece_are_sent_back():
                           pieces=[{"group": "tissue", "statement": "s", "value": "v"}])
     assert 'names the group "tissue"' in need(stray)
     assert "no groups" in need(ContendersOut())
+
+
+def test_contender_checks_names_the_list_checks_that_send_a_form_back():
+    few = ContendersOut(groups=[{"name": "organ", "answers": "x"}],
+                        pieces=[{"group": "organ", "statement": f"It is {o}", "value": o} for o in ("liver", "lung")])
+    run = _run(contender_checks=["per_item", "listed"])
+    need = ct.contenders_step(run).require
+    assert need(few) is None
+    assert "no groups" in need(ContendersOut())
+    run = _run(RECX4_Q, contender_checks=["per_item", "listed"])
+    pieces = [{"group": "gene", "statement": f"The gene is {g}", "value": g} for g in GENES[:3]]
+    assert "not among your pieces" in ct.contenders_step(run).require(
+        ContendersOut(groups=[{"name": "gene", "answers": "x"}], pieces=pieces))
+    with pytest.raises(ValueError, match="contender_checks naming width"):
+        _run(contender_checks=["width"])
 
 
 def test_none_of_these_is_added_and_templates_expand():
