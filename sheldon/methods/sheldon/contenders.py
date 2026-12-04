@@ -505,10 +505,12 @@ def _shared_name(s: Any, groups: list[str]) -> str:
 
 
 def join_shared_values(run: Any) -> list[str]:
-    """Join the groups outside a template that list the same 2 or more values (by `_norm`, "none of these" not
-    counted) into one template each; returns the new template names."""
+    """Join the groups that list the same 2 or more values (by `_norm`, "none of these" not counted) and are
+    outside a template, or alone in a template of one item, into one template each; a one-item template whose
+    group is joined is dropped. Returns the new template names."""
     s = run.state
-    joined = {g for gs in s.templates.values() for g in gs}
+    single = {gs[0]: name for name, gs in s.templates.items() if len(gs) == 1}
+    joined = {g for gs in s.templates.values() if len(gs) >= 2 for g in gs}
     by_values: dict[frozenset[str], list[str]] = {}
     for g in s.groups:
         if g in joined:
@@ -520,11 +522,13 @@ def join_shared_values(run: Any) -> list[str]:
     for values, groups in by_values.items():
         if len(groups) < 2:
             continue
+        for g in groups:
+            s.templates.pop(single.get(g, ""), None)
         name = _shared_name(s, groups)
         s.templates[name] = list(groups)
         made.append(name)
         run.ctx.trace.log("contenders.shared_values", round=run.round, template=name, items=groups,
-                          values=len(values))
+                          values=len(values), one_item_templates=sum(1 for g in groups if g in single))
     return made
 
 

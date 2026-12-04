@@ -400,3 +400,13 @@ def test_the_writer_sees_a_shared_template_with_its_groups_and_the_baseline_line
     _template(run)
     text = render("tests", **at.tests_step(run).context).system + render("tests", **at.tests_step(run).context).user
     assert "Tissue (8 items)" in text and "same value's scores in the other items" not in text
+
+
+def test_templates_of_one_item_each_with_the_same_values_join_one_template():
+    run = _bay(**SHARED)
+    groups = [{"name": n, "answers": f"Whether {n} is in the sample", "items": [n], "values": ["present", "absent"]}
+              for n in ("alpha", "beta", "gamma")]
+    ct.apply_contenders(run, ContendersOut(groups=groups))
+    assert list(run.state.templates.values()) == [["alpha: alpha", "beta: beta", "gamma: gamma"]]
+    name = next(iter(run.state.templates))
+    assert score_tests.template_of(run, name) == ["alpha: alpha", "beta: beta", "gamma: gamma"]
