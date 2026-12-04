@@ -83,10 +83,38 @@ def _entity_words(t: Any) -> set[str]:
     return out
 
 
+def groups_of(run: Any, t: Any) -> set[str]:
+    """The answer groups test `t` is about: a score or name test's group, a which-test's blank, else the groups of
+    the pieces its rules name. Takes a stored test or a draft from the writer's form."""
+    one = next((str(getattr(t, f, "") or "").strip() for f in ("score_group", "scores_group", "names_candidate", "blank")
+                if str(getattr(t, f, "") or "").strip()), "")
+    if one:
+        return {one}
+    hyps = run.state.hypotheses
+    out: set[str] = set()
+    for r in getattr(t, "rules", None) or []:
+        for key in ("rule_out", "weaken"):
+            ids = r.get(key) if isinstance(r, dict) else getattr(r, key, None)
+            out.update(hyps[p].group for p in ids or [] if p in hyps and hyps[p].group)
+    return out
+
+
+def same_group(run: Any, t: Any, x: Any) -> bool:
+    """Whether tests `t` and `x` can measure one quantity: always, unless `repeats_need_same_group` is on and both
+    are about known answer groups with none in common. A template run once per item of an answer (one test per
+    column, sample or group) is then not a repeat, a clash or a near copy."""
+    if not run.param("repeats_need_same_group", False):
+        return True
+    a, b = groups_of(run, t), groups_of(run, x)
+    return not (a and b) or bool(a & b)
+
+
 def _repeat(run: Any, t: Any, x: Any) -> bool:
     """Whether test `t` repeats test `x`: word overlap of at least `REPEAT`; with `atest_repeat_entities`, not when
     a word that differs between them names a thing (`_entity_words`), so one template over different entities is
-    kept."""
+    kept; never when `same_group` says they are about different answer groups."""
+    if not same_group(run, t, x):
+        return False
     a, b = _words(t), _words(x)
     if not _similar(a, b):
         return False
@@ -534,8 +562,9 @@ def pick(run: Any, k: int) -> list[Any]:
     sh = ct.shares(run)
 
     def clash(t: Any, ch: list[Any]) -> bool:
-        return any(ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
-                   or _similar(_words(t), _words(x)) for x in ch)
+        return any(same_group(run, t, x) and (
+            ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
+            or _similar(_words(t), _words(x))) for x in ch)
 
     if info(run) or edges(run):
         return _pick_info(run, k, pool, skipped, sh, clash)
@@ -564,7 +593,7 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
         if gain[t.id] <= 1e-9 or clash(t, chosen):
             continue
         key = measure_key(t)
-        if any(same_measure(key, measure_key(x)) for x in chosen):
+        if any(same_group(run, t, x) and same_measure(key, measure_key(x)) for x in chosen):
             continue
         chosen.append(t)
     filled = []

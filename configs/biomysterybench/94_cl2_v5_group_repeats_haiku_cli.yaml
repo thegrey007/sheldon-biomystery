@@ -1,0 +1,13 @@
+# Config 91 with test identity scoped to the answer group. An answer with several blanks (one per column,
+# sample or treatment group) gets one test template per blank. The repeat check, the picker's clash and
+# same-measure checks and the chance update's near-copy clusters compare only the text of two tests, and
+# measure_key drops digits, so "... in column T1" and "... in column T2" count as one test: the picker
+# runs the first and leaves the other blanks untested. Under this switch two tests about answer groups
+# with none in common are never a repeat, a clash or one cluster; tests about one group are judged as before.
+extends: 91_cl2_v5_blind_sealed_haiku_cli.yaml
+
+tag: exp285
+notes: CL-2 version 5 (config 91 + repeats_need_same_group); claude-haiku-5-5 via claude-cli.
+
+params:
+  repeats_need_same_group: true

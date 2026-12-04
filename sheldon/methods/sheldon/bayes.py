@@ -207,14 +207,15 @@ def counted(run: Any) -> list[Any]:
             and any(r["id"] == t.fired for r in t.rules)]
 
 
-def _clusters(tests: list[Any]) -> list[list[Any]]:
+def _clusters(run: Any, tests: list[Any]) -> list[list[Any]]:
+    """Tests that measure one quantity (`same_measure`) about one answer group (`same_group`), one cluster each."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
     out: list[tuple[str, list[Any]]] = []
     for t in tests:
         key = at.measure_key(t)
         for k, members in out:
-            if at.same_measure(k, key):
+            if at.same_measure(k, key) and all(at.same_group(run, t, m) for m in members):
                 members.append(t)
                 break
         else:
@@ -227,7 +228,7 @@ def chances(run: Any) -> dict[str, float]:
     group's restart round on)."""
     s, (wk, wo) = run.state, _weights(run)
     gated = links_on(run) or bool(run.param("presence_gate", False))
-    clusters = _clusters(counted(run))
+    clusters = _clusters(run, counted(run))
     out: dict[str, float] = {}
     for g in s.groups:
         live = [h.id for h in ct._live(run, g)] + [h.id for h in dormant(run, g)]
