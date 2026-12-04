@@ -574,3 +574,16 @@ def test_an_expected_test_counts_like_any_rule_when_the_floor_is_zero():
     t = SimpleNamespace(link="expected", in_data=None)
     weaken, rule_out, floor = bayes.test_weights(run, t)
     assert floor == 0.0 and rule_out < 1.0 and weaken < 1.0
+
+
+def test_the_final_step_weighs_the_findings_and_takes_the_chances_as_a_first_order_only():
+    from sheldon.methods.sheldon import stages  # noqa: PLC0415
+
+    run = _bay(**ON, finalize="contenders", final_weighs_findings=True)
+    _list(run, ["A", "B", "C"], group="gene")
+    text = render("finalize_contenders", **stages.final_contenders_step(run).context).system
+    assert "Use them only as a first order of the candidates" in text and "Adhere to these chances" not in text
+    plain = _bay(**ON, finalize="contenders")
+    _list(plain, ["A", "B", "C"], group="gene")
+    text = render("finalize_contenders", **stages.final_contenders_step(plain).context).system
+    assert "Adhere to these chances" in text and "first order of the candidates" not in text

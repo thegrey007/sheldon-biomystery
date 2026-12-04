@@ -1,0 +1,5 @@
+# Config 100 on the recorded run exp291__e3bfbbf40f.
+extends: 100_cl2_v5_final_findings_replay_haiku_cli.yaml
+tag: exp295d
+params:
+  resume_from: exp291__e3bfbbf40f

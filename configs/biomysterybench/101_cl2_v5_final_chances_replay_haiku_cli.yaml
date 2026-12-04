@@ -1,0 +1,6 @@
+# Control for config 100: the same final-step replay with the final step told to adhere to the chances.
+extends: 100_cl2_v5_final_findings_replay_haiku_cli.yaml
+tag: exp296
+notes: final-step replay on claude-haiku-5-5, final step adheres to the chances (rounds 0).
+params:
+  final_weighs_findings: false

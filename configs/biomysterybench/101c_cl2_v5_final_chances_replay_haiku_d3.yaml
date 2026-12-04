@@ -1,0 +1,5 @@
+# Config 101 on the recorded run exp293__6ed96fa184.
+extends: 101_cl2_v5_final_chances_replay_haiku_cli.yaml
+tag: exp296c
+params:
+  resume_from: exp293__6ed96fa184

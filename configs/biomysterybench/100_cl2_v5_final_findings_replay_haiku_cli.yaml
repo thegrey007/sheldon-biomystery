@@ -1,0 +1,10 @@
+# Final-step replay (no rounds) on a recorded run: the final step decides from the findings of all tests together
+# and takes the chances as a first order only (final_weighs_findings). Each source run has its own file (100a to
+# 100e); 101 is the same replay with the switch off, as the control.
+extends: 98e_cl2_v5_runner_setup_haiku_cli.yaml
+max_rounds: 0
+tag: exp295
+notes: final-step replay on claude-haiku-5-5 with final_weighs_findings (rounds 0).
+params:
+  rounds: 0
+  final_weighs_findings: true
