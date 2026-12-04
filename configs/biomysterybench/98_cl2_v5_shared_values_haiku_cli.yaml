@@ -1,0 +1,16 @@
+# Config 96 with answers that assign several items to one value list scored item against item:
+# - shared_value_templates: answer groups that the list wrote apart but with the same values are joined as the
+#   items of one template, so one score test scores every item (score_templates) and the final step answers
+#   item by item.
+# - score_value_baseline: in a template score table, each value's score in one item counts against the lower
+#   quartile of the same value's scores over the items, so a value that scores high in every item (a large or
+#   broadly expressed set) gains nothing.
+extends: 96_cl2_v5_item_templates_haiku_cli.yaml
+
+tag: exp289
+notes: >-
+  CL-2 version 5 (config 96 + shared_value_templates + score_value_baseline); claude-haiku-5-5 via claude-cli.
+
+params:
+  shared_value_templates: true
+  score_value_baseline: true

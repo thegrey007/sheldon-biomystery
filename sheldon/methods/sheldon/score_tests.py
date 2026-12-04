@@ -229,18 +229,45 @@ def items_text(run: Any, t: Any) -> str:
             + ", ".join(values))
 
 
+def _lower_quartile(values: list[float]) -> float:
+    xs = sorted(values)
+    at = 0.25 * (len(xs) - 1)
+    lo = int(at)
+    return xs[lo] + (at - lo) * (xs[min(lo + 1, len(xs) - 1)] - xs[lo])
+
+
+def value_baselined(scores: dict[str, dict[str, float]], value_of: dict[str, str],
+                    better: str) -> dict[str, dict[str, float]]:
+    """`score_value_baseline`: each score, signed so that higher fits better, minus the same value's lower
+    quartile over the items that scored it. The quartile stands for the value's level in items that do not hold
+    it, so a value that scores high in every item (a large or broadly expressed set) gains nothing; this holds
+    while each value is absent from at least a quarter of the items. A value scored in one item only keeps its
+    score."""
+    sign = -1.0 if better == "lower" else 1.0
+    by_value: dict[str, list[float]] = collections.defaultdict(list)
+    for row in scores.values():
+        for p, v in row.items():
+            by_value[value_of.get(p, p)].append(sign * v)
+    base = {k: _lower_quartile(vs) for k, vs in by_value.items() if len(vs) >= 2}
+    return {g: {p: sign * v - base.get(value_of.get(p, p), 0.0) for p, v in row.items()}
+            for g, row in scores.items()}
+
+
 def item_rows(scores: dict[str, dict[str, float]], value_of: dict[str, str], better: str,
-              mode: str = "outlier") -> tuple[dict[str, float], float]:
+              mode: str = "outlier", value_baseline: bool = False) -> tuple[dict[str, float], float]:
     """One row per item from an items-by-values score matrix (group -> piece id -> score); returns (piece id ->
     weight, the noise scale used).
 
-    Each item's scores are centred on that item's median. The noise scale is the spread of the centred scores
+    With `value_baseline`, the scores are first `value_baselined`. Each item's scores are then centred on that
+    item's median. The noise scale is the spread of the centred scores
     that the test puts on the same value (each item's best), 1.4826 x their median absolute deviation from that
     value's median, pooled over the values; so a row whose scores differ by less than items with the same best
     value differ from each other does not count as clear. A gap below the item's best is in units of sqrt(2) x
     scale (the spread of a difference of two scores). Under `outlier`, values whose gap is at least sqrt(2 ln K)
     go to 0 and the rest keep 1 (all 1 when none is that far); else w = erfc(gap / sqrt(2))."""
     sign = -1.0 if better == "lower" else 1.0
+    if value_baseline:
+        scores, sign = value_baselined(scores, value_of, better), 1.0
     centred: dict[str, dict[str, float]] = {}
     for g, row in scores.items():
         if len(row) >= 2:
@@ -351,7 +378,8 @@ def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
         kept.setdefault(g, {})[pid] = value
     hyps = run.state.hypotheses
     rows, scale = item_rows(kept, {p: ct._norm(hyps[p].subject) for row in kept.values() for p in row}, t.better,
-                            "outlier" if run.param("score_row", "tail") == "outlier" else "tail")
+                            "outlier" if run.param("score_row", "tail") == "outlier" else "tail",
+                            value_baseline=bool(run.param("score_value_baseline", False)))
     t.scores = {p: v for row in kept.values() for p, v in row.items()}
     t.score_row = rows
     t.absent = []

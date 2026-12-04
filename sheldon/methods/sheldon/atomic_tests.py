@@ -408,6 +408,15 @@ def marker_problem(run: Any, i: int, group: str, draft: Any) -> str | None:
     return None
 
 
+def _template_line(run: Any, name: str, groups: list[str]) -> str:
+    """A template as the writer sees it: its name and item count; under `shared_value_templates`, whose item
+    groups need not start with the name, also the groups."""
+    if not ct.shared_values_on(run):
+        return f"{name} ({len(groups)} items)"
+    shown = ", ".join(f"`{g}`" for g in groups[:12]) + (f" and {len(groups) - 12} more" if len(groups) > 12 else "")
+    return f"{name} ({len(groups)} items: groups {shown})"
+
+
 def tests_step(run: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
@@ -418,8 +427,9 @@ def tests_step(run: Any) -> Any:
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
                presence=presence_gate(run), scores=score_tests.enabled(run), markers=score_tests.markers_on(run),
                expected_neutral=bayes.expected_is_neutral(run),
-               templates=", ".join(f"{k} ({len(v)} items)" for k, v in s.templates.items()
+               templates=", ".join(_template_line(run, k, v) for k, v in s.templates.items()
                                    if score_tests.template_of(run, k)),
+               value_baseline=bool(run.param("score_value_baseline", False)),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
     if score_tests.markers_on(run):
         schema, tool = AtomicTestsMarkedOut, SUBMIT_TESTS_MARKED

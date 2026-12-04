@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import math
+import os
 import re
 from typing import Any
 
@@ -480,6 +481,53 @@ def _need_contenders(run: Any, later: bool) -> Any:
     return need
 
 
+def shared_values_on(run: Any) -> bool:
+    """`shared_value_templates`: answer groups that the list wrote apart but with the same values (several items
+    that each take one value of one list) are joined as the items of one template, so one score test scores them
+    all (`score_templates`) and the final step answers them item by item."""
+    return bool(run.param("shared_value_templates", False))
+
+
+def _shared_name(s: Any, groups: list[str]) -> str:
+    """The common start of the groups' descriptions, cut at a word end, else the first and last group; made
+    unique among the groups and templates."""
+    texts = [str(s.groups.get(g) or g) for g in groups]
+    head = os.path.commonprefix(texts)
+    if any(len(t) > len(head) and t[len(head)].isalnum() for t in texts) and head[-1:].isalnum():
+        head = head[:head.rfind(" ") + 1] if " " in head else ""
+    head = head.strip(" :;,-(")
+    name = head if len(head) >= 8 else f"{groups[0]} to {groups[-1]}"
+    taken = set(s.groups) | set(s.templates)
+    out, i = name, 2
+    while out in taken:
+        out, i = f"{name} ({i})", i + 1
+    return out
+
+
+def join_shared_values(run: Any) -> list[str]:
+    """Join the groups outside a template that list the same 2 or more values (by `_norm`, "none of these" not
+    counted) into one template each; returns the new template names."""
+    s = run.state
+    joined = {g for gs in s.templates.values() for g in gs}
+    by_values: dict[frozenset[str], list[str]] = {}
+    for g in s.groups:
+        if g in joined:
+            continue
+        values = frozenset(_norm(h.subject) for h in s.pieces(g) if h.form != NONE_FORM and _norm(h.subject))
+        if len(values) >= 2:
+            by_values.setdefault(values, []).append(g)
+    made = []
+    for values, groups in by_values.items():
+        if len(groups) < 2:
+            continue
+        name = _shared_name(s, groups)
+        s.templates[name] = list(groups)
+        made.append(name)
+        run.ctx.trace.log("contenders.shared_values", round=run.round, template=name, items=groups,
+                          values=len(values))
+    return made
+
+
 def contenders_step(run: Any, later: bool = False) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415 - run imports this module
 
@@ -581,6 +629,8 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
         if run.param("contender_none", True) and not any(h.form == NONE_FORM for h in s.pieces(g)):
             h = _piece(run, g, f"None of the pieces listed for {g}", "none of these", NONE_FORM, False, "")
             added += [h.id] if h else []
+    if shared_values_on(run):
+        join_shared_values(run)
     run.ctx.trace.log("contenders.listed", round=r, groups=list(s.groups), added=added, narrowed=narrowed,
                       **({"brought_back": back} if back else {}))
     return {"added": added, "narrowed": narrowed, "brought_back": back}

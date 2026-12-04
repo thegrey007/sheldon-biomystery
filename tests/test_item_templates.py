@@ -325,3 +325,78 @@ def test_the_writer_is_told_an_expected_test_moves_nothing_only_when_the_floor_m
     for extra in ({}, {"link_text_matches_floor": True, "link_expected_floor": 0.5}):
         rest = text(**extra)
         assert "Such a rule can only weaken; it can never rule out." in rest and "moves no chance: its answer" not in rest
+
+
+# ---- groups written apart with one value list, and the value baseline ----
+
+SHARED = dict(shared_value_templates=True, score_value_baseline=True, **ON)
+REGIONS = ("cap", "rim", "pole")
+
+
+def _apart(run, items=("T1", "T2", "T3"), values=REGIONS):
+    """The list writes one plain group per item, each with the same values, and one group with other values."""
+    groups = [{"name": i, "answers": f"Region of column pair {i}"} for i in items]
+    groups.append({"name": "dose", "answers": "the dose used"})
+    pieces = [{"group": i, "statement": f"{i} is {v}", "value": v} for i in items for v in values]
+    pieces += [{"group": "dose", "statement": f"dose {d}", "value": d} for d in ("low", "high")]
+    ct.apply_contenders(run, ContendersOut(groups=groups, pieces=pieces))
+
+
+def test_groups_written_apart_with_the_same_values_join_one_template_named_by_their_common_description():
+    run = _bay(**SHARED)
+    seen = []
+    run.ctx.trace = SimpleNamespace(log=lambda kind, **kw: seen.append(kind))
+    _apart(run)
+    assert run.state.templates == {"Region of column pair": ["T1", "T2", "T3"]}
+    assert score_tests.template_of(run, "Region of column pair") == ["T1", "T2", "T3"]
+    assert "contenders.shared_values" in seen
+
+
+def test_off_groups_with_the_same_values_stay_apart():
+    run = _bay(**ON)
+    _apart(run)
+    assert run.state.templates == {}
+
+
+def test_a_shared_template_name_falls_back_to_the_first_and_last_group_and_is_unique():
+    run = _bay(**SHARED)
+    groups = [{"name": n, "answers": a} for n, a in (("A", "x"), ("B", "y"), ("A to B", "z"))]
+    pieces = [{"group": g, "statement": f"{g} {v}", "value": v} for g in ("A", "B") for v in REGIONS]
+    pieces += [{"group": "A to B", "statement": "z1", "value": "z1"}, {"group": "A to B", "statement": "z2",
+                                                                       "value": "z2"}]
+    ct.apply_contenders(run, ContendersOut(groups=groups, pieces=pieces))
+    assert run.state.templates == {"A to B (2)": ["A", "B"]}
+
+
+def test_the_value_baseline_takes_away_a_value_that_scores_high_in_every_item():
+    # "cap" scores 10 everywhere (a large set); each item's own region is 6 above the others
+    scores = {"T1": {"T1-cap": 10.0, "T1-rim": 8.0, "T1-pole": 2.0},
+              "T2": {"T2-cap": 10.0, "T2-rim": 2.0, "T2-pole": 2.0},
+              "T3": {"T3-cap": 10.0, "T3-rim": 2.0, "T3-pole": 8.0}}
+    value_of = {p: p.split("-")[1] for row in scores.values() for p in row}
+    plain, _ = score_tests.item_rows(scores, value_of, "higher", "tail")
+    based, _ = score_tests.item_rows(scores, value_of, "higher", "tail", value_baseline=True)
+    assert all(plain[f"{i}-cap"] == 1.0 for i in ("T1", "T2", "T3"))
+    assert based["T1-rim"] == 1.0 and based["T1-cap"] < 1.0
+    assert based["T3-pole"] == 1.0 and based["T3-cap"] < 1.0
+
+
+def test_the_value_baseline_keeps_the_sign_of_a_lower_better_score():
+    scores = {"T1": {"T1-cap": 1.0, "T1-rim": 3.0}, "T2": {"T2-cap": 1.0, "T2-rim": 9.0},
+              "T3": {"T3-cap": 1.0, "T3-rim": 9.0}}
+    value_of = {p: p.split("-")[1] for row in scores.values() for p in row}
+    based = score_tests.value_baselined(scores, value_of, "lower")
+    assert based["T1"]["T1-cap"] == 0.0 and based["T1"]["T1-rim"] == 6.0
+    assert based["T2"]["T2-rim"] == 0.0
+
+
+def test_the_writer_sees_a_shared_template_with_its_groups_and_the_baseline_line_only_when_on():
+    run = _bay(**SHARED)
+    _apart(run)
+    text = render("tests", **at.tests_step(run).context).user + render("tests", **at.tests_step(run).context).system
+    assert "Region of column pair (3 items: groups `T1`, `T2`, `T3`)" in text
+    assert "same value's scores in the other items" in text
+    run = _bay(**ON)
+    _template(run)
+    text = render("tests", **at.tests_step(run).context).system + render("tests", **at.tests_step(run).context).user
+    assert "Tissue (8 items)" in text and "same value's scores in the other items" not in text
