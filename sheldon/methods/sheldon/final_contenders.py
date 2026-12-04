@@ -102,6 +102,24 @@ def templates_shown(run: Any) -> bool:
     return ct.item_templates_on(run) and bool(run.state.templates)
 
 
+def tied_groups(run: Any) -> list[str]:
+    """`final_decides_ties`: the answer groups (not template items) whose two most likely live pieces are within
+    `tie_ratio` (1.5) of each other, so the tests did not separate the leaders; [] when off."""
+    if not run.param("final_decides_ties", False):
+        return []
+    s, ch = run.state, ct.shares(run)
+    items = {g for gs in s.templates.values() for g in gs}
+    ratio = float(run.param("tie_ratio", 1.5))
+    out = []
+    for g in s.groups:
+        if g in items:
+            continue
+        top = sorted((ch.get(h.id, 0.0) for h in ct._live(run, g)), reverse=True)
+        if len(top) >= 2 and top[0] < ratio * top[1]:
+            out.append(g)
+    return out
+
+
 def candidates_text(run: Any) -> str:
     """Every candidate, most likely first, with its chance; removed ones after, with why. Under
     `item_templates` each item group of a template is one line: its live values by chance, and the count

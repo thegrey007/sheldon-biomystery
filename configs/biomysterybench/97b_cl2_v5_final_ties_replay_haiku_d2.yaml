@@ -1,0 +1,5 @@
+# Config 97 on the config 82 run exp273__fd92a2041d.
+extends: 97_cl2_v5_final_ties_replay_haiku_cli.yaml
+tag: exp288d2
+params:
+  resume_from: exp273__fd92a2041d

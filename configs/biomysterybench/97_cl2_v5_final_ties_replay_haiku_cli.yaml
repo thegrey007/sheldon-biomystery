@@ -1,0 +1,9 @@
+# Config 92 (final-step replay of a config 82 run, Haiku) with final_decides_ties: for an answer group whose two
+# most likely pieces are within tie_ratio (1.5) of each other, the final step is told that the chances do not
+# decide and to run the analysis the question asks for with its tools. Compared task by task with config 92 on
+# the same source run (97a to 97c).
+extends: 92_cl2_v5_final_replay_haiku_cli.yaml
+tag: exp288
+notes: final-step replay of a config 82 run on claude-haiku-5-5 with final_decides_ties (rounds 0).
+params:
+  final_decides_ties: true

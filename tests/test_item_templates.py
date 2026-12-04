@@ -20,6 +20,7 @@ from sheldon.methods.sheldon.prompts import render
 from sheldon.methods.sheldon.schemas import AtomicItemScoreResultOut, AtomicTestsScoredOut, ContendersOut
 from tests.test_bayes import _bay
 from tests.test_cl2_v5 import V5, _printed
+from tests.test_contenders import _list
 
 ON = dict(item_templates=True, score_templates=True, score_combine="sum", score_row="outlier", **V5)
 ITEMS = [f"S{i}" for i in range(1, 9)]
@@ -277,3 +278,34 @@ def test_cli_run_resumes_the_session_with_the_followup_message(monkeypatch):
     assert "--session-id" in first[0] and "--no-session-persistence" not in first[0]
     assert second[1] == "send it again" and "--resume" in second[0]
     assert second[0][second[0].index("--max-turns") + 1] == "8"
+
+
+# ---- the final step decides groups the tests did not separate (final_decides_ties) ----
+
+def test_tied_groups_are_the_plain_groups_whose_two_leaders_are_within_the_tie_ratio(monkeypatch):
+    run = _bay(**ON, final_decides_ties=True)
+    _template(run)
+    ids = _list(run, ["A", "B", "C"], group="gene")
+    monkeypatch.setattr(fc.ct, "shares", lambda r: {ids["A"]: 0.4, ids["B"]: 0.35, ids["C"]: 0.25})
+    assert fc.tied_groups(run) == ["gene"]
+    monkeypatch.setattr(fc.ct, "shares", lambda r: {ids["A"]: 0.7, ids["B"]: 0.2, ids["C"]: 0.1})
+    assert fc.tied_groups(run) == []
+    off = _bay(**ON)
+    _list(off, ["A", "B"], group="gene")
+    assert fc.tied_groups(off) == []
+
+
+def test_the_final_prompt_tells_the_step_to_decide_a_tied_group_from_the_data():
+    from sheldon.methods.sheldon import stages  # noqa: PLC0415
+
+    run = _bay(**ON, final_decides_ties=True, finalize="contenders")
+    _list(run, ["A", "B", "C"], group="gene")
+    step = stages.final_contenders_step(run)
+    assert step.context["tied"] == "`gene`"
+    text = render("finalize_contenders", **step.context).system
+    assert "did not separate the leading candidates of the blank(s) `gene`" in text
+    assert "a bullet below says what to do for the others" in text and "you may run new commands" not in text
+    plain = _bay(**ON, finalize="contenders")
+    _list(plain, ["A", "B", "C"], group="gene")
+    text = render("finalize_contenders", **stages.final_contenders_step(plain).context).system
+    assert "did not separate" not in text and "you may run new commands" in text
