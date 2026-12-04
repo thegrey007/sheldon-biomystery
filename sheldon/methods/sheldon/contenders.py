@@ -1098,11 +1098,10 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
         from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
 
         usage += await atomic_tests.round(run)
-        run.ctx.trace.log("contenders.round", round=run.round, picked=[t.id for t in s.atests.values()
-                                                                        if t.round == run.round and t.status != "dropped"
-                                                                        and t.status != "proposed"],
+        picked = [t.id for t in s.atests.values() if t.round == run.round and t.status not in ("dropped", "proposed")]
+        run.ctx.trace.log("contenders.round", round=run.round, picked=picked,
                           live={g: [h.id for h in _live(run, g)] for g in s.groups})
-        return usage, True
+        return usage, bool(picked) or not atomic_tests.stop_without_gain(run)
     asked = await staged(run, claims_step(run))
     usage += asked.usage
     made = [s.claims[cid] for cid in apply_claims(run, asked.parsed)]

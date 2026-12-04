@@ -331,3 +331,26 @@ def test_score_absent_median_counts_a_piece_with_no_rows_as_a_typical_piece():
     denoise.code_check(run)
     ch = bayes.chances(run)
     assert t.absent == [ids["s0"]] and math.isclose(ch[ids["s0"]], ch[ids["s2"]])
+
+
+def test_stop_without_gain_takes_no_fill_test_and_a_round_with_no_pick_ends_the_loop(monkeypatch):
+    import asyncio
+
+    from sheldon.core.types import Usage
+    from sheldon.methods.sheldon import contenders as ct
+    from sheldon.methods.sheldon.schemas import AtomicTestsScoredOut as Out
+    from tests.test_bayes import _four
+
+    run = _bay(pick_fill=True, stop_without_gain=True, pick_score="edges", **V5)
+    _, rules = _four(run)
+    at.apply_tests(run, Out(tests=[{"question": "q?", "method": "m", "rules": rules, "measures": "x", "link": "expected"}]))
+    assert at.pick(run, 2) == []
+
+    async def no_tests(r):
+        return Usage()
+
+    monkeypatch.setattr(at, "round", no_tests)
+    for on, tested in ((True, False), (False, True)):
+        r = _bay(stop_without_gain=on, **V5)
+        _four(r)
+        assert asyncio.run(ct.round(r))[1] is tested

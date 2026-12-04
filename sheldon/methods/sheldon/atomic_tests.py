@@ -607,6 +607,13 @@ def pick(run: Any, k: int) -> list[Any]:
     return chosen
 
 
+def stop_without_gain(run: Any) -> bool:
+    """`stop_without_gain: true`: the picker takes no test whose expected gain is 0 (no fill, `pick_fill` is
+    ignored), and a round in which no test is picked ends the loop (`atomic_tests.no_gain`, stop reason
+    nothing_to_test), so the final step answers with the tests already run."""
+    return bool(run.param("stop_without_gain", False))
+
+
 def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[str, float], clash: Any) -> list[Any]:
     """`pick_score: info`: the `k` tests with the largest expected information gain under the current
     chances, skipping a test that repeats one already taken or measures the same quantity."""
@@ -624,7 +631,7 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
             continue
         chosen.append(t)
     filled = []
-    if run.param("pick_fill", False) and len(chosen) < k:
+    if run.param("pick_fill", False) and not stop_without_gain(run) and len(chosen) < k:
         # tests that move no chance still give the final step their answers
         for t in pool:
             if len(chosen) >= k:
@@ -1029,6 +1036,9 @@ async def round(run: Any) -> Usage:  # noqa: A001 - the module's round, by name
             usage += asked.usage
             apply_rater(run, rated, asked.parsed)
     chosen = pick(run, int(run.param("contender_k", 8)))
+    if not chosen and stop_without_gain(run):
+        run.ctx.trace.log("atomic_tests.no_gain", round=run.round,
+                          written=[t.id for t in run.state.atests.values() if t.round == run.round])
     if chosen and run.ctx.budget.ok():
         if run.param("candidate_analysis_concurrent", True):
             results = await asyncio.gather(*(staged(run, run_step(run, t), run_tools(run, t)) for t in chosen))
