@@ -53,6 +53,15 @@ def _table(run: Any, rules: list[dict[str, Any]]) -> str:
     return "; ".join(_effect(run, r) for r in rules) or "none"
 
 
+def _label(run: Any, pid: str) -> str:
+    """A candidate's value; under `item_templates`, with its item group in front when it is one."""
+    h = run.state.hypotheses[pid]
+    name = h.subject or pid
+    if templates_shown(run) and any(h.group in gs for gs in run.state.templates.values()):
+        return f"{h.group} = {name}"
+    return name
+
+
 def _ordered_tests(run: Any) -> list[Any]:
     def key(t: Any) -> tuple[int, int]:
         m = re.search(r"\d+", t.id)
@@ -76,7 +85,7 @@ def _trail(run: Any, tests: list[Any]) -> tuple[dict[str, list[tuple[str, float]
         for i, t in enumerate(tests):
             t.reliability = saved[t.id]
             now = bayes.chances(run)
-            ms = [(s.hypotheses[p].subject or p, now[p] / before[p]) for p in now
+            ms = [(_label(run, p), now[p] / before[p]) for p in now
                   if p in before and before[p] > 0 and abs(math.log(now[p] / before[p])) > 0.1]
             moves[t.id] = sorted(ms, key=lambda m: -abs(math.log(m[1])))
             before = now
@@ -88,11 +97,25 @@ def _trail(run: Any, tests: list[Any]) -> tuple[dict[str, list[tuple[str, float]
     return moves, after
 
 
+def templates_shown(run: Any) -> bool:
+    """`item_templates` with a template listed: its item groups are shown one line each."""
+    return ct.item_templates_on(run) and bool(run.state.templates)
+
+
 def candidates_text(run: Any) -> str:
-    """Every candidate, most likely first, with its chance; removed ones after, with why."""
+    """Every candidate, most likely first, with its chance; removed ones after, with why. Under
+    `item_templates` each item group of a template is one line: its live values by chance, and the count
+    removed."""
     s, ch, out = run.state, ct.shares(run), []
+    items = {g for gs in s.templates.values() for g in gs} if templates_shown(run) else set()
     for g, blank in s.groups.items():
         live = sorted(ct._live(run, g), key=lambda h: -ch.get(h.id, 0.0))
+        if g in items:
+            gone = len([h for h in s.pieces(g) if h.status == "shelved"])
+            out.append(f"Blank `{g}`: " + (", ".join(f"[{h.id}] {h.subject or h.id} {_pct(ch.get(h.id, 0.0))}"
+                                                     for h in live) or "(none live)")
+                       + (f"; {gone} removed" if gone else ""))
+            continue
         out.append(f"Blank `{g}`: {blank}")
         for i, h in enumerate(live, 1):
             kind = f" (kind: {h.kind})" if h.kind else ""
@@ -194,4 +217,4 @@ def tests_text(run: Any) -> str:
 def _after_line(run: Any, r: int, ch: dict[str, float]) -> str:
     s = run.state
     top = sorted(ch.items(), key=lambda kv: -kv[1])[:6]
-    return f"After round {r}: " + ", ".join(f"{s.hypotheses[p].subject or p} {_pct(v)}" for p, v in top) + "\n"
+    return f"After round {r}: " + ", ".join(f"{_label(run, p)} {_pct(v)}" for p, v in top) + "\n"

@@ -30,6 +30,7 @@ from sheldon.methods.sheldon import bayes
 from sheldon.methods.sheldon import contenders as ct
 from sheldon.methods.sheldon import score_tests
 from sheldon.methods.sheldon.schemas import (
+    SUBMIT_TEST_ITEM_SCORES,
     SUBMIT_TEST_NAME,
     SUBMIT_TEST_RESULT,
     SUBMIT_TEST_SCORE_ROWS,
@@ -39,6 +40,7 @@ from sheldon.methods.sheldon.schemas import (
     SUBMIT_TESTS_MARKED,
     SUBMIT_TESTS_NET,
     SUBMIT_TESTS_SCORED,
+    AtomicItemScoreResultOut,
     AtomicNameResultOut,
     AtomicResultOut,
     AtomicScoreResultOut,
@@ -86,6 +88,9 @@ def _entity_words(t: Any) -> set[str]:
 def groups_of(run: Any, t: Any) -> set[str]:
     """The answer groups test `t` is about: a score or name test's group, a which-test's blank, else the groups of
     the pieces its rules name. Takes a stored test or a draft from the writer's form."""
+    items = getattr(t, "score_items", None) or score_tests.template_of(run, getattr(t, "scores_group", ""))
+    if items:
+        return set(items)
     one = next((str(getattr(t, f, "") or "").strip() for f in ("score_group", "scores_group", "names_candidate", "blank")
                 if str(getattr(t, f, "") or "").strip()), "")
     if one:
@@ -240,6 +245,17 @@ def _need_tests(run: Any) -> Any:
         ks = kinds(run)
         for i, t in enumerate(out.tests, 1):
             sg = str(getattr(t, "scores_group", "") or "").strip()
+            items = score_tests.template_of(run, sg)
+            if items:
+                if not any(len(score_tests.candidates(run, g)) >= 2 for g in items):
+                    return f'test {i} scores the template "{sg}", but no item of it has two named pieces live.'
+                if getattr(t, "better", "") not in ("higher", "lower"):
+                    return f"test {i} is a score test; say in `better` whether a higher or a lower score fits better."
+                for name in ("question", "method"):
+                    if not str(getattr(t, name, "") or "").strip():
+                        return f"test {i} has no {name}. Each test needs one question and the method that answers it."
+                covered |= {h.id for g in items for h in ct._live(run, g)}
+                continue
             if sg:
                 if sg not in s.groups:
                     return f'test {i} scores the group "{sg}", which is not a group. Use one of: {", ".join(s.groups)}.'
@@ -401,6 +417,8 @@ def tests_step(run: Any) -> Any:
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
                presence=presence_gate(run), scores=score_tests.enabled(run), markers=score_tests.markers_on(run),
+               templates=", ".join(f"{k} ({len(v)} items)" for k, v in s.templates.items()
+                                   if score_tests.template_of(run, k)),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
     if score_tests.markers_on(run):
         schema, tool = AtomicTestsMarkedOut, SUBMIT_TESTS_MARKED
@@ -423,6 +441,14 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
         if not d.question.strip() or not d.method.strip():
             continue
         sg = str(getattr(d, "scores_group", "") or "").strip() if score_tests.enabled(run) else ""
+        items = score_tests.template_of(run, sg)
+        if items and getattr(d, "better", "") in ("higher", "lower"):
+            t = s.add_atest(d.question, d.method, "number", [], run.round,
+                            measures=str(getattr(d, "measures", "") or ""))
+            t.score_group, t.score_items, t.better, t.link = sg, list(items), d.better, "computed"
+            t.score = score_tests.PRIORITY
+            made.append(t.id)
+            continue
         if sg:
             if sg not in s.groups or getattr(d, "better", "") not in ("higher", "lower"):
                 continue
@@ -657,6 +683,13 @@ def run_step(run: Any, t: Any) -> Any:
                         steps=steps, require=_need_answer)
         return Step("test_run", ctx, AtomicResultOut, SUBMIT_TEST_RESULT, f"test_run.{t.id}",
                     steps=steps, require=_need_answer)
+    if score_tests.is_score(t) and t.score_items:
+        ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
+                   answer_type="item scores", which=False, kinds=kinds(run), all_kinds=which_on(run), rules="",
+                   better=t.better, candidates="", items=score_tests.items_text(run, t),
+                   steps=steps if run.param("test_turn_notice", False) else 0)
+        return Step("test_run", ctx, AtomicItemScoreResultOut, SUBMIT_TEST_ITEM_SCORES, f"test_run.{t.id}",
+                    steps=steps, require=score_tests.need_item_scores)
     if score_tests.is_score(t):
         ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method, answer_type="scores",
                    which=False, kinds=kinds(run), all_kinds=which_on(run), rules="", better=t.better,

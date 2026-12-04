@@ -1,0 +1,21 @@
+# Config 95 with answers that give a value for each item framed and scored at the item:
+# - item_templates: the list step makes the items of a per-item answer the units the question asks about (not the
+#   labels they share), and lists every item; template groups are shown one line each; the final step answers
+#   every item from its own chances.
+# - score_templates: one score test may score a whole template; code makes one row per item, with a noise scale
+#   pooled over the items that the test puts on the same value.
+# - engine handin_resume for the list step: the list checks (group size, listed candidates, kinds, the per-item
+#   template) send a form back to the same CLI session, at most handin_retries (2) times.
+extends: 95_cl2_v5_form_attempt_haiku_cli.yaml
+
+tag: exp287
+notes: >-
+  CL-2 version 5 (config 95 + item_templates + score_templates + list-step hand-in on the CLI);
+  claude-haiku-5-5 via claude-cli.
+
+params:
+  item_templates: true
+  score_templates: true
+  engine_params:
+    handin_resume: true
+    handin_resume_stages: [contenders]

@@ -11,10 +11,16 @@ Tests of the same quantity (`measures`) are one method; their rows are averaged 
 `score_combine: max` keeps a piece's most favourable row (floored at `score_floor_one` for one method and at
 `score_floor_two` for two or more); `score_combine: sum` multiplies the methods' rows, each floored at
 `score_floor_one`, so one method costs a piece at most that factor and agreeing methods add up.
+
+`score_templates` (with `item_templates`): a score test may score a whole template (the groups `T: item` that
+one template of the list step made). The runner scores every value of every item with the same commands, and
+code makes one row per item (`item_rows`), so one test informs every item of the template.
 """
 
 from __future__ import annotations
 
+import bisect
+import collections
 import math
 import re
 import statistics
@@ -37,6 +43,15 @@ def absent_on(run: Any) -> bool:
 
 def is_score(t: Any) -> bool:
     return bool(getattr(t, "score_group", ""))
+
+
+def templates_on(run: Any) -> bool:
+    return enabled(run) and bool(run.param("score_templates", False))
+
+
+def scores_group(t: Any, group: str) -> bool:
+    """Whether score test `t` scores the pieces of `group`: its one group, or an item group of its template."""
+    return t.score_group == group or group in (getattr(t, "score_items", None) or [])
 
 
 def candidates(run: Any, group: str) -> list[Any]:
@@ -189,6 +204,149 @@ def apply_name(run: Any, t: Any, out: Any) -> None:
                       piece=pid, live=live, added=added)
 
 
+def template_of(run: Any, name: str) -> list[str]:
+    """The item groups of the template `name` (`score_templates`), or [] when it is not a template."""
+    if not templates_on(run):
+        return []
+    return [g for g in run.state.templates.get(str(name or "").strip(), []) if g in run.state.groups]
+
+
+def _item(group: str, template: str) -> str:
+    return group[len(template) + 2:] if group.startswith(template + ": ") else group
+
+
+def items_text(run: Any, t: Any) -> str:
+    """What the runner of a template score test scores: the items, and the values live in any of them."""
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    values: list[str] = []
+    for g in t.score_items:
+        for h in candidates(run, g):
+            if ct._norm(h.subject) not in {ct._norm(v) for v in values}:
+                values.append(h.subject)
+    items = [_item(g, t.score_group) for g in t.score_items]
+    return (f"Items ({len(items)}): " + ", ".join(items) + f"\n\nValues ({len(values)}), to score for every item: "
+            + ", ".join(values))
+
+
+def item_rows(scores: dict[str, dict[str, float]], value_of: dict[str, str], better: str,
+              mode: str = "outlier") -> tuple[dict[str, float], float]:
+    """One row per item from an items-by-values score matrix (group -> piece id -> score); returns (piece id ->
+    weight, the noise scale used).
+
+    Each item's scores are centred on that item's median. The noise scale is the spread of the centred scores
+    that the test puts on the same value (each item's best), 1.4826 x their median absolute deviation from that
+    value's median, pooled over the values; so a row whose scores differ by less than items with the same best
+    value differ from each other does not count as clear. A gap below the item's best is in units of sqrt(2) x
+    scale (the spread of a difference of two scores). Under `outlier`, values whose gap is at least sqrt(2 ln K)
+    go to 0 and the rest keep 1 (all 1 when none is that far); else w = erfc(gap / sqrt(2))."""
+    sign = -1.0 if better == "lower" else 1.0
+    centred: dict[str, dict[str, float]] = {}
+    for g, row in scores.items():
+        if len(row) >= 2:
+            med = statistics.median(row.values())
+            centred[g] = {p: sign * (v - med) for p, v in row.items()}
+    same: dict[str, list[float]] = collections.defaultdict(list)
+    for row in centred.values():
+        top = max(row.values())
+        best = [p for p, v in row.items() if v == top]
+        if len(best) == 1:
+            same[value_of.get(best[0], best[0])].append(top)
+    dev = [abs(v - statistics.median(vs)) for vs in same.values() if len(vs) >= 2 for v in vs]
+    scale = 1.4826 * statistics.median(dev) if len(dev) >= 3 else 0.0
+    every = [v for row in centred.values() for v in row.values()]
+    if scale <= 0 and every:
+        scale = 1.4826 * statistics.median(abs(v) for v in every)
+    if scale <= 0 and len(every) >= 2:
+        scale = statistics.pstdev(every)
+    out: dict[str, float] = {}
+    for g, row in scores.items():
+        c = centred.get(g)
+        if c is None or scale <= 0:
+            out.update(dict.fromkeys(row, 1.0))
+            continue
+        top = max(c.values())
+        gap = {p: (top - v) / (math.sqrt(2) * scale) for p, v in c.items()}
+        if mode == "outlier":
+            cut = math.sqrt(2 * math.log(len(c)))
+            far = {p for p, x in gap.items() if x >= cut}
+            out.update({p: (0.0 if p in far else 1.0) for p in c})
+        else:
+            out.update({p: math.erfc(x / math.sqrt(2)) for p, x in gap.items()})
+    return out, scale
+
+
+def _printed_numbers(printed: str) -> list[float]:
+    out = []
+    for m in re.finditer(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", printed):
+        try:
+            out.append(float(m.group()))
+        except ValueError:
+            continue
+    return sorted(out)
+
+
+def _in_printed(value: float, numbers: list[float]) -> bool:
+    """`_number_printed` on numbers read once: a printed number within 1% of `value`."""
+    tol = max(abs(value) * 0.01, 1e-9)
+    i = bisect.bisect_left(numbers, value - tol)
+    return i < len(numbers) and numbers[i] <= value + tol
+
+
+def apply_items(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
+    """A template score test's answer: keep each reported (item, value, score) that names an item of the
+    template and a live piece of that item's group (and, under `denoise_code_check`, a number its commands
+    printed), then build one row per item (`item_rows`)."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    by_item = {ct._norm(_item(g, t.score_group)): g for g in t.score_items}
+    check = bool(run.param("denoise_code_check", False))
+    numbers = _printed_numbers("\n".join(r.result.render(limit=200_000) for r in retrievals)) if check else []
+    kept: dict[str, dict[str, float]] = {}
+    dropped = 0
+    for e in getattr(out, "item_scores", None) or []:
+        g = by_item.get(ct._norm(str(getattr(e, "item", "") or "")))
+        live = {h.id for h in candidates(run, g)} if g else set()
+        name = str(getattr(e, "value", "") or "").strip()
+        pid = name if name in live else ""
+        if g and not pid:
+            got, is_live = at.match(run, g, name)
+            pid = got if got in live and is_live else ""
+        try:
+            value = float(getattr(e, "score", math.nan))
+        except (TypeError, ValueError):
+            value = math.nan
+        if not pid or math.isnan(value) or (check and not _in_printed(value, numbers)):
+            dropped += 1
+            continue
+        kept.setdefault(g, {})[pid] = value
+    hyps = run.state.hypotheses
+    rows, scale = item_rows(kept, {p: ct._norm(hyps[p].subject) for row in kept.values() for p in row}, t.better,
+                            "outlier" if run.param("score_row", "tail") == "outlier" else "tail")
+    t.scores = {p: v for row in kept.values() for p, v in row.items()}
+    t.score_row = rows
+    t.absent = []
+    t.printed = bool(t.scores)
+    t.fired = ""
+    t.status = "done" if any(len(row) >= 2 for row in kept.values()) else "unclear"
+    best = []
+    for g in t.score_items:
+        row = kept.get(g, {})
+        ones = [p for p in row if rows.get(p) == 1.0]
+        if len(row) < 2:
+            best.append(f"{_item(g, t.score_group)}: not scored")
+        elif len(ones) == len(row):
+            best.append(f"{_item(g, t.score_group)}: no clear best")
+        else:
+            best.append(f"{_item(g, t.score_group)}: " + " or ".join(hyps[p].subject for p in ones))
+    t.answer = "; ".join(best)
+    run.ctx.trace.log("score_tests.item_scored", round=run.round, test=t.id, template=t.score_group,
+                      better=t.better, items=len(t.score_items), scored=len(kept), entries=len(t.scores),
+                      dropped=dropped, scale=round(scale, 6),
+                      clear=sum(1 for g in kept if any(rows.get(p) == 0.0 for p in kept[g])))
+
+
 def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
     """Keep each reported score that names a live piece of the group (by id or by its value) and, under
     `denoise_code_check`, that the test's own commands printed; build the row from those."""
@@ -196,6 +354,9 @@ def apply(run: Any, t: Any, out: Any, retrievals: list[Any]) -> None:
 
     if t.better == "name":
         apply_name(run, t, out)
+        return
+    if getattr(t, "score_items", None):
+        apply_items(run, t, out, retrievals)
         return
     live = {h.id: h for h in candidates(run, t.score_group)}
     printed = "\n".join(r.result.render(limit=200_000) for r in retrievals)
@@ -239,7 +400,7 @@ def chance_logs(run: Any, group: str, live: list[str]) -> dict[str, float]:
 
     s = run.state
     since = s.restart.get(group, 0)
-    tests = [t for t in s.atests.values() if is_score(t) and t.score_group == group and t.status == "done"
+    tests = [t for t in s.atests.values() if is_score(t) and scores_group(t, group) and t.status == "done"
              and len(t.score_row) >= 2 and int(t.round) >= since]
     methods: list[tuple[str, list[Any]]] = []
     for t in tests:
@@ -292,3 +453,10 @@ def need_scores(out: Any) -> str | None:
         return None
     return ("the form has fewer than two scores. Give the score of every listed piece the commands scored, "
             "by its id, with the number they printed.")
+
+
+def need_item_scores(out: Any) -> str | None:
+    if len(getattr(out, "item_scores", None) or []) >= 2:
+        return None
+    return ("the form has fewer than two item scores. Give, for every listed item, the score of every listed "
+            "value the commands scored, with the number they printed.")

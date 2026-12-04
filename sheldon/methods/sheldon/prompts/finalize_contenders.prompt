@@ -18,6 +18,9 @@ You give the final answer to a task, at the end of an investigation that worked 
 - Read the tests, their checks{% if judge %} and the judge's output{% endif %} to see why each candidate was pushed up or down.{% if judge %} Where the judge says a test does not imply something, do not use the test for it; where the judge says what a test implies, take that as the test's meaning.{% endif %}
 - Start with the most likely candidate and reason over it: what pushed it up, what pushed it down, and whether it holds up. If it holds up, answer with it. If it does not, go to the next most likely candidate and reason over it the same way, and so on down the list.
 - When candidates are tied or close at the top, look at which tests supported each one and which went against each one. If that does not separate them, you may run new commands on the data to tell them apart.
+{% if templates is defined and templates %}
+- Some blanks come from a template: one blank per item, shown one line each. Answer every item of a template, each from its own blank's chances, also when items share a label or a value in the question. When the question fixes how many items take a value, give that value to the items with the highest chances for it.
+{% endif %}
 - In `reason`: go down the list in order. For each candidate you considered, give its chance and say why you kept or passed over it, naming the tests (by id) that pushed it and what each showed, and any command you ran. End with why the one you chose holds up. Several lines are fine.
 - Give your confidence, from 0 to 1, in `confidence`.
 - Call submit_final once.

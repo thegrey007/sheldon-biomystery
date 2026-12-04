@@ -22,6 +22,12 @@ forms it rejected a set number of times with no structured output. Under
 `last_form_attempt_counts: true` the last form the model tried then counts as
 the call; the step's model gives the properties it left out their defaults.
 
+Under `handin_resume: true` the engine takes a stage's hand-in check
+(`handin_checks`): a form the check sends back goes to the same session with
+`--resume` and the check's message, at most `check_retries` times, and the
+model submits the form again. `handin_resume_stages` limits this to the named
+stages (the first part of the step's tag); empty means every stage.
+
 The per-task dollar budget is passed as `--max-budget-usd`; the CLI's cost is a
 list-price figure on a subscription. `max_steps` becomes `--max-turns`.
 `finish_on_budget` is not offered: a CLI run stopped by a limit gives no final
@@ -34,6 +40,9 @@ message. Each step's stream-json transcript is kept beside the task's trace.
       probe_timeout: 1900      # seconds one probe call may take; above the shell's own timeout
       model: null              # this engine's model; null takes the run's model
       last_form_attempt_counts: false
+      handin_resume: false
+      handin_resume_stages: []
+      handin_resume_turns: 8   # turns a sent-back form gets at least, to look again before it submits
 
 `model` lets one stage run on another model through `<stage>_engine: claude-cli` and
 `<stage>_engine_params: {model: ...}` while the rest of the loop stays on the run's model.
@@ -99,6 +108,35 @@ class ClaudeCliEngine(Engine):
             return [str(e)]
         return []
 
+    @property
+    def takes_handin(self) -> bool:
+        """Whether a stage gives this engine its hand-in check (`handin_resume`)."""
+        return bool(self.param("handin_resume", False))
+
+    def handin_followup(self, ctx: RunContext, handin: dict[str, Any] | None, schema_name: str | None,
+                        tag: str, events: list[str]) -> Any:
+        """The follow-up for `claude_cli.run` that sends a form back with the stage's check message, or None
+        when this step takes no check."""
+        stages = [str(x) for x in (self.param("handin_resume_stages", None) or [])]
+        check = (handin or {}).get("check")
+        if check is None or not schema_name or (stages and tag.split(".")[0] not in stages):
+            return None
+        left = [int((handin or {}).get("check_retries", 2))]
+
+        def followup(res: claude_cli.CliResult) -> str | None:
+            if left[0] <= 0 or not isinstance(res.structured, dict):
+                return None
+            problem = check(schema_name, res.structured)
+            if not problem:
+                return None
+            left[0] -= 1
+            events.append("rejected")
+            ctx.trace.log("engine.handin_sent_back", engine=self.name, tag=tag, problem=str(problem)[:400],
+                          left=left[0])
+            return (f"The form you submitted was sent back: {problem} Fix this, then submit the whole form "
+                    f"again with the {STRUCTURED_OUTPUT_TOOL} tool.")
+        return followup
+
     def argv(self, ctx: RunContext, *, system: str | None, model: str, mcp_url: str | None,
              schema: dict | None, max_steps: int | None) -> list[str]:
         """The CLI command for one step; see the module docstring."""
@@ -158,6 +196,7 @@ class ClaudeCliEngine(Engine):
         max_steps: int | None = None,
         model: str | None = None,
         tag: str = "",
+        handin: dict[str, Any] | None = None,
     ) -> EngineResult:
         problems = self.check()
         if problems:
@@ -176,10 +215,14 @@ class ClaudeCliEngine(Engine):
             # The CLI writes prompt cache with a 1 h lifetime by default; this variable makes it write 5 min entries.
             env["FORCE_PROMPT_CACHING_5M"] = "1"
         cwd = self.start_folder(ctx)
+        events: list[str] = []
+        followup = self.handin_followup(ctx, handin, schema_name, tag, events)
+        more = ({"followup": followup, "followup_turns": int(self.param("handin_resume_turns", 8) or 0)}
+                if followup is not None else {})
         try:
             for attempt in range(1, MCP_CONNECT_ATTEMPTS + 1):
                 res = await claude_cli.run(argv, prompt, cwd=cwd, env=env,
-                                           timeout_seconds=self.timeout_seconds(ctx))
+                                           timeout_seconds=self.timeout_seconds(ctx), **more)
                 self._charge(ctx, res, model, tag)
                 status = res.mcp_status.get(SERVER)
                 if bridge is None or status in (None, "connected"):
@@ -220,7 +263,7 @@ class ClaudeCliEngine(Engine):
                           missing=[k for k in (schema or {}).get("properties", {}) if k not in form])
             return EngineResult(text=json.dumps(form), usage=res.usage,
                                 tool_calls=[ToolCall(name=schema_name, input=form)], stopped_by=schema_name,
-                                iterations=res.num_turns, notes=work_log(res.stream))
+                                iterations=res.num_turns, notes=work_log(res.stream), handin=events)
 
         if res.is_error or not (res.text or res.structured is not None):
             ctx.trace.log("engine.error", engine=self.name, subtype=res.subtype, code=res.exit_code,
@@ -247,7 +290,7 @@ class ClaudeCliEngine(Engine):
                 ctx.trace.log("engine.schema_miss", engine=self.name, chars=len(res.text))
         text = json.dumps(res.structured) if calls else res.text
         return EngineResult(text=text, usage=res.usage, tool_calls=calls, stopped_by=stopped_by,
-                            iterations=res.num_turns, notes=work_log(res.stream))
+                            iterations=res.num_turns, notes=work_log(res.stream), handin=events)
 
 
 #: Size of the work log that a checking step gets: the newest part of the transcript, with each

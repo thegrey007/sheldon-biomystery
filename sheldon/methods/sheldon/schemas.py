@@ -527,6 +527,18 @@ class AtomicScoreResultOut(AtomicResultOut):
                                      "scored")
 
 
+class ItemScore(BaseModel):
+    item: str = Field(default="", description="The item as listed")
+    value: str = Field(default="", description="The value as listed")
+    score: float = Field(default=0.0, description="The score the commands printed for this value of this item")
+
+
+class AtomicItemScoreResultOut(AtomicResultOut):
+    """`score_templates`: the scores of every listed value for every listed item."""
+    item_scores: list[ItemScore] = Field(default_factory=list, description="One entry per item and value the "
+                                         "commands scored")
+
+
 class PieceScoreRows(PieceScore):
     rows: int = Field(default=-1, description="How many data rows or records the piece's score rests on, as the "
                       "commands printed; 0 when the commands found no data for the piece")
@@ -701,3 +713,5 @@ SUBMIT_TEST_SCORES = submit_tool("submit_test_result", "Submit the test's scores
                                  AtomicScoreResultOut)
 SUBMIT_TEST_SCORE_ROWS = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
                                      AtomicScoreRowsResultOut)
+SUBMIT_TEST_ITEM_SCORES = submit_tool("submit_test_result", "Submit the test's item scores. Call once, at the end.",
+                                      AtomicItemScoreResultOut)

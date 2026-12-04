@@ -1,0 +1,259 @@
+"""`item_templates` and `score_templates`: an answer that gives a value for each item, scored by one test per
+template; and the CLI hand-in (`handin_resume`) that sends a checked form back to the same session."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+from types import SimpleNamespace
+
+import pytest
+
+from sheldon.core import claude_cli
+from sheldon.engines.claude_cli.engine import ClaudeCliEngine
+from sheldon.methods.sheldon import atomic_tests as at
+from sheldon.methods.sheldon import bayes
+from sheldon.methods.sheldon import contenders as ct
+from sheldon.methods.sheldon import final_contenders as fc
+from sheldon.methods.sheldon import score_tests
+from sheldon.methods.sheldon.prompts import render
+from sheldon.methods.sheldon.schemas import AtomicItemScoreResultOut, AtomicTestsScoredOut, ContendersOut
+from tests.test_bayes import _bay
+from tests.test_cl2_v5 import V5, _printed
+
+ON = dict(item_templates=True, score_templates=True, score_combine="sum", score_row="outlier", **V5)
+ITEMS = [f"S{i}" for i in range(1, 9)]
+TISSUES = ("liver", "heart", "brain")
+#: the tissue whose markers each item's data show; S4 carries the "liver" label of S1-S3 but is heart
+TRUE = {"S1": "liver", "S2": "liver", "S3": "liver", "S4": "heart", "S5": "heart", "S6": "brain", "S7": "brain",
+        "S8": "brain"}
+
+
+def _template(run, items=ITEMS, values=TISSUES, name="Tissue"):
+    ct.apply_contenders(run, ContendersOut(groups=[{"name": name, "answers": "the tissue of the sample",
+                                                    "items": list(items), "values": list(values)}]))
+    return run.state.templates[name]
+
+
+def _matrix(true=TRUE, high=5.0, noise=None):
+    """Each item scores `high` (plus a small item-specific offset) for its own tissue and about 0 for the rest."""
+    noise = noise or {}
+    return {item: {v: (high if v == t else 0.0) + noise.get(item, 0.03 * i) for v in TISSUES}
+            for i, (item, t) in enumerate(true.items())}
+
+
+def _score_template(run, matrix, better="higher", name="Tissue"):
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "How strongly does each sample express each tissue's markers?", "method": "mean marker level",
+        "measures": "marker level", "scores_group": name, "better": better}]))
+    t = run.state.atests[tid]
+    t.status = "picked"
+    entries = [{"item": i, "value": v, "score": s} for i, row in matrix.items() for v, s in row.items()]
+    text = "\n".join(f"{e['item']} {e['value']} {e['score']}" for e in entries)
+    out = AtomicItemScoreResultOut(answer="scored", rule="scored", finding=text, item_scores=entries)
+    at.apply_answer(run, t, out, [_printed(text)])
+    return t
+
+
+def _leaders(run, groups):
+    ch = bayes.chances(run)
+    return {g.split(": ", 1)[1]: max(ct._live(run, g), key=lambda h: ch[h.id]).subject for g in groups}
+
+
+# ---- the per-item row ----
+
+def test_item_rows_keep_each_items_own_best_and_drop_the_far_values():
+    pieces = {(i, v): f"{i}-{v}" for i in ITEMS for v in TISSUES}
+    scores = {i: {pieces[(i, v)]: s for v, s in row.items()} for i, row in _matrix().items()}
+    rows, scale = score_tests.item_rows(scores, {p: v for (i, v), p in pieces.items()}, "higher")
+    assert scale > 0
+    for i, t in TRUE.items():
+        assert rows[pieces[(i, t)]] == 1.0
+        assert all(rows[pieces[(i, v)]] == 0.0 for v in TISSUES if v != t)
+
+
+def test_a_two_value_row_counts_when_the_items_split_clearly():
+    """A row of 2 values has no spread of its own; the scale comes from the items with the same best value."""
+    sexes = {f"S{i}": ("female" if i % 2 else "male") for i in range(1, 9)}
+    scores = {i: {f"{i}-f": (6.0 if s == "female" else 0.5) + 0.1 * k, f"{i}-m": (0.4 if s == "female" else 5.5)}
+              for k, (i, s) in enumerate(sexes.items())}
+    rows, _ = score_tests.item_rows(scores, {p: p.split("-")[1] for row in scores.values() for p in row}, "higher")
+    for i, s in sexes.items():
+        assert rows[f"{i}-{s[0]}"] == 1.0 and rows[f"{i}-{'m' if s == 'female' else 'f'}"] == 0.0
+
+
+def test_a_row_whose_gap_is_inside_the_noise_of_its_value_tells_nothing():
+    scores = {f"S{k}": {f"S{k}-a": 10.0 + 2.0 * (k % 3), f"S{k}-b": 0.0} for k in range(6)}
+    scores["S9"] = {"S9-a": 0.6, "S9-b": 0.0}
+    rows, _ = score_tests.item_rows(scores, {p: p.split("-")[1] for row in scores.values() for p in row}, "higher")
+    assert rows["S9-a"] == rows["S9-b"] == 1.0
+    assert rows["S0-b"] == 0.0
+
+
+def test_lower_better_flips_the_row():
+    scores = {"S1": {"S1-a": 0.0, "S1-b": 9.0, "S1-c": 9.5}, "S2": {"S2-a": 9.0, "S2-b": 0.2, "S2-c": 9.1},
+              "S3": {"S3-a": 0.1, "S3-b": 9.2, "S3-c": 8.8}}
+    rows, _ = score_tests.item_rows(scores, {p: p.split("-")[1] for row in scores.values() for p in row}, "lower")
+    assert [p for p, w in rows.items() if w == 1.0] == ["S1-a", "S2-b", "S3-a"]
+
+
+# ---- one score test over a template ----
+
+def test_the_list_step_records_the_template_and_its_item_groups():
+    run = _bay(**ON)
+    groups = _template(run)
+    assert groups == [f"Tissue: {i}" for i in ITEMS]
+    assert run.state.snapshot()["templates"]["Tissue"] == groups
+
+
+def test_one_template_score_test_sets_every_items_leader_including_the_mislabelled_one():
+    run = _bay(**ON)
+    groups = _template(run)
+    t = _score_template(run, _matrix())
+    assert t.status == "done" and t.score_items == groups
+    assert at.groups_of(run, t) == set(groups)
+    assert _leaders(run, groups) == TRUE
+    ch = bayes.chances(run)
+    lead = max(ct._live(run, "Tissue: S4"), key=lambda h: ch[h.id])
+    # one method moves a piece by at most score_floor_one (0.3): leader share 1 / (1 + 2 x 0.3)
+    assert math.isclose(ch[lead.id], 1 / (1 + 2 * 0.3), rel_tol=1e-6)
+    assert "S4: heart" in t.answer
+
+
+def test_scores_for_unknown_items_values_or_unprinted_numbers_are_dropped():
+    run = _bay(**ON)
+    groups = _template(run)
+    matrix = _matrix()
+    matrix["S99"] = {"liver": 3.0, "heart": 0.0, "brain": 0.0}
+    matrix["S1"]["kidney"] = 7.0
+    t = _score_template(run, matrix)
+    assert all(run.state.hypotheses[p].group in groups for p in t.scores)
+    assert len(t.scores) == len(ITEMS) * len(TISSUES)
+
+
+def test_off_a_template_name_is_not_a_score_group():
+    run = _bay(**V5)
+    _template(run)
+    assert score_tests.template_of(run, "Tissue") == []
+    assert at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "q?", "method": "m", "measures": "x", "scores_group": "Tissue", "better": "higher"}])) == []
+
+
+def test_the_runner_is_shown_the_items_and_the_values():
+    run = _bay(**ON)
+    _template(run)
+    [tid] = at.apply_tests(run, AtomicTestsScoredOut(tests=[{
+        "question": "q?", "method": "m", "measures": "x", "scores_group": "Tissue", "better": "higher"}]))
+    step = at.run_step(run, run.state.atests[tid])
+    assert step.schema is AtomicItemScoreResultOut
+    text = render("test_run", **step.context)
+    assert "Items (8): S1, S2" in text.user and "liver, heart, brain" in text.user and "item_scores" in text.system
+
+
+def test_template_groups_render_one_line_each():
+    run = _bay(**ON)
+    _template(run)
+    pieces = ct.render_pieces(run)
+    assert len([ln for ln in pieces.splitlines() if ln.startswith("- group `Tissue: ")]) == len(ITEMS)
+    assert "S1 is liver" not in pieces
+    final = fc.candidates_text(run)
+    assert len(final.splitlines()) == len(ITEMS)
+    assert fc.templates_shown(run)
+
+
+# ---- framing the list at the item ----
+
+@pytest.mark.parametrize("text,want", [
+    ("Determine the true tissue for each sample.", True),
+    ("Present the answer as a table with columns Sample and Tissue.", True),
+    ("Report the cluster per cell.", True),
+    ("Which gene was knocked down?", False),
+    ("Give the expression in counts per million.", False),
+])
+def test_the_per_item_cue(text, want):
+    assert ct.asks_per_item(text) is want
+
+
+def test_the_list_is_sent_back_once_when_a_per_item_question_has_no_template():
+    run = _bay(**ON)
+    run.task.question = "Give the tissue of each sample."
+    need = ct._need_contenders(run, later=False)
+    plain = ContendersOut(groups=[{"name": "label A", "answers": "tissue of label A"}],
+                          pieces=[{"group": "label A", "statement": f"A is {v}", "value": v} for v in "abcdefgh"])
+    assert "write a template" in need(plain)
+    assert need(plain) is None
+    with_template = ContendersOut(groups=[{"name": "Tissue", "answers": "x", "items": ["S1", "S2"],
+                                           "values": ["a", "b"]}])
+    assert ct._need_contenders(run, later=False)(with_template) is None
+    off = _bay(**V5)
+    off.task.question = run.task.question
+    assert ct._need_contenders(off, later=False)(plain) is None
+
+
+def test_prompts_carry_the_item_lines_only_when_on():
+    on, off = _bay(**ON), _bay(**V5)
+    for run in (on, off):
+        _template(run)
+    assert "smallest unit" in render("contenders", **ct.contenders_step(on).context).system
+    assert "smallest unit" not in render("contenders", **ct.contenders_step(off).context).system
+    assert "score a whole template" in render("tests", **at.tests_step(on).context).system
+    assert "score a whole template" not in render("tests", **at.tests_step(off).context).system
+
+
+# ---- the CLI hand-in ----
+
+def _engine(**params):
+    e = ClaudeCliEngine.__new__(ClaudeCliEngine)
+    e.params = params
+    e.param = lambda k, d=None: params.get(k, d)
+    return e
+
+
+def _res(form, turns=3):
+    return claude_cli.CliResult(text="", structured=form, num_turns=turns)
+
+
+def test_the_cli_engine_takes_the_handin_only_when_on():
+    assert not _engine().takes_handin and _engine(handin_resume=True).takes_handin
+
+
+def test_the_followup_sends_a_form_back_until_it_passes_or_the_retries_end():
+    events, log = [], []
+    ctx = SimpleNamespace(trace=SimpleNamespace(log=lambda kind, **kw: log.append(kind)))
+    check = lambda name, form: None if form.get("ok") else "it is not ok."  # noqa: E731
+    f = _engine(handin_resume=True).handin_followup(ctx, {"check": check, "check_retries": 2}, "submit", "contenders",
+                                                    events)
+    assert "it is not ok." in f(_res({"ok": False}))
+    assert f(_res({"ok": True})) is None
+    assert "it is not ok." in f(_res({"ok": False}))
+    assert f(_res({"ok": False})) is None
+    assert events == ["rejected", "rejected"] and log.count("engine.handin_sent_back") == 2
+    only = _engine(handin_resume=True, handin_resume_stages=["contenders"])
+    assert only.handin_followup(ctx, {"check": check}, "submit", "tests", []) is None
+    assert only.handin_followup(ctx, {"check": check}, "submit", "contenders.later", []) is not None
+
+
+def test_cli_run_resumes_the_session_with_the_followup_message(monkeypatch):
+    calls = []
+
+    async def fake(argv, prompt, **kw):
+        calls.append((list(argv), prompt))
+        return _res({"n": len(calls)}, turns=4)
+
+    monkeypatch.setattr(claude_cli, "_run_gated", fake)
+    monkeypatch.setattr(claude_cli, "forget_session", lambda env, s: None)
+    monkeypatch.setattr(claude_cli.plan_gate, "is_enabled", lambda: False)
+    seen = []
+
+    def followup(res):
+        seen.append(res.structured)
+        return "send it again" if len(seen) == 1 else None
+
+    argv = ["claude", "-p", "--no-session-persistence", "--max-turns", "5"]
+    res = asyncio.run(claude_cli.run(argv, "go", cwd=".", env={}, timeout_seconds=10, followup=followup,
+                                     followup_turns=8))
+    assert res.structured == {"n": 2} and res.num_turns == 8
+    first, second = calls
+    assert "--session-id" in first[0] and "--no-session-persistence" not in first[0]
+    assert second[1] == "send it again" and "--resume" in second[0]
+    assert second[0][second[0].index("--max-turns") + 1] == "8"

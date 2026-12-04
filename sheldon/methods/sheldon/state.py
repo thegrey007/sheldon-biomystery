@@ -249,6 +249,8 @@ class AtomicTest:
     scores: dict[str, float] = field(default_factory=dict)
     score_row: dict[str, float] = field(default_factory=dict)
     absent: list[str] = field(default_factory=list)
+    #: `score_templates`: the item groups of the template this test scores (empty for a test of one group)
+    score_items: list[str] = field(default_factory=list)
     #: `score_markers`: piece id -> the features that piece predicts; the score is the share the data show
     markers: dict[str, list[str]] = field(default_factory=dict)
 
@@ -323,6 +325,8 @@ class State:
         #: `atomic_tests: true`: the atomic tests, in place of the claims
         self.atests: dict[str, AtomicTest] = {}
         self.groups: dict[str, str] = {}
+        #: template name -> its item groups, in the order the list step gave the items
+        self.templates: dict[str, list[str]] = {}
         self.contenders_on: bool = False
         #: `contender_widen`: group -> the round its list was last reopened
         self.reopened: dict[str, int] = {}
@@ -647,12 +651,20 @@ class State:
     def live_pieces(self, group: str | None = None) -> list[Hypothesis]:
         return [h for h in self.pieces(group) if h.status != SHELVED]
 
-    def render_pieces(self, shares: dict[str, float] | None = None, label: str = "evidence share") -> str:
+    def render_pieces(self, shares: dict[str, float] | None = None, label: str = "evidence share",
+                      compact: bool = False) -> str:
         """Every group and its pieces; with `shares` (contender_odds: evidence, or the Bayes chances
         under `contender_update: bayes`, labelled "chance"), each live piece's chance of being the
-        answer on the results so far."""
+        answer on the results so far. With `compact`, each item group of a template is one line."""
         out = []
+        items = {g for gs in self.templates.values() for g in gs} if compact else set()
         for g, blank in self.groups.items():
+            if g in items:
+                live = ", ".join(f"[{h.id}] {h.subject}" + (f" {shares[h.id]:.2f}" if shares and h.id in shares else "")
+                                 for h in self.live_pieces(g))
+                gone = len([h for h in self.pieces(g) if h.status == SHELVED])
+                out.append(f"- group `{g}`: {live or '(none live)'}" + (f"; {gone} removed" if gone else ""))
+                continue
             out.append(f"- group `{g}`: {blank}")
             for h in self.live_pieces(g):
                 sup, ref = self.counts(h.id)
@@ -1154,6 +1166,7 @@ class State:
             "claims": [asdict(c) for c in self.claims.values()],
             "atests": [asdict(t) for t in self.atests.values()],
             "groups": dict(self.groups),
+            "templates": {k: list(v) for k, v in self.templates.items()},
             "restart": dict(self.restart),
             "first_solve": self.first_solve,
         }
@@ -1197,6 +1210,7 @@ class State:
         for x in snap.get("atests") or []:
             s.atests[x["id"]] = AtomicTest(**{k: v for k, v in x.items() if k in AtomicTest.__annotations__})
         s.groups = {str(k): str(v) for k, v in (snap.get("groups") or {}).items()}
+        s.templates = {str(k): [str(g) for g in v] for k, v in (snap.get("templates") or {}).items()}
         s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
         s.first_solve = str(snap.get("first_solve") or "")
         return s

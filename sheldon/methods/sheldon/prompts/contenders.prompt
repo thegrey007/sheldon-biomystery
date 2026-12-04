@@ -8,6 +8,9 @@ You list every answer this task could have, before anything is tested.
 - When the answer can hold more than one value (the question asks for a plural, such as which things are or were, or gives a count), do not write one group whose pieces are single values or whole combinations: write a template with each candidate as an item and values that say whether it is part of the answer, so each candidate is decided on its own.
 {% endif %}
 - When every group would hold the same values for a different item, write it once as a template: give the items in `items` and the values in `values`, and each item becomes its own group.
+{% if item_templates is defined and item_templates %}
+- An item is the smallest unit the answer gives a value for, as the question names it. Do not make the items labels, groups or attributes that several items share: items that share a label can take different values, and the answer must give each one its own. List every item the answer must cover, as the data name them, including items whose value looks known. When the answer gives several values for each item, write one template per kind of value, over the same items.
+{% endif %}
 - Then write the pieces. In each group, list every piece that could be the answer: cast a very wide net. Include the likely, the possible and the unlikely-but-not-ruled-out. A piece left off the list can never win.
 - If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
 - Each piece is one short, self-contained statement naming one value (`value`), in the group it belongs to (`group`).

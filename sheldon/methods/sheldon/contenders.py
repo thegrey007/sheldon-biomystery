@@ -252,6 +252,25 @@ def asks_many(question: str) -> bool:
     return bool(_MANY.search(str(question or "")))
 
 
+_PER_ITEM = re.compile(
+    r"\bfor (each|every)\b|\beach (of the |of these )?\w+|\bper[- ](sample|cell|column|row|item|individual|patient"
+    r"|subject|donor|group|cluster|file|isolate|strain|species|condition|well|specimen|animal|unit)s?\b"
+    r"|\bone row (per|for each)\b|\b(as|in|into) a table\b|\btable (with|of|listing|giving)\b", re.I)
+
+
+def asks_per_item(text: str) -> bool:
+    """True when the text asks for a value for each of several items: "for each", "each <noun>", "per <data
+    unit>", "one row per" or an answer as a table."""
+    return bool(_PER_ITEM.search(str(text or "")))
+
+
+def item_templates_on(run: Any) -> bool:
+    """`item_templates`: the list step frames an answer that gives a value for each item as a template over the
+    items themselves (sent back once when the question or the plan asks per item and no template was written),
+    template groups are shown one line each, and the final step answers every item of a template."""
+    return bool(run.param("item_templates", False))
+
+
 def many_on(run: Any) -> bool:
     """`contender_many`: a question that asks for several values must not be one group of single values."""
     return bool(run.param("contender_many", False))
@@ -387,6 +406,16 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 sent.add("first_solve")
                 return (f"the first solve answered {first!r}, and no piece holds that answer. List it as a piece "
                         "in the group it answers, with its value written as the first solve wrote it.")
+        if item_templates_on(run) and "per_item" not in sent and not template and asks_per_item(
+                " ".join([str(run.task.question or "")] + list(run.requirements()))):
+            sent.add("per_item")
+            run.ctx.trace.log("contenders.per_item_sent_back", round=run.round)
+            return ("the question asks for a value for each of several items. If the answer gives each item its "
+                    "own value, write a template: its items are every item the answer must cover, as the data "
+                    "name them (the units the question asks about, including those whose value looks known), "
+                    "not labels or groups that several items share, since items that share a label can still "
+                    "differ; its values are every value an item can take. If the answer is one value for the "
+                    "whole question, keep your groups and submit them again.")
         if many_on(run) and "many" not in sent and asks_many(run.task.question):
             plain = [g.name.strip() for g in out.groups if g.name.strip() and g.name.strip() not in template]
             if len(plain) == 1 and not template:
@@ -449,6 +478,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                readings=bool(run.param("contender_number_readings", False)),
                standard_reading=bool(run.param("standard_reading", False)),
                first_solve=s.first_solve if not later else "", many=many_on(run),
+               item_templates=item_templates_on(run),
                relist=later and relist_due(run), relist_k=relist_k(run))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
@@ -501,6 +531,8 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
             for item in (x.strip() for x in g.items if x.strip()):
                 gname = f"{name}: {item}"
                 s.groups.setdefault(gname, f"{g.answers.strip() or name} ({item})")
+                if gname not in s.templates.setdefault(name, []):
+                    s.templates[name].append(gname)
                 for v in (x.strip() for x in g.values if x.strip()):
                     h = _piece(run, gname, f"{item} is {v}", v, "value", False, "")
                     added += [h.id] if h else []
@@ -681,9 +713,11 @@ def shares(run: Any) -> dict[str, float]:
 def render_pieces(run: Any) -> str:
     from sheldon.methods.sheldon import bayes  # noqa: PLC0415
 
+    compact = item_templates_on(run)
     if bayes.on(run):
-        return run.state.render_pieces(bayes.chances(run), label="chance")
-    return run.state.render_pieces(shares(run) if set_mode(run) and odds(run) == "evidence" else None)
+        return run.state.render_pieces(bayes.chances(run), label="chance", compact=compact)
+    return run.state.render_pieces(shares(run) if set_mode(run) and odds(run) == "evidence" else None,
+                                   compact=compact)
 
 
 def p_true(run: Any, c: Any, sh: dict[str, float]) -> float:

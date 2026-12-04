@@ -26,7 +26,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from sheldon.core import plan_gate
 from sheldon.core.types import Usage
@@ -192,8 +192,13 @@ async def ensure_folder(folder: Path, attempts: int = 4, wait_seconds: float = 5
 
 
 async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, str],
-              timeout_seconds: float) -> CliResult:
+              timeout_seconds: float, followup: Callable[[CliResult], str | None] | None = None,
+              followup_turns: int = 0) -> CliResult:
     """Run one CLI process to completion and read its `result` event.
+
+    With `followup`, the session is kept on disk, and each finished result is given to `followup`: a message it
+    returns goes to the same session with `--resume` (with at least `followup_turns` turns), and the parts are
+    joined; None ends the call. `followup` sets its own limit.
 
     A call that found no login is repeated after each of `LOGIN_RETRY_SECONDS`, and a call that could
     not reach the API after each of `CONNECTION_RETRY_SECONDS`; such a repeat starts the session again.
@@ -208,7 +213,7 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
     sessions: list[str] = []
 
     def fresh_argv() -> list[str]:
-        if not gated:
+        if not gated and followup is None:
             return argv
         sessions.append(str(uuid.uuid4()))
         return session_argv(argv, sessions[-1])
@@ -235,7 +240,16 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
                 res = joined(res, part)
                 continue
             else:
-                return res
+                message = followup(res) if followup is not None and sessions else None
+                if not message:
+                    return res
+                more = resume_argv(argv, sessions[-1], res)
+                if followup_turns and "--max-turns" in more[:-1]:
+                    i = more.index("--max-turns") + 1
+                    more[i] = str(max(int(more[i]), int(followup_turns)))
+                part = await _run_gated(more, message, cwd=cwd, env=env, timeout_seconds=timeout_seconds)
+                res = joined(res, part)
+                continue
             print(f"  claude CLI {why}; repeating the call in {delay:.0f}s", file=sys.stderr)
             await asyncio.sleep(delay)
             res = await _run_gated(fresh_argv(), prompt, cwd=cwd, env=env, timeout_seconds=timeout_seconds)
@@ -275,7 +289,8 @@ def joined(first: CliResult, then: CliResult) -> CliResult:
         stderr=then.stderr, stream=f"{first.stream}\n{then.stream}" if first.stream else then.stream,
         tool_uses=first.tool_uses + then.tool_uses, tools_offered=then.tools_offered or first.tools_offered,
         mcp_status=then.mcp_status or first.mcp_status, num_turns=first.num_turns + then.num_turns,
-        plan_windows=plan_gate.merge(first.plan_windows, then.plan_windows))
+        plan_windows=plan_gate.merge(first.plan_windows, then.plan_windows),
+        last_form_attempt=then.last_form_attempt if then.last_form_attempt is not None else first.last_form_attempt)
 
 
 def forget_session(env: dict[str, str], session: str) -> None:

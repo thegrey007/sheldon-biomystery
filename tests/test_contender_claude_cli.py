@@ -57,6 +57,46 @@ async def test_the_contender_loop_runs_on_the_claude_cli_engine(tmp_path: Path, 
     assert list((run / "traces").glob("*.claude.*.jsonl")), "no CLI transcript kept beside the trace"
 
 
+async def test_under_handin_resume_the_list_step_gets_its_check_and_no_other_stage_does(tmp_path: Path, monkeypatch):
+    """The stand-in CLI submits a list with one 2-piece group; the list check sends it back through the same
+    session's follow-up, and only the stages named in `handin_resume_stages` get one."""
+    monkeypatch.setenv("SHELDON_CLAUDE", "claude")
+    monkeypatch.setenv("SHELDON_RUNS", str(tmp_path / "runs"))
+    followed: dict[str, list[str | None]] = {}
+    form = {"groups": [{"name": "g", "answers": "the answer", "items": [], "values": []}],
+            "pieces": [{"group": "g", "statement": f"it is {v}", "value": v, "form": "value", "precise": False,
+                        "narrows": "", "why": "", "kind": f"k{v}"} for v in ("a", "b")]}
+
+    async def fake_run(argv, prompt, *, cwd, env, timeout_seconds, followup=None, followup_turns=0):
+        schema = argv[argv.index("--json-schema") + 1] if "--json-schema" in argv else ""
+        listing = '"pieces"' in schema and '"groups"' in schema
+        res = claude_cli.CliResult(
+            text="", structured=form if listing else None, usage=Usage(calls=1, cost_usd=0.01),
+            model="claude-haiku-5-5", subtype="success",
+            tools_offered=["mcp__harness__run_python", claude_cli_engine_tool()],
+            mcp_status={"harness": "connected"}, num_turns=1)
+        if followup is not None:
+            followed.setdefault("list" if listing else "other", []).append(followup(res))
+        return res
+
+    monkeypatch.setattr(claude_cli, "run", fake_run)
+    write_synthetic_arc(tmp_path)
+    cfg = Config(
+        benchmark="arc-agi-1", method="sheldon", split="eval", engine="claude-cli",
+        model="claude-haiku-5-5", effort=None, max_rounds=1, max_calls=None, max_usd=2.0,
+        concurrency=1, cache=False, resume=False, tag="contender-cli-handin",
+        params={"mode": "staged", "max_regions": 2, "min_free_disk_gb": 0,
+                "engine_params": {"max_steps": 200, "handin_resume": True, "handin_resume_stages": ["contenders"]},
+                **CONTENDER_PARAMS,
+                "benchmark_opts": {"root": str(tmp_path / "arc-agi-1"), "allow_code_exec": True}},
+    )
+    llm = FakeLLM(responder=scripted, tool_responder=scripted_tools_for(f"cli-h-{os.getpid()}"))
+    summary = await run_experiment(cfg, llm=llm)
+    assert summary["errors"] == 0
+    assert "other" not in followed
+    assert followed["list"] and any(m and "wider net" in m for m in followed["list"])
+
+
 def claude_cli_engine_tool() -> str:
     from sheldon.engines.claude_cli.engine import STRUCTURED_OUTPUT_TOOL  # noqa: PLC0415
 
