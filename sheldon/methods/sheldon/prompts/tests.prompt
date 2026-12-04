@@ -54,7 +54,7 @@ You write the atomic tests that will tell the live pieces apart.
 {% if links %}
 - In `link`, say how the rules tie the answer to the pieces:
   - computed: the named pieces state a value, a name or a set, and this test computes that same quantity the way they state it. A rule may rule out a piece whose statement the answer contradicts.
-  - expected: the rules rest on what is usual in the field (a direction, an indicator, a typical pattern), not on what the pieces themselves state. Such a rule can only weaken; it can never rule out.
+  - expected: the rules rest on what is usual in the field (a direction, an indicator, a typical pattern), not on what the pieces themselves state. {% if expected_neutral is defined and expected_neutral %}Such a test moves no chance: its answer is only shown to the final step.{% else %}Such a rule can only weaken; it can never rule out.{% endif %}
   - method: the test computes the answer by a different method, formula or definition than the pieces state. Its answer is shown to the final step but moves no chance, because data cannot tell which reading of the question is meant.
 {% endif %}
 {% if scores is defined and scores %}

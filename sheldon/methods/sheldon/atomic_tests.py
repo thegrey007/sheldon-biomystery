@@ -417,6 +417,7 @@ def tests_step(run: Any) -> Any:
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
                presence=presence_gate(run), scores=score_tests.enabled(run), markers=score_tests.markers_on(run),
+               expected_neutral=bayes.expected_is_neutral(run),
                templates=", ".join(f"{k} ({len(v)} items)" for k, v in s.templates.items()
                                    if score_tests.template_of(run, k)),
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)

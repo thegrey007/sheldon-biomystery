@@ -47,6 +47,14 @@ def links_on(run: Any) -> bool:
     return bool(run.param("test_links", False))
 
 
+def expected_is_neutral(run: Any) -> bool:
+    """`link_text_matches_floor: true`: the writer is told that a test linked expected moves no chance when
+    `link_expected_floor` is 1 or more (its rows are then all 1). Off: the writer reads that such a rule can weaken,
+    which holds only for a floor below 1."""
+    return (bool(run.param("link_text_matches_floor", False)) and links_on(run)
+            and float(run.param("link_expected_floor", 0.5)) >= 1.0)
+
+
 def counts_nothing(t: Any) -> bool:
     """A test whose answer moves no chance: another reading of the question (link method), or a test about
     items none of which occurs in the task's data (`presence_gate`)."""

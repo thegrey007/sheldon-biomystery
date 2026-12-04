@@ -309,3 +309,19 @@ def test_the_final_prompt_tells_the_step_to_decide_a_tied_group_from_the_data():
     _list(plain, ["A", "B", "C"], group="gene")
     text = render("finalize_contenders", **stages.final_contenders_step(plain).context).system
     assert "did not separate" not in text and "you may run new commands" in text
+
+
+# ---- the writer reads what a test linked expected does under the run's floor (link_text_matches_floor) ----
+
+def test_the_writer_is_told_an_expected_test_moves_nothing_only_when_the_floor_makes_it_so():
+    def text(**extra):
+        run = _bay(**{**V5, **extra})
+        _list(run, ["A", "B", "C"], group="gene")
+        return render("tests", **at.tests_step(run).context).system
+
+    on = text(link_text_matches_floor=True)
+    assert "Such a test moves no chance: its answer is only shown to the final step." in on
+    assert "can only weaken; it can never rule out" not in on
+    for extra in ({}, {"link_text_matches_floor": True, "link_expected_floor": 0.5}):
+        rest = text(**extra)
+        assert "Such a rule can only weaken; it can never rule out." in rest and "moves no chance: its answer" not in rest
