@@ -1,17 +1,13 @@
-# Config 99 with two fixes that act on every problem:
-# - final_weighs_findings: the final step sees no chance number and no chance order; it weighs the findings for
-#   and against each live candidate over all tests. The fixed weight per test, multiplied, leaves the two leaders
-#   tied in most problem runs, and a final step told to follow tied chances picks at random.
-# - form_requires_all_fields false: the CLI's schema requires only the fields with no default, so a runner form
-#   that leaves out an unused field (rule, sources) is accepted, not sent back until its scores are lost.
+# Config 99 with the CLI form fix: form_requires_all_fields false, so the CLI's schema requires only the fields
+# with no default, and a runner form that leaves out an unused field (rule, sources) is accepted, not sent back
+# until its scores are lost. final_weighs_findings stays off: on 62 replayed problem runs it gave 24 correct per
+# seed against 22 for the old final step, inside the noise, and its 2 seeds disagreed on 6 problems against 2.
 extends: 99_cl2_v5_expected_counts_haiku_cli.yaml
 
 tag: exp297
 notes: >-
-  CL-2 version 5 (config 99 with final_weighs_findings and form_requires_all_fields false); claude-haiku-5-5 via
-  claude-cli.
+  CL-2 version 5 (config 99 with form_requires_all_fields false); claude-haiku-5-5 via claude-cli.
 
 params:
-  final_weighs_findings: true
   engine_params:
     form_requires_all_fields: false
