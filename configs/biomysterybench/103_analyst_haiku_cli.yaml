@@ -1,0 +1,18 @@
+# The analyst method (sheldon/methods/analyst.py) in the environment of the [CL] and [SHELDON] runs: one call
+# with the question runs the analysis it asks for and reports the rival answers with their evidence (40 tool
+# calls), then one review call re-checks the leading answer and tells the rivals apart (30 tool calls).
+# The contender-loop params inherited from config 57 are not read by this method.
+extends: 57_atomic_tests_equal_haiku_cli.yaml
+
+method: analyst
+tag: exp298
+notes: >-
+  analyst (analyse 40 tool calls, then review 30) on claude-haiku-5-5 via claude-cli, same sandbox, egress and
+  Opus 5.5 judge as the [CL] configs; prompt_cache_5m on as in [direct] exp216.
+
+params:
+  analyse_steps: 40
+  review_steps: 30
+  engine_params:
+    max_steps: 200
+    prompt_cache_5m: true
