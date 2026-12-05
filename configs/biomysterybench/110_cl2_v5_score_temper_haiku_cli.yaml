@@ -1,0 +1,12 @@
+# Config 109 with the score tests tempered: their log factors are multiplied by 0.5 (score_temper), because score
+# tests on the same data are correlated and their product overstates the evidence. On the recorded end states of
+# the config 96 to 102 runs (127 group runs with a known correct piece), a factor of 0.5 moved the correct piece
+# from behind its leader to the lead or a tie in about 15 group runs (kept_rate\review_1205\replay_values.py).
+extends: 109_cl2_v5_solve_and_ties_haiku_cli.yaml
+
+tag: exp305
+notes: >-
+  CL-2 version 5 (config 109 with score_temper 0.5); claude-haiku-5-5 via claude-cli.
+
+params:
+  score_temper: 0.5

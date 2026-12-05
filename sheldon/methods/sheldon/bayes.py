@@ -15,7 +15,8 @@ group's answer, and each checked test answer moves the chances instead of striki
     chance       prior x product over clusters, rescaled within each group's live pieces
 
 The chances are recomputed from the tests each time; nothing is stored but each test's r.
-`bayes_prune` > 0 removes a piece whose chance falls below that fraction of its group's leader
+`score_temper` (1): the score tests' log factors are multiplied by it, so correlated score tests on the same data
+count less than independent ones would. `bayes_prune` > 0 removes a piece whose chance falls below that fraction of its group's leader
 (never the leader, never "none of these"). `bayes_settle`: a run settles when every group's leader
 holds that chance and is not "none of these". `pick_score: info` picks the tests with the largest
 expected information gain. `contender_widen: bayes` reopens a group whose "none of these" holds
@@ -274,8 +275,9 @@ def chances(run: Any) -> dict[str, float]:
         if run.param("score_tests", False):
             from sheldon.methods.sheldon import score_tests  # noqa: PLC0415
 
+            temper = float(run.param("score_temper", 1.0))
             for p, v in score_tests.chance_logs(run, g, live).items():
-                logp[p] += v
+                logp[p] += temper * v
         top = max(logp.values())
         e = {p: math.exp(v - top) for p, v in logp.items()}
         tot = sum(e.values())

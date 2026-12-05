@@ -248,6 +248,20 @@ def test_pool_stop_waits_until_each_group_has_few_near_the_leader():
     assert not ct.settled(one)
 
 
+def test_score_temper_scales_the_score_tests_log_factors(monkeypatch):
+    from sheldon.methods.sheldon import score_tests
+
+    logs = {}
+    monkeypatch.setattr(score_tests, "chance_logs", lambda run, g, live: {p: logs.get(p, 0.0) for p in live})
+    for temper, ratio in ((1.0, 4.0), (0.5, 2.0)):
+        run = _bay(score_tests=True, bayes_score="row", score_temper=temper)
+        ids = _list(run, ["a", "b"], group="fruit")
+        logs.clear()
+        logs[ids["a"]] = math.log(4.0)
+        ch = bayes.chances(run)
+        assert ch[ids["a"]] / ch[ids["b"]] == pytest.approx(ratio)
+
+
 def test_info_gain_prefers_a_half_split_and_picks_by_it():
     run = _bay(contender_k=1)
     ids = _list(run, ["a", "b", "c", "d"], group="fruit")
