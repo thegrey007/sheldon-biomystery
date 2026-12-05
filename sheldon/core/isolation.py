@@ -22,7 +22,9 @@ a network namespace of its own that holds loopback and nothing else: no DNS,
 no outside host, and none of this machine's other local ports. The services
 the task does need -- its telemetry, the model endpoint, the probe bridge --
 are carried in one port at a time by `sheldon.core.netjail`. With
-`network=True` the command shares the machine's network.
+`network=True` the command shares the machine's network. A sandbox with an
+`egress_socket` gets a network namespace of its own too, and its one way out is
+the task's egress proxy (`sheldon.core.egress`).
 
 The benchmark declares the sandbox, on the probe that runs commands, so every
 method is held to the same visibility; an engine that brings its own shell
@@ -48,6 +50,30 @@ SYSTEM_READ_ONLY_TRY = ("/run/systemd/resolve",)
 #: Merged-usr hosts make these symlinks into /usr; older hosts keep them as dirs.
 SYSTEM_TOP_DIRS = ("/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32")
 SAFE_PATH = "/usr/local/bin:/usr/bin:/bin"
+#: Where the egress proxy listens inside a network-locked sandbox.
+EGRESS_PROXY_HOST = "127.0.0.1"
+EGRESS_PROXY_PORT = 8888
+EGRESS_PROXY_ADDRESS = f"http://{EGRESS_PROXY_HOST}:{EGRESS_PROXY_PORT}"
+#: The proxy's Unix socket, as the sandbox sees it.
+SANDBOX_EGRESS_SOCKET = "/run/sheldon-egress.sock"
+#: Runs before the agent's command in a network-locked sandbox: a loopback
+#: listener that forwards to the proxy's socket, then the command itself. The
+#: listener dies with the sandbox's PID namespace when the command ends.
+#: The agent shares that namespace and can signal the listener: a broad
+#: `pkill -f run.sh` matches `/run/sheldon-egress.sock` in socat's command line.
+#: So a keeper restarts socat, and the keeper's own command line holds only
+#: variable names, which such a pattern does not match.
+_EGRESS_KEEPER_LOOP = ('while :; do "$B" "TCP-LISTEN:$P,bind=$H,fork,reuseaddr" "UNIX-CONNECT:$S" 2>/dev/null; '
+                       "sleep 0.1; done")
+_EGRESS_BRIDGE = (
+    f"(export B=socat H={EGRESS_PROXY_HOST} P={EGRESS_PROXY_PORT} S={SANDBOX_EGRESS_SOCKET}; "
+    f"exec -a egress-keeper /bin/bash -c '{_EGRESS_KEEPER_LOOP}') &\n"
+    "for _ in $(seq 200); do\n"
+    f"    (: </dev/tcp/{EGRESS_PROXY_HOST}/{EGRESS_PROXY_PORT}) 2>/dev/null && break\n"
+    "    sleep 0.01\n"
+    "done\n"
+    'exec "$@"\n'
+)
 
 
 def available() -> bool:
@@ -112,6 +138,14 @@ class Sandbox:
     #: time alone are killed at the limit. A niced agent yields the core to
     #: the evaluation.
     nice: int = 0
+    #: A Unix socket that reaches the task's egress proxy (`sheldon.core.egress`).
+    #: When set, the command gets a network namespace of its own, with loopback
+    #: only, and the proxy appears in it at `EGRESS_PROXY_ADDRESS`: a client that
+    #: ignores the proxy variables reaches nothing.
+    egress_socket: str = ""
+    #: Whether `/tmp` is the working directory's `.tmp` folder, kept from one command to the next, instead of a
+    #: fresh empty `/tmp` for each command. Each task has its own working directory, so no task sees another's.
+    persistent_tmp: bool = False
 
     @classmethod
     def of(
@@ -121,19 +155,23 @@ class Sandbox:
         env: Mapping[str, str] | None = None,
         network: bool = True,
         nice: int = 0,
+        egress_socket: str | Path = "",
+        persistent_tmp: bool = False,
     ) -> Sandbox:
         return cls(_norm(read_only), _norm(writable), tuple(sorted((env or {}).items())),
-                   bool(network), int(nice))
+                   bool(network), int(nice), str(egress_socket or ""), bool(persistent_tmp))
 
     def merged(self, other: Sandbox) -> Sandbox:
-        """Two declarations, as one: the union of paths; `other` wins on env;
-        the network only if both allow it."""
+        """Two declarations, as one: the union of paths; `other` wins on env and
+        egress; the network only if both allow it."""
         return Sandbox(
             _norm([*self.read_only, *other.read_only]),
             _norm([*self.writable, *other.writable]),
             tuple(sorted({**dict(self.env), **dict(other.env)}.items())),
             self.network and other.network,
             max(self.nice, other.nice),
+            other.egress_socket or self.egress_socket,
+            self.persistent_tmp or other.persistent_tmp,
         )
 
     def holds_read_only(self, path: str | Path) -> bool:
@@ -180,7 +218,7 @@ class Sandbox:
         # command gets, not what bwrap was started with.
         out = [shutil.which("env") or "/usr/bin/env", "-i",
                bwrap, "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session"]
-        if not self.network:
+        if not self.network or self.egress_socket:
             out.append("--unshare-net")
         for top in SYSTEM_TOP_DIRS:
             p = Path(top)
@@ -192,7 +230,13 @@ class Sandbox:
             out += ["--ro-bind", d, d]
         for d in SYSTEM_READ_ONLY_TRY:
             out += ["--ro-bind-try", d, d]
-        out += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
+        out += ["--proc", "/proc", "--dev", "/dev"]
+        if self.persistent_tmp and str(chdir) != "/tmp":
+            kept = Path(chdir) / ".tmp"
+            kept.mkdir(parents=True, exist_ok=True)
+            out += ["--bind", str(kept), "/tmp"]
+        else:
+            out += ["--tmpfs", "/tmp"]
         for p in self.read_only:
             out += ["--ro-bind", p, p]
         for p in _norm(extra_read_only):
@@ -211,6 +255,8 @@ class Sandbox:
         for p, spelled in _aliases([*extra_writable, chdir]):
             if Path(p).is_dir():
                 out += ["--ro-bind" if self.holds_read_only(p) else "--bind", p, spelled]
+        if self.egress_socket:
+            out += ["--bind", self.egress_socket, SANDBOX_EGRESS_SOCKET]
         # TZ pinned: the agent is told the host's timezone otherwise, and a
         # local time beside a prompt that speaks in UTC invites it to re-anchor
         # the task's dates to the host's.
@@ -218,6 +264,12 @@ class Sandbox:
                 "--setenv", "HOME", "/tmp", "--setenv", "TZ", "UTC"]
         for key, value in [*self.env, *(env or {}).items()]:
             out += ["--setenv", key, str(value)]
+        if getattr(os, "geteuid", lambda: -1)() == 0:
+            # bwrap run as root passes its capabilities on; the command keeps
+            # root's file rights but cannot remount or reconfigure the network.
+            out += ["--cap-drop", "CAP_SYS_ADMIN", "--cap-drop", "CAP_NET_ADMIN"]
+        if self.egress_socket:
+            argv = ["/bin/bash", "-c", _EGRESS_BRIDGE, "egress-bridge", *argv]
         out += ["--chdir", _norm([chdir])[0], "--", *argv]
         if self.nice:
             # Outside bwrap, so the sandbox needs no `nice` of its own and

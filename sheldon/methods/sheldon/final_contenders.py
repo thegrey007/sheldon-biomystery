@@ -53,6 +53,15 @@ def _table(run: Any, rules: list[dict[str, Any]]) -> str:
     return "; ".join(_effect(run, r) for r in rules) or "none"
 
 
+def _label(run: Any, pid: str) -> str:
+    """A candidate's value; under `item_templates`, with its item group in front when it is one."""
+    h = run.state.hypotheses[pid]
+    name = h.subject or pid
+    if templates_shown(run) and any(h.group in gs for gs in run.state.templates.values()):
+        return f"{h.group} = {name}"
+    return name
+
+
 def _ordered_tests(run: Any) -> list[Any]:
     def key(t: Any) -> tuple[int, int]:
         m = re.search(r"\d+", t.id)
@@ -76,7 +85,7 @@ def _trail(run: Any, tests: list[Any]) -> tuple[dict[str, list[tuple[str, float]
         for i, t in enumerate(tests):
             t.reliability = saved[t.id]
             now = bayes.chances(run)
-            ms = [(s.hypotheses[p].subject or p, now[p] / before[p]) for p in now
+            ms = [(_label(run, p), now[p] / before[p]) for p in now
                   if p in before and before[p] > 0 and abs(math.log(now[p] / before[p])) > 0.1]
             moves[t.id] = sorted(ms, key=lambda m: -abs(math.log(m[1])))
             before = now
@@ -88,15 +97,55 @@ def _trail(run: Any, tests: list[Any]) -> tuple[dict[str, list[tuple[str, float]
     return moves, after
 
 
+def findings_only(run: Any) -> bool:
+    """`final_weighs_findings`: the final step is shown the tests' findings and no chance numbers."""
+    return bool(run.param("final_weighs_findings", False))
+
+
+def templates_shown(run: Any) -> bool:
+    """`item_templates` with a template listed: its item groups are shown one line each."""
+    return ct.item_templates_on(run) and bool(run.state.templates)
+
+
+def tied_groups(run: Any) -> list[str]:
+    """`final_decides_ties`: the answer groups (not template items) whose two most likely live pieces are within
+    `tie_ratio` (1.5) of each other, so the tests did not separate the leaders; [] when off."""
+    if not run.param("final_decides_ties", False):
+        return []
+    s, ch = run.state, ct.shares(run)
+    items = {g for gs in s.templates.values() for g in gs}
+    ratio = float(run.param("tie_ratio", 1.5))
+    out = []
+    for g in s.groups:
+        if g in items:
+            continue
+        top = sorted((ch.get(h.id, 0.0) for h in ct._live(run, g)), reverse=True)
+        if len(top) >= 2 and top[0] < ratio * top[1]:
+            out.append(g)
+    return out
+
+
 def candidates_text(run: Any) -> str:
-    """Every candidate, most likely first, with its chance; removed ones after, with why."""
+    """Every candidate, most likely first, with its chance; removed ones after, with why. Under
+    `item_templates` each item group of a template is one line: its live values by chance, and the count
+    removed. Under `findings_only` the live candidates keep the order of the list and carry no chance."""
     s, ch, out = run.state, ct.shares(run), []
+    plain = findings_only(run)
+    pct = (lambda v: "") if plain else (lambda v: " " + _pct(v))
+    items = {g for gs in s.templates.values() for g in gs} if templates_shown(run) else set()
     for g, blank in s.groups.items():
-        live = sorted(ct._live(run, g), key=lambda h: -ch.get(h.id, 0.0))
+        live = ct._live(run, g) if plain else sorted(ct._live(run, g), key=lambda h: -ch.get(h.id, 0.0))
+        if g in items:
+            gone = len([h for h in s.pieces(g) if h.status == "shelved"])
+            out.append(f"Blank `{g}`: " + (", ".join(f"[{h.id}] {h.subject or h.id}{pct(ch.get(h.id, 0.0))}"
+                                                     for h in live) or "(none live)")
+                       + (f"; {gone} removed" if gone else ""))
+            continue
         out.append(f"Blank `{g}`: {blank}")
         for i, h in enumerate(live, 1):
             kind = f" (kind: {h.kind})" if h.kind else ""
-            out.append(f"{i}. [{h.id}] {h.subject or h.id} — {_pct(ch.get(h.id, 0.0))} — {h.statement}{kind}")
+            chance = "" if plain else f" — {_pct(ch.get(h.id, 0.0))}"
+            out.append(f"{i}. [{h.id}] {h.subject or h.id}{chance} — {h.statement}{kind}")
         gone = [h for h in s.pieces(g) if h.status == "shelved"]
         out.append("Removed: " + ("; ".join(f"[{h.id}] {h.subject} ({h.reason})" for h in gone) if gone else "(none)"))
     return "\n".join(out) or "(no candidates)"
@@ -142,8 +191,9 @@ def _judge_lines(run: Any, t: Any) -> list[str]:
 
 def tests_text(run: Any) -> str:
     """One block per test run, grouped by round: question, method, answer, the rule as written,
-    the check, the judge, and how the chances moved."""
+    the check, the judge, and how the chances moved (not under `findings_only`)."""
     s = run.state
+    plain = findings_only(run)
     tests = _ordered_tests(run)
     if not tests:
         return "(no tests were run)"
@@ -151,7 +201,7 @@ def tests_text(run: Any) -> str:
     out, cur = [], None
     for t in tests:
         if int(t.round) != cur:
-            if cur is not None and cur in after:
+            if cur is not None and cur in after and not plain:
                 out.append(_after_line(run, cur, after[cur]))
             cur = int(t.round)
             out.append(f"### Round {cur}")
@@ -162,7 +212,7 @@ def tests_text(run: Any) -> str:
         out.append(f"  Method: {t.method}")
         out.append(f"  Answer: {answer}" + ("" if t.status == "done" else " (unclear: the method did not answer the question)"))
         out.append(f"  Rules as written ({t.fired + ' fired' if fired else 'no rule fired'}): {_table(run, t.rules)}")
-        if fired and bayes.row_mode(run):
+        if fired and bayes.row_mode(run) and not plain:
             live = [h.id for h in ct._live(run)]
             row = {p: t.judged_row.get(p, 1.0) for p in live} if t.judged_row else bayes.writer_row(t, live, *bayes._weights(run))
             from sheldon.methods.sheldon.rule_judge import row_text  # noqa: PLC0415
@@ -178,7 +228,9 @@ def tests_text(run: Any) -> str:
             out.append(f"    Weak point: {_none(' - '.join(x for x in (wp.get('check', ''), wp.get('result', '')) if x))}")
         out += _judge_lines(run, t)
         mv = moves.get(t.id)
-        if mv is None or (not mv and t.reliability <= 0):
+        if plain:
+            pass
+        elif mv is None or (not mv and t.reliability <= 0):
             out.append("  Chances: unchanged (the answer does not count)")
         elif not mv:
             out.append("  Chances: every candidate moved less than 10%")
@@ -186,7 +238,7 @@ def tests_text(run: Any) -> str:
             out.append("  Chances: " + ", ".join(f"{n} ×{f:.2f}" for n, f in mv[:8])
                        + (f", +{len(mv) - 8} more" if len(mv) > 8 else "") + " (others rescaled)")
         out.append("")
-    if cur is not None and cur in after:
+    if cur is not None and cur in after and not plain:
         out.append(_after_line(run, cur, after[cur]))
     return "\n".join(out).strip()
 
@@ -194,4 +246,4 @@ def tests_text(run: Any) -> str:
 def _after_line(run: Any, r: int, ch: dict[str, float]) -> str:
     s = run.state
     top = sorted(ch.items(), key=lambda kv: -kv[1])[:6]
-    return f"After round {r}: " + ", ".join(f"{s.hypotheses[p].subject or p} {_pct(v)}" for p, v in top) + "\n"
+    return f"After round {r}: " + ", ".join(f"{_label(run, p)} {_pct(v)}" for p, v in top) + "\n"

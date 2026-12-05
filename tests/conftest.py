@@ -10,6 +10,20 @@ import pytest
 from _orca import ORCA_ANSWER, ORCA_ROW, TEMPLATE
 
 
+@pytest.fixture(autouse=True)
+def no_free_disk_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test runs write a few small files, so the runner's free-disk guard is off."""
+    from sheldon import runner
+
+    monkeypatch.setattr(runner, "MIN_FREE_DISK_GB", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def spend_ledger_in_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A billed call in a test writes its ledger row under the test's own folder."""
+    monkeypatch.setenv("SHELDON_SPEND_LEDGER", str(tmp_path / "spend" / "ledger.jsonl"))
+
+
 @pytest.fixture
 def orca_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A data root holding a one-task `published` split, its answers, a

@@ -339,12 +339,12 @@ class PieceDraft(BaseModel):
     group: str = Field(default="", description="The name of the group it belongs to")
     statement: str = Field(default="", description="One short, self-contained statement of this piece as the answer")
     value: str = Field(default="", description="The one value it names")
-    form: Literal["value", "position", "method", "range"] = Field(
+    form: Literal["value", "position", "method", "range", "set"] = Field(
         default="value", description="value, position (found in the data), method (a value with the method that "
-        "produces it), or range")
+        "produces it), range, or set (a rule computed on the data that keeps many candidates at once)")
     precise: bool = Field(default=False,
                           description="Ranges only: true if the range is already as fine as the question asks")
-    narrows: str = Field(default="", description="Later rounds: the id of the range this piece narrows")
+    narrows: str = Field(default="", description="Later rounds: the id of the range or set this piece narrows")
     why: str = Field(default="", description="Later rounds: the id of the observation that raised it")
 
 
@@ -452,6 +452,52 @@ class AtomicTestsNetOut(BaseModel):
     tests: list[AtomicTestNetDraft] = Field(default_factory=list)
 
 
+class AtomicTestLinkedDraft(AtomicTestNetDraft):
+    """`test_links` / `presence_gate`: a test also says how its rules tie the answer to the pieces, and which
+    items it checks the presence of."""
+    link: Literal["computed", "expected", "method"] = Field(
+        default="expected", description="computed: the test computes the quantity the named pieces state, the way "
+        "they state it; expected: the rules rest on what is usual in the field, not on what the pieces state; "
+        "method: the test computes the answer by another method or reading than the pieces state")
+    presence_items: list[str] = Field(default_factory=list, description="Only for a test about whether things are "
+                                      "present, absent or how often they occur: the names of those things, as "
+                                      "the data would spell them")
+
+
+class AtomicTestsLinkedOut(BaseModel):
+    tests: list[AtomicTestLinkedDraft] = Field(default_factory=list)
+
+
+class AtomicTestScoredDraft(AtomicTestLinkedDraft):
+    """`score_tests`: a test may instead compute one score for every live piece of a group."""
+    scores_group: str = Field(default="", description="Only for a score test: the group whose live pieces the "
+                              "method scores, one number each; leave rules empty")
+    better: Literal["higher", "lower", ""] = Field(default="", description="Only for a score test: whether a "
+                                                   "higher or a lower score fits the question better")
+
+
+class AtomicTestsScoredOut(BaseModel):
+    tests: list[AtomicTestScoredDraft] = Field(default_factory=list)
+
+
+class PieceFeatures(BaseModel):
+    piece: str = Field(default="", description="The piece's id (h1, h2, ...)")
+    features: list[str] = Field(default_factory=list, description="The things in the data that this piece "
+                                "predicts, spelled as the data would spell them")
+
+
+class AtomicTestMarkedDraft(AtomicTestScoredDraft):
+    """`score_markers`: a score test may list, for each live piece, the features that piece predicts."""
+    markers: list[PieceFeatures] = Field(default_factory=list, description="Only for a feature score test: for "
+                                         "every live piece of the group, the features it predicts; the score is "
+                                         "the share of them the data show")
+
+
+class AtomicTestsMarkedOut(BaseModel):
+    tests: list[AtomicTestMarkedDraft] = Field(default_factory=list)
+
+
+
 class AtomicResultOut(BaseModel):
     answer: str = Field(default="", description="The answer the commands gave: yes/no, the named outcome, the "
                         "number or the name, with the printed value")
@@ -460,6 +506,57 @@ class AtomicResultOut(BaseModel):
     finding: str = Field(default="", description="What the commands printed, with the numbers")
     sources: list[str] = Field(default_factory=list, description="Retrieval ids it rests on")
     observations: list[ObservationDraft] = Field(default_factory=list)
+
+class PieceScore(BaseModel):
+    candidate: str = Field(default="", description="The piece's id as listed (h1, h2, ...)")
+    score: float = Field(default=0.0, description="The score the commands printed for it")
+
+
+class RankedName(BaseModel):
+    name: str = Field(default="", description="The item as the data or the reference spells it")
+    value: float = Field(default=0.0, description="The method's value for it, as printed")
+
+
+class AtomicNameResultOut(AtomicResultOut):
+    ranking: list[RankedName] = Field(default_factory=list, description="The method's top items, best first, at "
+                                      "most 10, each with its printed value; the answer is the first")
+
+
+class AtomicScoreResultOut(AtomicResultOut):
+    scores: list[PieceScore] = Field(default_factory=list, description="One entry per listed piece the commands "
+                                     "scored")
+
+
+class AtomicItemScoreResultOut(AtomicResultOut):
+    """`score_templates`: the scores of every listed value for every listed item, as one table."""
+    score_table: str = Field(default="", description="The scores as a tab-separated table: a header line with "
+                             "the word item and then the values as listed, then one line per item with the item as "
+                             "listed and its score for each value, as printed; leave a cell empty where the method "
+                             "gives no score")
+
+
+class PieceScoreRows(PieceScore):
+    rows: int = Field(default=-1, description="How many data rows or records the piece's score rests on, as the "
+                      "commands printed; 0 when the commands found no data for the piece")
+
+
+class AtomicScoreRowsResultOut(AtomicResultOut):
+    scores: list[PieceScoreRows] = Field(default_factory=list, description="One entry per listed piece, with the "
+                                         "number of data rows its score rests on")
+
+
+class RaterRule(BaseModel):
+    rule: str = Field(default="", description="The rule's id (r1, r2, ...)")
+    against: list[str] = Field(default_factory=list, description="Ids of the pieces this outcome counts against")
+
+
+class RaterTest(BaseModel):
+    test: str = Field(default="", description="The test's id (t1, t2, ...)")
+    rules: list[RaterRule] = Field(default_factory=list)
+
+
+class ExpectedRaterOut(BaseModel):
+    tests: list[RaterTest] = Field(default_factory=list)
 
 
 class DowngradeDraft(BaseModel):
@@ -482,12 +579,20 @@ SUBMIT_CONTENDERS_BACK = submit_tool("submit_contenders", "Submit the groups and
 SUBMIT_CONTENDERS_KIND_BACK = submit_tool("submit_contenders", "Submit the groups and pieces. Call once, at the end.",
                                           ContendersOutKindBack)
 SUBMIT_CLAIMS_GRADED = submit_tool("submit_claims", "Submit the claims. Call once, at the end.", ClaimsOutGraded)
+SUBMIT_EXPECTED_RATER = submit_tool("submit_expected_rater", "Submit, per test and rule, the pieces each outcome "
+                                    "counts against. Call once, at the end.", ExpectedRaterOut)
 SUBMIT_EXPECTS_CHECK = submit_tool("submit_expects_check", "Submit the expectations to downgrade. Call once, at the end.",
                                    ExpectsCheckOut)
 SUBMIT_CLAIM_RESULT = submit_tool("submit_claim_result", "Submit what the test showed. Call once, at the end.",
                                   ClaimResultOut)
 SUBMIT_TESTS = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsOut)
 SUBMIT_TESTS_NET = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.", AtomicTestsNetOut)
+SUBMIT_TESTS_LINKED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
+                                  AtomicTestsLinkedOut)
+SUBMIT_TESTS_SCORED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
+                                  AtomicTestsScoredOut)
+SUBMIT_TESTS_MARKED = submit_tool("submit_tests", "Submit the atomic tests. Call once, at the end.",
+                                  AtomicTestsMarkedOut)
 class JudgedRule(BaseModel):
     id: str = Field(default="", description="The rule's id (r1, r2, ...), unchanged")
     rule_out: list[str] = Field(default_factory=list, description="Ids of the candidates this answer rules out")
@@ -596,5 +701,32 @@ SUBMIT_RULE_JUDGE_DIALS = submit_tool("submit_rule_judgement", "Submit how much 
                                       RuleJudgeDialsOut)
 SUBMIT_FINAL_CONTENDERS = submit_tool("submit_final", "Submit the final answer, its reason and your confidence. "
                                       "Call once.", FinalContendersOut)
+SETUP_DESCRIPTION = ("What you set up in the workspace that a later test on the same data can reuse: each file you "
+                     "saved (its path and what it holds), the source or command that worked to get a reference, an "
+                     "annotation or a tool, and each setup step that did not work and why. No scores and no results "
+                     "about the question; empty if you set up nothing.")
+
+
+def with_setup(model: type[BaseModel]) -> type[BaseModel]:
+    """`runner_setup_notes`: the runner form `model` with a `setup` field for what later runners can reuse."""
+    return create_model(f"{model.__name__}Setup", __base__=model,
+                        setup=(str, Field(default="", description=SETUP_DESCRIPTION)))
+
+
+class RunnerSetupOut(BaseModel):
+    """`runner_setup_call`: the shared setup made before a round's test runners."""
+    setup: str = Field(default="", description=SETUP_DESCRIPTION)
+    sources: list[str] = Field(default_factory=list, description="Retrieval ids of the setup commands")
+
+
+SUBMIT_RUNNER_SETUP = submit_tool("submit_setup", "Submit what you set up. Call once, at the end.", RunnerSetupOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)
+SUBMIT_TEST_NAME = submit_tool("submit_test_result", "Submit the test's answer and the top of its ranking. Call "
+                               "once, at the end.", AtomicNameResultOut)
+SUBMIT_TEST_SCORES = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
+                                 AtomicScoreResultOut)
+SUBMIT_TEST_SCORE_ROWS = submit_tool("submit_test_result", "Submit the test's scores. Call once, at the end.",
+                                     AtomicScoreRowsResultOut)
+SUBMIT_TEST_ITEM_SCORES = submit_tool("submit_test_result", "Submit the test's item scores. Call once, at the end.",
+                                      AtomicItemScoreResultOut)

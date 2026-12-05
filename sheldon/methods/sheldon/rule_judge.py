@@ -240,7 +240,8 @@ def apply_judge(run: Any, out: Any, tests: list[Any]) -> list[str]:
 
 def _apply_row(run: Any, t: Any, x: Any, verdict: dict[str, Any], changed: list[str]) -> None:
     """`rule_judge: row`: keep the writer's row, or replace it with the judge's numbers (snapped to
-    1 / 0.7 / 0.05; unlisted = 1; an all-equal row is neutral = all 1). An edit needs a valid quote."""
+    1 / 0.7 / 0.05; unlisted = 1; an all-equal row is neutral = all 1). An edit needs a valid quote;
+    with `judge_neutral_unquoted` a neutral row needs none, because it only takes the test's evidence away."""
     from sheldon.methods.sheldon import bayes  # noqa: PLC0415
     from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
 
@@ -248,11 +249,12 @@ def _apply_row(run: Any, t: Any, x: Any, verdict: dict[str, Any], changed: list[
     given = bayes.given_row(run, t, live)
     allowed = [float(v) for v in (run.param("judge_values", None) or [])]
     cap = run.param("judge_cap", None)
+    neutral_free = bool(run.param("judge_neutral_unquoted", False))
     verdict["verdict"] = x.verdict
     if x.verdict == "neutral":
         row = dict.fromkeys(live, 1.0)
         verdict["row"], verdict["neutral"] = row, True
-        if quoted(run, t, x.quote):
+        if neutral_free or quoted(run, t, x.quote):
             t.judged_row = row
             verdict["applied"] = True
             changed.append(t.id)
@@ -283,7 +285,7 @@ def _apply_row(run: Any, t: Any, x: Any, verdict: dict[str, Any], changed: list[
     verdict["neutral"] = set(row.values()) == {1.0}
     if all(abs(row[p] - given[p]) < 1e-9 for p in live):
         return
-    if quoted(run, t, x.quote):
+    if (neutral_free and verdict["neutral"]) or quoted(run, t, x.quote):
         t.judged_row = row
         verdict["applied"] = True
         changed.append(t.id)

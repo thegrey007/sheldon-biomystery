@@ -67,6 +67,17 @@ def test_the_listed_candidates_are_found_in_the_question():
     assert ct.offered("Which organ is this from?") == []
 
 
+def test_a_later_comma_list_of_the_task_statement_is_not_taken_as_the_candidates():
+    rules = ("\n\n## Rules\n\nNetwork access is limited to: conda.anaconda.org, repo.anaconda.com, ncbi.nlm.nih.gov, "
+             "ensembl.org, uniprot.org, pypi.org.")
+    q = ("Match each treatment group to the correct compound from the following candidates: Geldanamycin, "
+         "Trichostatin A, Rapamycin, Doxorubicin. Provide your answer as a list matching each group (A, B, C, D) "
+         "to its compound." + rules)
+    assert ct.offered(q) == ["Geldanamycin", "Trichostatin A", "Rapamycin", "Doxorubicin"]
+    assert ct.offered(RECX4_Q + rules) == GENES
+    assert ct.offered("Name the candidate gene." + rules) == []
+
+
 def test_a_list_missing_listed_candidates_is_sent_back_naming_them():
     run = _run(RECX4_Q)
     need = ct.contenders_step(run).require
@@ -88,6 +99,21 @@ def test_a_narrow_group_and_a_stray_piece_are_sent_back():
                           pieces=[{"group": "tissue", "statement": "s", "value": "v"}])
     assert 'names the group "tissue"' in need(stray)
     assert "no groups" in need(ContendersOut())
+
+
+def test_contender_checks_names_the_list_checks_that_send_a_form_back():
+    few = ContendersOut(groups=[{"name": "organ", "answers": "x"}],
+                        pieces=[{"group": "organ", "statement": f"It is {o}", "value": o} for o in ("liver", "lung")])
+    run = _run(contender_checks=["per_item", "listed"])
+    need = ct.contenders_step(run).require
+    assert need(few) is None
+    assert "no groups" in need(ContendersOut())
+    run = _run(RECX4_Q, contender_checks=["per_item", "listed"])
+    pieces = [{"group": "gene", "statement": f"The gene is {g}", "value": g} for g in GENES[:3]]
+    assert "not among your pieces" in ct.contenders_step(run).require(
+        ContendersOut(groups=[{"name": "gene", "answers": "x"}], pieces=pieces))
+    with pytest.raises(ValueError, match="contender_checks naming width"):
+        _run(contender_checks=["width"])
 
 
 def test_none_of_these_is_added_and_templates_expand():
@@ -206,6 +232,38 @@ def test_a_range_is_narrowed_into_finer_ranges():
         {"group": "size", "statement": "1-5 Mb", "value": "1-5", "form": "range", "precise": True, "narrows": coarse.id},
         {"group": "size", "statement": "5-10 Mb", "value": "5-10", "form": "range", "precise": True, "narrows": coarse.id}]))
     assert coarse.status == SHELVED and coarse.reason.startswith("narrowed into")
+
+
+def _set_run(**params):
+    run = _run("Who are the parents of subject Q?", **params)
+    ct.apply_contenders(run, ContendersOut(groups=[{"name": "mother", "answers": "the mother"}], pieces=[
+        {"group": "mother", "statement": "the individuals whose relatedness to Q is 0.4-0.6",
+         "value": "relatedness 0.4-0.6", "form": "set"}]))
+    return run
+
+
+def test_a_set_is_never_final_and_is_narrowed_into_named_members():
+    run = _set_run(contender_sets=True)
+    s = run.state
+    [rule] = [h for h in s.live_pieces("mother") if h.form == "set"]
+    assert not ct.settled(run) and rule.id in ct.needed(run)[1]
+    run.round = 2
+    ct.apply_contenders(run, ContendersOut(pieces=[
+        {"group": "mother", "statement": "I7", "value": "I7", "narrows": rule.id},
+        {"group": "mother", "statement": "I9", "value": "I9", "narrows": rule.id}]))
+    assert rule.status == SHELVED and rule.reason.startswith("narrowed into")
+    assert {h.subject for h in s.live_pieces("mother") if h.form == "value"} == {"I7", "I9"}
+
+
+def test_without_the_switch_a_set_piece_is_a_value():
+    run = _set_run()
+    assert [h.form for h in run.state.live_pieces("mother") if h.form != "none"] == ["value"]
+
+
+def test_the_set_text_renders_only_with_the_switch():
+    on = ct.contenders_step(_set_run(contender_sets=True), later=True)
+    off = ct.contenders_step(_set_run(), later=True)
+    assert on.context["sets"] is True and off.context["sets"] is False
 
 
 # ---- prompts, snapshot, loop ----
@@ -584,3 +642,83 @@ def test_the_set_configs():
         assert cfg.params["denoise_max_findings"] == 12
     assert eq.params["contender_odds"] == "equal" and ev.params["contender_odds"] == "evidence"
     assert eq.tag != ev.tag
+
+
+# ---- contender_first_solve ----
+
+def test_the_first_solve_answer_is_shown_and_sent_back_once_when_missing():
+    run = _run("Which organ is this from?", contender_first_solve=True)
+    run.state.first_solve = "liver"
+    step = ct.contenders_step(run)
+    assert "answered: liver" in render(step.template, **step.context).system
+    group = [{"name": "organ", "answers": "x"}]
+    others = [{"group": "organ", "statement": f"It is {o}", "value": o}
+              for o in ("lung", "heart", "kidney", "brain", "skin", "gut", "spleen", "bone")]
+    need = step.require
+    assert "the first solve answered 'liver'" in need(ContendersOut(groups=group, pieces=others))
+    assert need(ContendersOut(groups=group, pieces=others)) is None
+    fresh = ct.contenders_step(run).require
+    assert fresh(ContendersOut(groups=group, pieces=others + [{"group": "organ", "statement": "It is liver",
+                                                               "value": "Liver"}])) is None
+
+
+def test_without_the_first_solve_the_list_prompt_has_no_first_solve_line():
+    run = _run("Which organ is this from?")
+    step = ct.contenders_step(run)
+    assert "first solve" not in render(step.template, **step.context).system
+
+
+def test_the_first_solve_runs_once_and_keeps_its_answer(monkeypatch):
+    import asyncio
+
+    from sheldon.core.types import Usage
+    from sheldon.methods import base, direct
+
+    calls = []
+
+    async def fake_ask(ctx, prompt, **kw):
+        calls.append(kw.get("tag"))
+        return "The cells express albumin.\n\n**Final answer:** liver", Usage()
+
+    monkeypatch.setattr(base, "ask", fake_ask)
+    monkeypatch.setattr(base, "answer_from_text", lambda ctx, task, text: text)
+    monkeypatch.setattr(direct, "build_prompt", lambda task, ctx, rule: task.question)
+    run = _run("Which organ is this from?", contender_first_solve=True)
+    asyncio.run(ct.first_solve(run))
+    assert calls == ["first_solve"] and run.state.first_solve == "liver"
+    assert State.restore(run.state.snapshot()).first_solve == "liver"
+
+
+def test_the_first_solve_answer_is_the_last_final_answer_line():
+    assert ct.first_solve_answer("work\nFinal answer: 76%\nmore\n**Final answer:** 77%") == "77%"
+    assert ct.first_solve_answer("Answer: liver") == ""
+
+
+# ---- contender_many ----
+
+@pytest.mark.parametrize("q, many", [("Which genes were knocked out in samples 1,2,3?", True),
+                                     ("Identify the six samples that were treated.", True),
+                                     ("Identify all samples from female donors.", True),
+                                     ("Which gene was knocked down?", False),
+                                     ("Which virus was used?", False),
+                                     ("What species is the host?", False)])
+def test_a_question_that_asks_for_several_values_is_found(q, many):
+    assert ct.asks_many(q) is many
+
+
+def test_one_group_of_single_values_for_a_plural_question_is_sent_back_once():
+    q = "Which genes were knocked out in samples 1,2,3?"
+    run = _run(q, contender_many=True)
+    step = ct.contenders_step(run)
+    assert "each candidate as an item" in render(step.template, **step.context).system
+    one = ContendersOut(groups=[{"name": "gene", "answers": "x"}],
+                        pieces=[{"group": "gene", "statement": f"It is {g}", "value": g} for g in GENES[:8]])
+    assert "asks for several values" in step.require(one)
+    assert step.require(one) is None
+    template = ContendersOut(groups=[{"name": "knocked out", "answers": "x", "items": GENES[:3],
+                                      "values": ["in", "not in"]}])
+    assert ct.contenders_step(run).require(template) is None
+    off = _run(q)
+    assert ct.contenders_step(off).require(one) is None
+    assert "each candidate as an item" not in render(ct.contenders_step(off).template,
+                                                     **ct.contenders_step(off).context).system

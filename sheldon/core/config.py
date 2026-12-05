@@ -36,7 +36,7 @@ class Config:
 
     # model
     engine: str = "toolloop"        # how one reasoning step runs; `sheldon ls` lists them
-    provider: str = "auto"          # auto | anthropic | openai
+    provider: str = "auto"          # auto | anthropic | openai | claude-cli
     base_url: str | None = None     # OpenAI-compatible endpoint; defaults to $OPENAI_BASE_URL
     #: models sent to the OpenAI-compatible route whatever `provider` says (fnmatch
     #: patterns, e.g. "system.ai.*"): the run's model there, the judge where it was

@@ -470,6 +470,9 @@ async def run_pass(run: Any, where: str = "round") -> Usage:
     usage = Usage()
     if not run.state.denoise_on:
         return usage
+    if _bayes(run) and run.param("denoise_code_check", False):
+        code_check(run)
+        return usage
     obs = pending(run)
     if obs and run.ctx.budget.ok():
         asked = await staged(run, check_step(run, obs))
@@ -483,6 +486,25 @@ async def run_pass(run: Any, where: str = "round") -> Usage:
     run.ctx.trace.log("denoise.pass", round=run.round, where=where, checked=[o.id for o in obs],
                       robust=[o.id for o in run.state.evidence()])
     return usage
+
+
+def code_check(run: Any) -> None:
+    """`denoise_code_check: true` (bayes): no check call. A test answer whose numbers its own commands printed
+    (`AtomicTest.printed`) is robust with reliability `bayes_fixed_r`; any other is unconfirmed and counts for
+    nothing."""
+    tests, tiers = _tests_of(run), {}
+    fixed = float(run.param("bayes_fixed_r", 1.0))
+    for o in pending(run):
+        t = tests.get(o.id)
+        if t is None:
+            continue
+        ok = (bool(t.printed) and bool(t.fired)) or (bool(getattr(t, "score_group", "")) and bool(t.scores))
+        o.tier = "robust" if ok else "unconfirmed"
+        t.reliability = fixed if ok else 0.0
+        tiers[o.id] = o.tier
+        run.ctx.trace.log("bayes.reliability", round=run.round, test=t.id, observation=o.id, tier=o.tier,
+                          reruns=0, agree=0, k=0, outcomes=len(t.rules), reliability=t.reliability, source="code")
+    run.ctx.trace.log("denoise.code_check", round=run.round, tiers=tiers)
 
 
 # -- what the other stages are told ------------------------------------------------

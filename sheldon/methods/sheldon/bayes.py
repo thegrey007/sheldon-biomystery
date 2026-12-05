@@ -27,6 +27,7 @@ No prompt text here gives a worked example from any domain.
 from __future__ import annotations
 
 import math
+import statistics
 from typing import Any
 
 from sheldon.methods.sheldon import contenders as ct
@@ -38,6 +39,51 @@ def on(run: Any) -> bool:
 
 def _weights(run: Any) -> tuple[float, float]:
     return float(run.param("bayes_weaken", 0.35)), float(run.param("bayes_rule_out", 0.05))
+
+
+def links_on(run: Any) -> bool:
+    """`test_links: true`: each test says how its rules tie the answer to the pieces, and that kind caps
+    its row (`test_weights`)."""
+    return bool(run.param("test_links", False))
+
+
+def expected_is_neutral(run: Any) -> bool:
+    """`link_text_matches_floor: true`: the writer is told that a test linked expected moves no chance when
+    `link_expected_floor` is 1 or more (its rows are then all 1). Off: the writer reads that such a rule can weaken,
+    which holds only for a floor below 1."""
+    return (bool(run.param("link_text_matches_floor", False)) and links_on(run)
+            and float(run.param("link_expected_floor", 0.5)) >= 1.0)
+
+
+def expected_counts(run: Any) -> bool:
+    """`link_expected_floor` 0 under `test_links`: a test linked expected weakens and rules out with the run's
+    weights, like a rule test with no link kind."""
+    return links_on(run) and float(run.param("link_expected_floor", 0.5)) <= 0.0
+
+
+def counts_nothing(t: Any) -> bool:
+    """A test whose answer moves no chance: another reading of the question (link method), or a test about
+    items none of which occurs in the task's data (`presence_gate`)."""
+    return t.link == "method" or t.in_data is False
+
+
+def test_weights(run: Any, t: Any) -> tuple[float, float, float]:
+    """(weaken, rule out, floor) for test `t`. Under `test_links` a computed test rules out at
+    `link_computed_rule_out` and weakens at `link_computed_weaken` (default: the run's weaken; an answer
+    that contradicts what a piece states does not fit it "less"); an expected one (also a test that names no link) is floored at
+    `link_expected_floor`, so it can only weaken; a method test, or one about items absent from the data,
+    is neutral (floor 1). Off: the run's weights and no floor."""
+    wk, wo = _weights(run)
+    if not links_on(run) and t.in_data is not False:
+        return wk, wo, 0.0
+    if counts_nothing(t):
+        return 1.0, 1.0, 1.0
+    if t.link == "agreed":
+        return (float(run.param("link_agreed_weaken", wk)), float(run.param("link_agreed_rule_out", 0.3)), 0.0)
+    if t.link == "computed":
+        return (float(run.param("link_computed_weaken", wk)), float(run.param("link_computed_rule_out", 0.1)), 0.0)
+    floor = float(run.param("link_expected_floor", 0.5))
+    return max(wk, floor), max(wo, floor), floor
 
 
 def likelihood(t: Any, p: str, wk: float, wo: float) -> dict[str, float]:
@@ -134,10 +180,31 @@ def writer_row(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float
     return {p: (wo if rule and p in rule["rule_out"] else wk if rule and p in rule["weaken"] else 1.0) for p in live}
 
 
-def row_log(t: Any, p: str, wk: float, wo: float) -> float:
-    """log of r * w + (1 - r): the row number softened by the reruns' reliability."""
+def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0) -> float:
+    """log of r * w + (1 - r): the row number softened by the reruns' reliability; w is at least `floor`."""
     r = t.reliability
-    return math.log(r * row_weight(t, p, wk, wo) + (1 - r))
+    return math.log(r * max(row_weight(t, p, wk, wo), floor) + (1 - r))
+
+
+def covered(t: Any) -> set[str]:
+    """The pieces some rule of `t` (or the judge's row) names: the ones the test says something about."""
+    out = {p for r in t.rules for p in list(r.get("rule_out", [])) + list(r.get("weaken", []))}
+    return out | {p for p, w in (t.judged_row or {}).items() if w != 1.0}
+
+
+def row_logs(run: Any, t: Any, live: list[str], wk: float, wo: float, floor: float = 0.0) -> dict[str, float]:
+    """`row_log` for every live piece. Under `row_uncovered: median` a piece that no rule of the test names
+    (written before it was listed, while it was dormant, or left out) gets the median number of the pieces
+    the test names, so the test moves it as a typical named piece and not as one it fits best."""
+    out = {p: row_log(t, p, wk, wo, floor) for p in live}
+    if str(run.param("row_uncovered", "keep")) != "median":
+        return out
+    named = covered(t)
+    seen = [out[p] for p in live if p in named]
+    if not seen:
+        return out
+    mid = statistics.median(seen)
+    return {p: (v if p in named else mid) for p, v in out.items()}
 
 
 class _View:
@@ -154,14 +221,15 @@ def counted(run: Any) -> list[Any]:
             and any(r["id"] == t.fired for r in t.rules)]
 
 
-def _clusters(tests: list[Any]) -> list[list[Any]]:
+def _clusters(run: Any, tests: list[Any]) -> list[list[Any]]:
+    """Tests that measure one quantity (`same_measure`) about one answer group (`same_group`), one cluster each."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
     out: list[tuple[str, list[Any]]] = []
     for t in tests:
         key = at.measure_key(t)
         for k, members in out:
-            if at.same_measure(k, key):
+            if at.same_measure(k, key) and all(at.same_group(run, t, m) for m in members):
                 members.append(t)
                 break
         else:
@@ -173,10 +241,11 @@ def chances(run: Any) -> dict[str, float]:
     """Each live piece's chance of being its group's answer, from every counted test (from the
     group's restart round on)."""
     s, (wk, wo) = run.state, _weights(run)
-    clusters = _clusters(counted(run))
+    gated = links_on(run) or bool(run.param("presence_gate", False))
+    clusters = _clusters(run, counted(run))
     out: dict[str, float] = {}
     for g in s.groups:
-        live = [h.id for h in ct._live(run, g)]
+        live = [h.id for h in ct._live(run, g)] + [h.id for h in dormant(run, g)]
         if not live:
             continue
         since = s.restart.get(g, 0)
@@ -190,9 +259,23 @@ def chances(run: Any) -> dict[str, float]:
                 for p in live:
                     logp[p] += sum(lg[p] for lg in logs) / len(ts)
                 continue
+            if gated and row_mode(run):
+                logs = [row_logs(run, t, live, *test_weights(run, t)) for t in ts]
+                for p in live:
+                    logp[p] += sum(lg[p] for lg in logs) / len(ts)
+                continue
+            if row_mode(run):
+                logs = [row_logs(run, t, live, wk, wo) for t in ts]
+                for p in live:
+                    logp[p] += sum(lg[p] for lg in logs) / len(ts)
+                continue
             for p in live:
-                score = row_log if row_mode(run) else effective_log
-                logp[p] += sum(score(t, p, wk, wo) for t in ts) / len(ts)
+                logp[p] += sum(effective_log(t, p, wk, wo) for t in ts) / len(ts)
+        if run.param("score_tests", False):
+            from sheldon.methods.sheldon import score_tests  # noqa: PLC0415
+
+            for p, v in score_tests.chance_logs(run, g, live).items():
+                logp[p] += v
         top = max(logp.values())
         e = {p: math.exp(v - top) for p, v in logp.items()}
         tot = sum(e.values())
@@ -203,6 +286,54 @@ def chances(run: Any) -> dict[str, float]:
 def _leader(run: Any, g: str, ch: dict[str, float]) -> Any:
     live = ct._live(run, g)
     return max(live, key=lambda h: ch.get(h.id, 0.0)) if live else None
+
+
+DORMANT = "dormant: "
+
+
+def dormant(run: Any, group: str) -> list[Any]:
+    """`bayes_dormant`: the group's pieces set aside because their chance fell far below the leader's. They keep
+    their chance (every counted test still applies to them) but are hidden from the test writer and the runner."""
+    return [h for h in run.state.pieces(group) if h.status == ct.SHELVED and (h.reason or "").startswith(DORMANT)]
+
+
+def rebalance(run: Any) -> dict[str, list[str]]:
+    """`bayes_dormant` > 0: a live piece under that fraction of its group's leader goes dormant; a dormant piece
+    back at `bayes_revive` x the leader or more is live again. Never the leader and never "none of these"."""
+    low = float(run.param("bayes_dormant", 0.0) or 0.0)
+    if low <= 0:
+        return {}
+    high = max(low, float(run.param("bayes_revive", 2 * low)))
+    s, ch, out = run.state, chances(run), {"dormant": [], "revived": []}
+    for g in s.groups:
+        lead = _leader(run, g, ch)
+        if lead is None:
+            continue
+        top = ch.get(lead.id, 0.0)
+        for h in dormant(run, g):
+            if ch.get(h.id, 0.0) >= high * top:
+                s.tested(h, run.round)
+                h.reason = ""
+                out["revived"].append(h.id)
+        for h in ct._live(run, g):
+            if h is lead or h.form == ct.NONE_FORM or ch.get(h.id, 0.0) >= low * top:
+                continue
+            s.shelve(h, f"{DORMANT}chance {ch.get(h.id, 0.0):.4f} under {low:g} x the leader "
+                        f"{lead.subject or lead.id} ({top:.3f})", run.round)
+            out["dormant"].append(h.id)
+    if out["dormant"] or out["revived"]:
+        run.ctx.trace.log("bayes.dormant", round=run.round, **out)
+    return out
+
+
+def revive(run: Any, h: Any) -> bool:
+    """Make a dormant piece live again (a name test named it). False when it is not dormant."""
+    if h.status != ct.SHELVED or not (h.reason or "").startswith(DORMANT):
+        return False
+    run.state.tested(h, run.round)
+    h.reason = ""
+    run.ctx.trace.log("bayes.dormant", round=run.round, dormant=[], revived=[h.id], by="name test")
+    return True
 
 
 def prune(run: Any) -> list[str]:
@@ -273,7 +404,7 @@ def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
     groups its rules name."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
-    wk, wo = _weights(run)
+    wk, wo = test_weights(run, t)[:2]
     gain = 0.0
     for g in at._groups_of(run, t):
         live = [h.id for h in ct._live(run, g)]
@@ -290,6 +421,37 @@ def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
                 after += po * _entropy([pi[p] * lk[p][o] / po for p in live])
         gain += _entropy(list(pi.values())) - after
     return gain
+
+
+def edge_cut(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
+    """`pick_score: edges`: the expected weight of the links between rival pieces that the test cuts, summed over
+    the groups its rules name: for each pair of live pieces, chance x chance x (1 - the Bhattacharyya overlap of
+    their outcome distributions). Once a group's leader holds `edges_leader_at`, only pairs with the leader count.
+    Equivalence-class edge cutting (Golovin, Krause and Ray 2010) with one class per piece."""
+    from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
+
+    wk, wo = test_weights(run, t)[:2]
+    at_lead = float(run.param("edges_leader_at", 0.35))
+    cut = 0.0
+    for g in at._groups_of(run, t):
+        live = [h.id for h in ct._live(run, g)]
+        tot = sum(ch.get(p, 0.0) for p in live)
+        if len(live) < 2 or tot <= 0:
+            continue
+        pi = {p: ch.get(p, 0.0) / tot for p in live}
+        lk = {p: blended(t, p, r, wk, wo) for p in live}
+        lead = max(live, key=lambda p: pi[p])
+
+        def apart(a: str, b: str) -> float:
+            return 1.0 - sum(math.sqrt(lk[a][o] * lk[b][o]) for o in lk[a])
+
+        if pi[lead] >= at_lead:
+            cut += sum(pi[lead] * pi[q] * apart(lead, q) for q in live if q != lead)
+            continue
+        for i, a in enumerate(live):
+            for b in live[i + 1:]:
+                cut += pi[a] * pi[b] * apart(a, b)
+    return cut
 
 
 def snapshot(run: Any) -> dict[str, dict[str, float]]:

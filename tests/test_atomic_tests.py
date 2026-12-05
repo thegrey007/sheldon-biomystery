@@ -550,6 +550,64 @@ def test_configs_58():
     assert a.tag != b.tag
 
 
+# ---- final_check (the last piece must have survived a test that could remove it) ----
+
+def _last_piece(run):
+    p, none = _pool(run, 2)  # S0, S1 + none of these
+    run.state.reject(run.state.hypotheses[p[1]], ["o0"], "r", 1)
+    run.state.reject(run.state.hypotheses[none], ["o0"], "r", 1)
+    return p[0]
+
+
+def test_final_check_reopens_a_group_whose_last_piece_no_test_could_have_removed():
+    run = _at(final_check=True)
+    last = _last_piece(run)
+    assert ct.settled(run)
+    assert ct.check_final(run) == ["sig"]
+    assert not ct.settled(run) and "sig" in ct.needed(run)[0]
+    assert ct.contenders_step(run, later=True).context["unsupported"] == "sig"
+    run.state.reopen_now.discard("sig")
+    assert ct.check_final(run) == []  # once per group
+    assert last in {h.id for h in run.state.live_pieces("sig")}
+
+
+def test_final_check_accepts_a_last_piece_that_survived_a_test():
+    run = _at(final_check=True)
+    last = _last_piece(run)
+    [t] = _write(run, _draft("is it above 10%?", [{"when": "yes", "rule_out": []}, {"when": "no", "rule_out": [last]}]))
+    _answer(run, t, "yes", "r1")
+    assert not at.corroborated(run, last)  # an answer counts once it is applied
+    ct.whittle(run)
+    assert at.corroborated(run, last)
+    assert ct.check_final(run) == [] and ct.settled(run)
+
+
+def test_final_check_before_the_last_round_reopens_an_unsettled_group_with_no_supported_piece():
+    run = _at(final_check=True)
+    p, _none = _pool(run, 2)
+    assert not ct.settled(run)
+    assert ct.check_final(run) == []  # not settled, and not the round before the last
+    assert ct.check_final(run, last_round_next=True) == ["sig"]
+    assert not ct.settled(run) and "sig" in ct.needed(run)[0]
+    run.state.reopen_now.discard("sig")
+    assert ct.check_final(run, last_round_next=True) == []  # once per group
+
+
+def test_final_check_before_the_last_round_accepts_a_group_with_a_supported_piece():
+    run = _at(final_check=True)
+    p, _none = _pool(run, 2)
+    [t] = _write(run, _draft("is it above 10%?", [{"when": "yes", "rule_out": [p[1]]}, {"when": "no", "rule_out": [p[0]]}]))
+    _answer(run, t, "yes", "r1")
+    ct.whittle(run)
+    assert ct.check_final(run, last_round_next=True) == []
+
+
+def test_without_the_switch_nothing_is_reopened():
+    run = _at()
+    _last_piece(run)
+    assert ct.check_final(run) == [] and ct.settled(run)
+
+
 # ---- net_strikes ----
 
 def _mark(run, measures, hit, kept_by_other, q=None):

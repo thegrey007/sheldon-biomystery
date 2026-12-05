@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import math
+import os
 import re
 from typing import Any
 
@@ -97,8 +99,14 @@ def configure(run: Any) -> None:
     if str(run.param("rule_judge", "") or "").lower() == "row" and \
             str(run.param("bayes_score", "share")) not in ("row", "share_row"):
         clash.append("rule_judge: row without bayes_score: row or share_row")
-    if str(run.param("pick_score", "removal")) == "info" and not bayes:
-        clash.append("pick_score: info without contender_update: bayes")
+    if str(run.param("pick_score", "removal")) in ("info", "edges") and not bayes:
+        clash.append(f"pick_score: {run.param('pick_score')} without contender_update: bayes")
+    for k in ("test_links", "presence_gate", "denoise_code_check", "score_tests"):
+        if run.param(k, False) and not (bayes and str(run.param("bayes_score", "share")) == "row"):
+            clash.append(f"{k} without contender_update: bayes and bayes_score: row")
+    unknown = [c for c in (run.param("contender_checks", None) or []) if c not in LIST_CHECKS]
+    if unknown:
+        clash.append(f"contender_checks naming {', '.join(map(str, unknown))} (known: {', '.join(LIST_CHECKS)})")
     if clash:
         raise ValueError(f"sheldon: contenders cannot run with {', '.join(clash)}")
     run.ctx.trace.log("contenders.on")
@@ -115,9 +123,75 @@ def widen_mode(run: Any) -> str:
     return v if v in ("evidence", "bayes") else "small"
 
 
+def sets(run: Any) -> bool:
+    """`contender_sets`: a piece may be a set, a rule computed on the data that keeps many candidates;
+    a set is never final and is narrowed in later rounds like a range. Off: a set piece is a value."""
+    return bool(run.param("contender_sets", False))
+
+
+def final_check(run: Any) -> bool:
+    """`final_check`: before the loop stops on one piece per group, each last piece must have survived a
+    robust test that could have removed it; a group whose last piece has not is listed again once, for
+    pieces of other kinds, as if the answer were "none of these". Atomic tests only."""
+    return bool(run.param("final_check", False)) and bool(run.param("atomic_tests", False))
+
+
+def check_final(run: Any, last_round_next: bool = False) -> list[str]:
+    """`final_check`: the groups reopened now because no live named piece has a test in its favour.
+    It runs when the loop has settled, and before the last round (`last_round_next`), when a run
+    that never settles would otherwise answer with a piece no test could have removed."""
+    from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
+
+    s, opened = run.state, []
+    if not final_check(run) or not (settled(run) or last_round_next):
+        return opened
+    for g in s.groups:
+        named = [h for h in _live(run, g) if h.form != NONE_FORM]
+        if g not in s.final_reopened and not any(atomic_tests.corroborated(run, h.id) for h in named):
+            s.final_reopened.add(g)
+            s.reopen_now.add(g)
+            opened.append(g)
+    if opened:
+        run.ctx.trace.log("contenders.final_check", round=run.round, reopened=opened)
+    return opened
+
+
+def _open_piece(h: Any) -> bool:
+    """A piece a later round must narrow: a range not yet fine enough, or any set."""
+    return (h.form == "range" and not h.precise) or h.form == "set"
+
+
 def kinds(run: Any) -> int:
     """`contender_kinds`: how many kinds of answer each group must span (0: off)."""
     return int(run.param("contender_kinds", 0) or 0)
+
+
+def first_solve_on(run: Any) -> bool:
+    """`contender_first_solve`: one direct solve runs before the first list, and its answer is a piece."""
+    return bool(run.param("contender_first_solve", False))
+
+
+FIRST_SOLVE_END = "End with one line that starts with `Final answer:` and holds only the answer, with no reasons."
+_FINAL_LINE = re.compile(r"^[\s*_#>-]*final answer[\s*_]*:[\s*_]*(.+?)[\s*_]*$", re.I | re.M)
+
+
+def first_solve_answer(text: str) -> str:
+    """The answer on the last `Final answer:` line of a first solve, or ""."""
+    found = _FINAL_LINE.findall(str(text or ""))
+    return found[-1].strip()[:400] if found else ""
+
+
+async def first_solve(run: Any) -> Usage:
+    """Runs one direct solve of the task and keeps its answer in `state.first_solve`."""
+    from sheldon.methods.base import answer_from_text, ask  # noqa: PLC0415
+    from sheldon.methods.direct import SYSTEM, build_prompt  # noqa: PLC0415
+
+    prompt = f"{build_prompt(run.task, run.ctx, False)}\n\n{FIRST_SOLVE_END}"
+    text, usage = await ask(run.ctx, prompt, system=SYSTEM, tag="first_solve",
+                            max_tool_calls=run.param("first_solve_calls", None))
+    run.state.first_solve = first_solve_answer(text) or str(answer_from_text(run.ctx, run.task, text) or "")[:400].strip()
+    run.ctx.trace.log("contenders.first_solve", answer=run.state.first_solve[:300], chars=len(text))
+    return usage
 
 
 def grades(run: Any) -> bool:
@@ -170,22 +244,61 @@ _OFFER = re.compile(r"\b(candidates?|choose from|from the following)\b", re.I)
 _SEQ = re.compile(r"[^,:;\n]{1,60}(?:,[^,:;\n]{1,60}){3,}")
 
 
+_NUMBER_WORDS = r"two|three|four|five|six|seven|eight|nine|ten|twelve|\d+"
+_MANY = re.compile(rf"\b(which|what)\s+(\w+\s+){{0,2}}\w+[^s\W]s\s+(are|were|have|had)\b"
+                   rf"|\b(identify|name|list|find)\s+(the\s+)?({_NUMBER_WORDS})\s+(\w+\s+){{0,2}}\w+s\b"
+                   rf"|\b(identify|name|list|find)\s+(all|every)\b", re.I)
+
+
+def asks_many(question: str) -> bool:
+    """True when the question asks for several values: a plural "which/what ...s are/were/have", or
+    "identify/name/list/find" with a count or "all"."""
+    return bool(_MANY.search(str(question or "")))
+
+
+_PER_ITEM = re.compile(
+    r"\bfor (each|every)\b|\beach (of the |of these )?\w+|\bper[- ](sample|cell|column|row|item|individual|patient"
+    r"|subject|donor|group|cluster|file|isolate|strain|species|condition|well|specimen|animal|unit)s?\b"
+    r"|\bone row (per|for each)\b|\b(as|in|into) a table\b|\btable (with|of|listing|giving)\b", re.I)
+
+
+def asks_per_item(text: str) -> bool:
+    """True when the text asks for a value for each of several items: "for each", "each <noun>", "per <data
+    unit>", "one row per" or an answer as a table."""
+    return bool(_PER_ITEM.search(str(text or "")))
+
+
+def item_templates_on(run: Any) -> bool:
+    """`item_templates`: the list step frames an answer that gives a value for each item as a template over the
+    items themselves (sent back once when the question or the plan asks per item and no template was written),
+    template groups are shown one line each, and the final step answers every item of a template."""
+    return bool(run.param("item_templates", False))
+
+
+def many_on(run: Any) -> bool:
+    """`contender_many`: a question that asks for several values must not be one group of single values."""
+    return bool(run.param("contender_many", False))
+
+
 def offered(question: str) -> list[str]:
-    """The candidates a question lists (after "candidate(s)", "choose from" or
-    "from the following": a comma list of four or more items), or []."""
+    """The candidates a question lists: a comma list of four or more items in the sentence that follows
+    "candidate(s)", "choose from" or "from the following", or []. The search stops at the end of that sentence
+    (a full stop before a capital letter, or a blank line), so a later list of the task statement, such as its
+    allowed network hosts, is not taken."""
     q = str(question or "")
-    m = _OFFER.search(q)
-    if not m:
-        return []
-    seqs = _SEQ.findall(q[m.end():])
-    if not seqs:
-        return []
-    items = []
-    for raw in max(seqs, key=lambda x: x.count(",")).split(","):
-        item = re.sub(r"^\s*(and|or)\s+", "", raw.strip(), flags=re.I).strip().rstrip(".").strip()
-        if item:
-            items.append(item)
-    return items
+    for m in _OFFER.finditer(q):
+        para = q[m.end():].lstrip(" \t:\n").split("\n\n", 1)[0]
+        sentence = re.split(r"\.\s+(?=[A-Z])", para, maxsplit=1)[0]
+        seqs = _SEQ.findall(sentence)
+        if not seqs:
+            continue
+        items = []
+        for raw in max(seqs, key=lambda x: x.count(",")).split(","):
+            item = re.sub(r"^\s*(and|or)\s+", "", raw.strip(), flags=re.I).strip().rstrip(".").strip()
+            if item:
+                items.append(item)
+        return items
+    return []
 
 
 def _pid(text: str) -> str:
@@ -209,17 +322,42 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
         named = [h for h in live if h.form != NONE_FORM]
         if live and not named:
             groups.append(g)
-        elif widen in ("evidence", "bayes") and g in s.reopen_now:
+        elif (widen in ("evidence", "bayes") or final_check(run)) and g in s.reopen_now:
             groups.append(g)
         elif widen == "small" and (g in s.reopen_now or (len(named) <= 1 and len(live) > len(named)
                                                          and run.round - s.reopened.get(g, -9) > 2)):
             groups.append(g)
         for h in live:
-            if h.form == "range" and not h.precise:
+            if _open_piece(h):
                 ranges.append(h.id)
                 if g not in groups:
                     groups.append(g)
+    if relist_due(run):
+        groups += [g for g in s.groups if g not in groups and _live(run, g)]
     return groups, ranges
+
+
+def relist_due(run: Any) -> bool:
+    """`contender_relist: N` (0 = off): the list turn at the start of round N + 1 reopens every group, so
+    pieces the first N rounds of tests point to can be added."""
+    n = int(run.param("contender_relist", 0) or 0)
+    return n > 0 and run.round == n + 1 and bool(run.state.groups) and bool(run.state.atests)
+
+
+def relist_k(run: Any) -> int:
+    return int(run.param("relist_k", 5))
+
+
+def _need_relist(run: Any, out: Any, sent: set[str]) -> str | None:
+    """`contender_relist`: more than `relist_k` new pieces is sent back once."""
+    if not relist_due(run):
+        return None
+    n = len(out.pieces)
+    if n > relist_k(run) and "relist_many" not in sent:
+        sent.add("relist_many")
+        return (f"you added {n} pieces; add at most {relist_k(run)} in all, the ones the findings point to "
+                "most directly.")
+    return None
 
 
 def widen_k(run: Any) -> int:
@@ -250,6 +388,16 @@ def _need_back(run: Any, out: Any, sent: set[str]) -> str | None:
     return None
 
 
+#: The list-step checks that `contender_checks` can name (unset = all). A form with no groups, a piece with no
+#: value or a piece in a group not written is always sent back.
+LIST_CHECKS = ("first_solve", "per_item", "many", "listed", "size", "kinds")
+
+
+def _check_on(run: Any, name: str) -> bool:
+    names = run.param("contender_checks", None)
+    return names is None or name in names
+
+
 def _need_contenders(run: Any, later: bool) -> Any:
     s, least = run.state, int(run.param("contender_min", 8))
     sent: set[str] = set()
@@ -266,12 +414,38 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 return (f'piece {i} names the group "{p.group}", which is not in `groups`. Put every piece in '
                         "one of the groups you wrote.")
         if later:
-            return _need_back(run, out, sent)
+            return _need_back(run, out, sent) or _need_relist(run, out, sent)
+        first = run.state.first_solve
+        if first and "first_solve" not in sent and _check_on(run, "first_solve"):
+            have = " | ".join(_norm(p.value) for p in out.pieces)
+            if _norm(first) not in have and not any(_norm(p.value) and _norm(p.value) in _norm(first)
+                                                    for p in out.pieces):
+                sent.add("first_solve")
+                return (f"the first solve answered {first!r}, and no piece holds that answer. List it as a piece "
+                        "in the group it answers, with its value written as the first solve wrote it.")
+        if item_templates_on(run) and _check_on(run, "per_item") and "per_item" not in sent and not template \
+                and asks_per_item(" ".join([str(run.task.question or "")] + list(run.requirements()))):
+            sent.add("per_item")
+            run.ctx.trace.log("contenders.per_item_sent_back", round=run.round)
+            return ("the question asks for a value for each of several items. If the answer gives each item its "
+                    "own value, write a template: its items are every item the answer must cover, as the data "
+                    "name them (the units the question asks about, including those whose value looks known), "
+                    "not labels or groups that several items share, since items that share a label can still "
+                    "differ; its values are every value an item can take. If the answer is one value for the "
+                    "whole question, keep your groups and submit them again.")
+        if many_on(run) and _check_on(run, "many") and "many" not in sent and asks_many(run.task.question):
+            plain = [g.name.strip() for g in out.groups if g.name.strip() and g.name.strip() not in template]
+            if len(plain) == 1 and not template:
+                sent.add("many")
+                return (f'the question asks for several values, but group "{plain[0]}" holds pieces of which '
+                        "only one can be right. Write a template instead: each candidate is an item, and the "
+                        "values say whether it is part of the answer (for example in / not in), so each "
+                        "candidate is decided on its own.")
         listed = offered(run.task.question)
         if listed:
             have = {_norm(p.value) for p in out.pieces} | {_norm(v) for g in out.groups for v in g.values}
             missing = [x for x in listed if _norm(x) not in have]
-            if missing:
+            if missing and _check_on(run, "listed"):
                 return (f"the question lists candidates that are not among your pieces: {', '.join(missing)}. "
                         "Copy every listed candidate into its group, word for word.")
             return None
@@ -282,10 +456,10 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 continue
             mine = [p for p in out.pieces if p.group.strip() == name]
             n = len(mine)
-            if n < least:
+            if n < least and _check_on(run, "size"):
                 return (f'group "{name}" has {n} pieces. Cast a wider net: list at least {least} pieces that '
                         "could fill this blank, including the unlikely ones not yet ruled out.")
-            if not k:
+            if not k or not _check_on(run, "kinds"):
                 continue
             for i, p in enumerate(out.pieces, 1):
                 if p.group.strip() == name and not str(getattr(p, "kind", "") or "").strip():
@@ -307,6 +481,57 @@ def _need_contenders(run: Any, later: bool) -> Any:
     return need
 
 
+def shared_values_on(run: Any) -> bool:
+    """`shared_value_templates`: answer groups that the list wrote apart but with the same values (several items
+    that each take one value of one list) are joined as the items of one template, so one score test scores them
+    all (`score_templates`) and the final step answers them item by item."""
+    return bool(run.param("shared_value_templates", False))
+
+
+def _shared_name(s: Any, groups: list[str]) -> str:
+    """The common start of the groups' descriptions, cut at a word end, else the first and last group; made
+    unique among the groups and templates."""
+    texts = [str(s.groups.get(g) or g) for g in groups]
+    head = os.path.commonprefix(texts)
+    if any(len(t) > len(head) and t[len(head)].isalnum() for t in texts) and head[-1:].isalnum():
+        head = head[:head.rfind(" ") + 1] if " " in head else ""
+    head = head.strip(" :;,-(")
+    name = head if len(head) >= 8 else f"{groups[0]} to {groups[-1]}"
+    taken = set(s.groups) | set(s.templates)
+    out, i = name, 2
+    while out in taken:
+        out, i = f"{name} ({i})", i + 1
+    return out
+
+
+def join_shared_values(run: Any) -> list[str]:
+    """Join the groups that list the same 2 or more values (by `_norm`, "none of these" not counted) and are
+    outside a template, or alone in a template of one item, into one template each; a one-item template whose
+    group is joined is dropped. Returns the new template names."""
+    s = run.state
+    single = {gs[0]: name for name, gs in s.templates.items() if len(gs) == 1}
+    joined = {g for gs in s.templates.values() if len(gs) >= 2 for g in gs}
+    by_values: dict[frozenset[str], list[str]] = {}
+    for g in s.groups:
+        if g in joined:
+            continue
+        values = frozenset(_norm(h.subject) for h in s.pieces(g) if h.form != NONE_FORM and _norm(h.subject))
+        if len(values) >= 2:
+            by_values.setdefault(values, []).append(g)
+    made = []
+    for values, groups in by_values.items():
+        if len(groups) < 2:
+            continue
+        for g in groups:
+            s.templates.pop(single.get(g, ""), None)
+        name = _shared_name(s, groups)
+        s.templates[name] = list(groups)
+        made.append(name)
+        run.ctx.trace.log("contenders.shared_values", round=run.round, template=name, items=groups,
+                          values=len(values), one_item_templates=sum(1 for g in groups if g in single))
+    return made
+
+
 def contenders_step(run: Any, later: bool = False) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415 - run imports this module
 
@@ -314,9 +539,15 @@ def contenders_step(run: Any, later: bool = False) -> Any:
     groups, ranges = needed(run) if later else ([], [])
     ctx = dict(situation=run.situation(), later=later, pieces=render_pieces(run),
                observations=s.render_observations(), groups=", ".join(groups) or "none",
-               ranges=", ".join(ranges) or "none", kinds=kinds(run),
+               ranges=", ".join(ranges) or "none", kinds=kinds(run), sets=sets(run),
+               unsupported=", ".join(g for g in groups if g in s.final_reopened and g in s.reopen_now),
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
-               widen_k=widen_k(run), tests=s.render_atests() if later else "")
+               widen_k=widen_k(run), tests=s.render_atests() if later else "",
+               readings=bool(run.param("contender_number_readings", False)),
+               standard_reading=bool(run.param("standard_reading", False)),
+               first_solve=s.first_solve if not later else "", many=many_on(run),
+               item_templates=item_templates_on(run),
+               relist=later and relist_due(run), relist_k=relist_k(run))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
@@ -329,9 +560,17 @@ def contenders_step(run: Any, later: bool = False) -> Any:
 def _piece(run: Any, group: str, statement: str, value: str, form: str, precise: bool, why: str,
            kind: str = "") -> Any:
     s = run.state
+    if run.param("piece_dedupe", False) and _norm(value):
+        # one value is one rival: a second piece with it would split its chance
+        same = [x for x in s.pieces(group) if _norm(x.subject) == _norm(value) and not x.rejected]
+        if same:
+            run.ctx.trace.log("contenders.duplicate", round=run.round, group=group, value=value[:80], kept=same[0].id)
+            return None
     h = s.add(statement, why, "", run.round)
     if h is None:
         return None
+    if form == "set" and not sets(run):
+        form = "value"
     h.group, h.subject, h.form, h.precise, h.kind = group, value.strip(), form, bool(precise), kind.strip()
     s.tested(h, run.round)
     return h
@@ -360,6 +599,8 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
             for item in (x.strip() for x in g.items if x.strip()):
                 gname = f"{name}: {item}"
                 s.groups.setdefault(gname, f"{g.answers.strip() or name} ({item})")
+                if gname not in s.templates.setdefault(name, []):
+                    s.templates[name].append(gname)
                 for v in (x.strip() for x in g.values if x.strip()):
                     h = _piece(run, gname, f"{item} is {v}", v, "value", False, "")
                     added += [h.id] if h else []
@@ -376,10 +617,15 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
         h = _piece(run, group, p.statement.strip() or f"{group}: {p.value.strip()}", p.value, p.form,
                    p.precise, p.why.strip(), str(getattr(p, "kind", "") or ""))
         if h is None:
+            same = [x for x in s.pieces(group) if run.param("piece_dedupe", False) and _norm(x.subject) == _norm(p.value)
+                    and not x.rejected and x.status != SHELVED]
+            parent = s.hypotheses.get(_pid(p.narrows))
+            if same and parent is not None and parent.form in ("range", "set") and parent.status != SHELVED:
+                narrowed.setdefault(parent.id, []).append(same[0].id)
             continue
         added.append(h.id)
         parent = s.hypotheses.get(_pid(p.narrows))
-        if parent is not None and parent.form == "range" and parent.status != SHELVED:
+        if parent is not None and parent.form in ("range", "set") and parent.status != SHELVED:
             narrowed.setdefault(parent.id, []).append(h.id)
     for pid, kids in narrowed.items():
         s.shelve(s.hypotheses[pid], f"narrowed into {', '.join(kids)}", r)
@@ -387,6 +633,8 @@ def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
         if run.param("contender_none", True) and not any(h.form == NONE_FORM for h in s.pieces(g)):
             h = _piece(run, g, f"None of the pieces listed for {g}", "none of these", NONE_FORM, False, "")
             added += [h.id] if h else []
+    if shared_values_on(run):
+        join_shared_values(run)
     run.ctx.trace.log("contenders.listed", round=r, groups=list(s.groups), added=added, narrowed=narrowed,
                       **({"brought_back": back} if back else {}))
     return {"added": added, "narrowed": narrowed, "brought_back": back}
@@ -535,9 +783,11 @@ def shares(run: Any) -> dict[str, float]:
 def render_pieces(run: Any) -> str:
     from sheldon.methods.sheldon import bayes  # noqa: PLC0415
 
+    compact = item_templates_on(run)
     if bayes.on(run):
-        return run.state.render_pieces(bayes.chances(run), label="chance")
-    return run.state.render_pieces(shares(run) if set_mode(run) and odds(run) == "evidence" else None)
+        return run.state.render_pieces(bayes.chances(run), label="chance", compact=compact)
+    return run.state.render_pieces(shares(run) if set_mode(run) and odds(run) == "evidence" else None,
+                                   compact=compact)
 
 
 def p_true(run: Any, c: Any, sh: dict[str, float]) -> float:
@@ -773,6 +1023,8 @@ def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: l
                 s.reopen_now.add(g)
                 run.ctx.trace.log("contenders.reopen", round=run.round, source=src, group=g,
                                   why="last named piece" if len(named) == 1 else "none of these")
+    if soft(run):
+        return _soft_apply(run, src, text, o, firm, lean)
     gone = list(firm)
     for pid in lean:
         h = s.hypotheses[pid]
@@ -800,6 +1052,61 @@ def apply_result(run: Any, src: str, text: str, o: Any, firm: list[str], lean: l
     return removed
 
 
+#: `contender_soft` log-weight steps per robust result: rule_out (strong) x1/4, weaken (lean) x2/3. A piece is
+#: dormant while its weight is under 1/10 of its group's leader: two rule_outs from different tests, or one and
+#: three weakens. Being kept by a result adds nothing, so a dormant piece returns when the leader falls.
+SOFT_STEP = {"firm": math.log(1 / 4), "lean": math.log(2 / 3)}
+SOFT_GAP = math.log(10)
+
+
+def soft(run: Any) -> bool:
+    return bool(run.param("contender_soft", False))
+
+
+def _soft_apply(run: Any, src: str, text: str, o: Any, firm: list[str], lean: list[str]) -> list[str]:
+    """`contender_soft`: one robust result moves log weights in place of removing pieces, then every group it
+    touched is re-split into live and dormant pieces by the gap to its leader (`soft_balance`). A dormant piece is
+    shelved with the result as its mark; a later result that lifts it back within the gap makes it live again.
+    The leader is never dormant, so a group never empties. Returns the pieces that went dormant."""
+    s = run.state
+    moved = {}
+    for kind, ids in (("firm", firm), ("lean", lean)):
+        for pid in ids:
+            s.hypotheses[pid].log_weight += SOFT_STEP[kind]
+            moved[pid] = builtins.round(s.hypotheses[pid].log_weight, 3)
+    run.ctx.trace.log("contenders.soft", round=run.round, source=src, weights=moved)
+    out = []
+    for g in dict.fromkeys(s.hypotheses[p].group for p in moved):
+        out += soft_balance(run, g, src, text, o)
+    return out
+
+
+def soft_balance(run: Any, group: str, src: str, text: str, o: Any) -> list[str]:
+    """Shelve the group's pieces more than `SOFT_GAP` under its leader and revive the dormant ones back within
+    it. Returns the pieces shelved."""
+    from sheldon.methods.sheldon.state import TESTED  # noqa: PLC0415
+
+    s = run.state
+    pieces = s.pieces(group)
+    if not pieces:
+        return []
+    top = max(h.log_weight for h in pieces)
+    shelved, revived = [], []
+    for h in pieces:
+        far = h.log_weight < top - SOFT_GAP
+        if far and h.status != SHELVED:
+            s.reject(h, [o.id], f"dormant after {src} ({text[:160]}): weight {math.exp(h.log_weight - top):.2f} "
+                                f"of the group leader", run.round)
+            shelved.append(h.id)
+        elif not far and h.status == SHELVED and h.rejected:
+            h.status, h.rejected, h.reason, h.touched = TESTED, [], "", run.round
+            revived.append(h.id)
+    if shelved or revived:
+        run.ctx.trace.log("contenders.dormant", round=run.round, source=src, group=group, dormant=shelved,
+                          revived=revived)
+    return shelved
+
+
 def settled(run: Any) -> bool:
     s = run.state
     if not getattr(s, "contenders_on", False) or not s.groups:
@@ -810,9 +1117,9 @@ def settled(run: Any) -> bool:
         return bayes.settled(run)
     for g in s.groups:
         live = _live(run, g)
-        if widen_mode(run) == "evidence" and g in s.reopen_now:  # the results went against its list
+        if (widen_mode(run) == "evidence" or final_check(run)) and g in s.reopen_now:  # the list is reopened
             return False
-        if len(live) != 1 or live[0].form == NONE_FORM or (live[0].form == "range" and not live[0].precise):
+        if len(live) != 1 or live[0].form == NONE_FORM or _open_piece(live[0]):
             return False
     return True
 
@@ -826,6 +1133,8 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
     s, usage = run.state, Usage()
     first = not s.groups
     groups, ranges = needed(run)
+    if first and first_solve_on(run) and not s.first_solve and run.ctx.budget.ok():
+        usage += await first_solve(run)
     if first or groups or ranges:
         asked = await staged(run, contenders_step(run, later=not first))
         usage += asked.usage
@@ -843,11 +1152,10 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
         from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415
 
         usage += await atomic_tests.round(run)
-        run.ctx.trace.log("contenders.round", round=run.round, picked=[t.id for t in s.atests.values()
-                                                                        if t.round == run.round and t.status != "dropped"
-                                                                        and t.status != "proposed"],
+        picked = [t.id for t in s.atests.values() if t.round == run.round and t.status not in ("dropped", "proposed")]
+        run.ctx.trace.log("contenders.round", round=run.round, picked=picked,
                           live={g: [h.id for h in _live(run, g)] for g in s.groups})
-        return usage, True
+        return usage, bool(picked) or not atomic_tests.stop_without_gain(run)
     asked = await staged(run, claims_step(run))
     usage += asked.usage
     made = [s.claims[cid] for cid in apply_claims(run, asked.parsed)]

@@ -6,7 +6,7 @@ adding a folder and one import line below. Nothing else needs to know it exists.
 """
 
 from sheldon.core.registry import engines
-from sheldon.engines import codex, react, rlm, rlm_tools, simple, toolloop  # noqa: F401
+from sheldon.engines import claude_cli, codex, react, rlm, rlm_tools, simple, toolloop  # noqa: F401
 from sheldon.engines.base import Engine, EngineResult
 
 DEFAULT = "toolloop"

@@ -4,21 +4,34 @@ You give the final answer to a task, at the end of an investigation that worked 
 
 ## What you are given
 - The task: the question, the data and the rules.
-- The candidates, most likely first after all the analysis from the tests listed below, each with its chance of being the answer.
-- The tests, in the order they were run: what each asked, what it found, how it was checked, what the judge said, and how it changed the chances. {% if judge == 'row' %}Each test's answer moved the chances through a row of numbers for that answer, one per candidate{% else %}Each test's answer moved the chances by how much each candidate expected that answer{% endif %}, weighted by how reliably the test reproduced: an independent check re-ran it and recorded what held and what it does not establish.
+- The candidates{% if weigh_findings is defined and weigh_findings %} of each blank, in the order they were listed{% else %}, most likely first after all the analysis from the tests listed below, each with its chance of being the answer{% endif %}.
+{% if weigh_findings is defined and weigh_findings %}- The tests, in the order they were run: what each asked, its method, its answer, which rule of the test the answer fired, how an independent check re-ran it (what held, what it does not establish){% if judge %}, and what a judge, who read the check, said the answer implies. Where the judge says a test does not imply something, do not use the test for it{% endif %}.
+{% else %}- The tests, in the order they were run: what each asked, what it found, how it was checked, what the judge said, and how it changed the chances. {% if judge == 'row' %}Each test's answer moved the chances through a row of numbers for that answer, one per candidate{% else %}Each test's answer moved the chances by how much each candidate expected that answer{% endif %}, weighted by how reliably the test reproduced: an independent check re-ran it and recorded what held and what it does not establish.
 {% if judge == 'row' %}
 - About the judge in each test: after the independent check, a judge (who sees the candidates and the row for the answer that came up, but not the chances) decides what the answer really implies. It keeps the row or edits the numbers: {{ judge_scale }}, and every candidate at 1 means the test counts for nothing. It must quote the check's notes for any change and gives its reason. The judge's verdict is the final decision on whether a test was useful, which way it was useful, and what it says about each candidate; the chances were computed from the judge's row. Read the judge's verdict and reason carefully for every test, and take its word seriously about what a test does and does not imply: on that, it is the final authority.
 {% elif judge %}
 - About the judge in each test: after the independent check, a judge (who sees the candidates and the test's rules but not the chances) decides what the answer really implies: it keeps the test's rules or changes them, quoting the check's notes for any change and giving its reason. The judge's verdict is the final decision on whether a test was useful, which way it was useful, and what it says about each candidate; the chances were computed from the judge's version. Read the judge's verdict and reason carefully for every test, and take its word seriously about what a test does and does not imply: on that, it is the final authority.
 {% endif %}
-- The raw outputs of the commands, by retrieval id.
+{% endif %}- The raw outputs of the commands, by retrieval id.
 
 ## How to answer
-- The candidates are ranked by their chance of being the answer, computed from every checked test. Adhere to these chances and weigh them seriously in your reasoning: they are the main evidence, and your answer should follow them unless the tests give a clear reason not to.
+{% if weigh_findings is defined and weigh_findings %}- For each blank, take the live candidates. For each one, list the findings of all tests that fit it and the findings that conflict with it. A finding computed from the data counts more than one that rests on what is usual in the field. A test the check found unreliable counts little.
+- Answer with the candidate that the findings support best. If two candidates fit equally, you may run new commands on the data to tell them apart.
+{% if templates is defined and templates %}- Some blanks come from a template: one blank per item, shown one line each. Answer every item of a template, each from the findings for its own blank, also when items share a label or a value in the question. When the question fixes how many items take a value, give that value to the items that the findings support best for it.
+{% endif %}- In `reason`: for the candidates you weighed, name the tests (by id) that fit and conflict with each, and why the one you chose is supported best.
+{% else %}- The candidates are ranked by their chance of being the answer, computed from every checked test. Adhere to these chances and weigh them seriously in your reasoning: they are the main evidence, and your answer should follow them unless the tests give a clear reason not to.{% if tied is defined and tied %} This holds for the blanks the tests separated; a bullet below says what to do for the others.{% endif %}
 - Read the tests, their checks{% if judge %} and the judge's output{% endif %} to see why each candidate was pushed up or down.{% if judge %} Where the judge says a test does not imply something, do not use the test for it; where the judge says what a test implies, take that as the test's meaning.{% endif %}
 - Start with the most likely candidate and reason over it: what pushed it up, what pushed it down, and whether it holds up. If it holds up, answer with it. If it does not, go to the next most likely candidate and reason over it the same way, and so on down the list.
+{% if tied is defined and tied %}
+- The tests did not separate the leading candidates of the blank(s) {{ tied }}: their chances are equal or near, so for these blanks the chances do not decide. Decide them from the data: with the tools, run the analysis that the question asks for (its method, tool or rule where it names one) and answer from what the commands print. Use the tests to see which candidates are already ruled out and what each test found. In `reason`, say what you ran and what it printed.
+{% else %}
 - When candidates are tied or close at the top, look at which tests supported each one and which went against each one. If that does not separate them, you may run new commands on the data to tell them apart.
+{% endif %}
+{% if templates is defined and templates %}
+- Some blanks come from a template: one blank per item, shown one line each. Answer every item of a template, each from its own blank's chances, also when items share a label or a value in the question. When the question fixes how many items take a value, give that value to the items with the highest chances for it.
+{% endif %}
 - In `reason`: go down the list in order. For each candidate you considered, give its chance and say why you kept or passed over it, naming the tests (by id) that pushed it and what each showed, and any command you ran. End with why the one you chose holds up. Several lines are fine.
+{% endif %}
 - Give your confidence, from 0 to 1, in `confidence`.
 - Call submit_final once.
 
@@ -31,7 +44,7 @@ You give the final answer to a task, at the end of an investigation that worked 
 
 {{ task }}
 
-**Candidates, most likely first**
+**Candidates{% if not (weigh_findings is defined and weigh_findings) %}, most likely first{% endif %}**
 
 {{ candidates }}
 

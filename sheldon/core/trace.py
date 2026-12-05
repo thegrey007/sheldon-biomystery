@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import contextvars
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any
+
+from sheldon.core.io import append_line
 
 # Set by the runner around each task. The LLM is shared across concurrent tasks
 # and so cannot hold a trace of its own, but each task runs in its own asyncio
@@ -93,8 +96,11 @@ class Trace:
         event = {"t": round(time.monotonic() - self._t0, 3), "kind": kind, **fields}
         self.events.append(event)
         if self.path:
-            with open(self.path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
+            try:
+                append_line(self.path, json.dumps(event, ensure_ascii=False, default=str))
+            except OSError as e:
+                # The event stays in memory; one line lost from the file must not end the run.
+                print(f"[{self.task_id}] trace write failed ({e}); event kept in memory", file=sys.stderr)
         if self.echo:
             print(f"[{self.task_id}] {kind}: {json.dumps(fields, default=str)}")
 

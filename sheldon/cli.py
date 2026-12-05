@@ -459,8 +459,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--seed", type=int, default=None)
     s.add_argument("--model", default=None)
     s.add_argument("--effort", default=None, choices=["default", "low", "medium", "high", "xhigh", "max"])
-    s.add_argument("-e", "--engine", default=None, help="toolloop | simple | react | codex")
-    s.add_argument("--provider", default=None, choices=["auto", "anthropic", "openai"])
+    s.add_argument("-e", "--engine", default=None, help="toolloop | simple | react | codex | claude-cli")
+    s.add_argument("--provider", default=None, choices=["auto", "anthropic", "openai", "claude-cli"])
     s.add_argument("--rounds", type=int, default=None, help="max loop rounds per task")
     s.add_argument("--max-usd", type=float, default=None, dest="max_usd", help="budget per task")
     s.add_argument("--max-calls", type=int, default=None, dest="max_calls",

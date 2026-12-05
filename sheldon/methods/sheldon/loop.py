@@ -189,6 +189,7 @@ class Sheldon(Method):
                 if not tested:
                     stop = "nothing_to_test"
                     break
+                contenders.check_final(run, last_round_next=round_i == done + cap - 1)
                 if contenders.settled(run):
                     stop = "settled"
                     break

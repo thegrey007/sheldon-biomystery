@@ -4,13 +4,31 @@ You list every answer this task could have, before anything is tested.
 
 ## How to list
 - First write the groups. A group is one blank in the answer: it holds the pieces that compete for that blank, and exactly one piece per group can be right. A question that asks for one thing has one group. A question that asks for a label for each item has one group per item; a question that asks which items are present has one group per item, with the pieces present and absent.
+{% if many %}
+- When the answer can hold more than one value (the question asks for a plural, such as which things are or were, or gives a count), do not write one group whose pieces are single values or whole combinations: write a template with each candidate as an item and values that say whether it is part of the answer, so each candidate is decided on its own.
+{% endif %}
 - When every group would hold the same values for a different item, write it once as a template: give the items in `items` and the values in `values`, and each item becomes its own group.
+{% if item_templates is defined and item_templates %}
+- An item is the smallest unit the answer gives a value for, as the question names it. Do not make the items labels, groups or attributes that several items share: items that share a label can take different values, and the answer must give each one its own. List every item the answer must cover, as the data name them, including items whose value looks known. When the answer gives several values for each item, write one template per kind of value, over the same items.
+{% endif %}
 - Then write the pieces. In each group, list every piece that could be the answer: cast a very wide net. Include the likely, the possible and the unlikely-but-not-ruled-out. A piece left off the list can never win.
 - If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
 - Each piece is one short, self-contained statement naming one value (`value`), in the group it belongs to (`group`).
+{% if readings %}
+- For an answer that is a number, list the readings of the question: each piece is one method, formula or definition that could be what the question means, with the value it gives on the data if you computed it. Do not list a band of nearby values for one reading.
+{% if standard_reading %}
+- The data cannot tell which reading of a quantity is meant; the field's convention does. When the field has an established, published tool that reports the quantity the question names, list as one reading the value that tool reports when it is run on all the files provided, with the settings that the question's words call for and its defaults otherwise, and say in its statement that a test of it runs that tool and not a rewrite of it.
+{% endif %}
+{% endif %}
 - For an answer that is a number or a position, write the pieces in whichever form fits: positions found in the data (one piece per candidate position), a value together with the method that produces it (one piece per method), or ranges that together cover every possible value (mark `precise` on a range already as fine as the question asks).
+{% if sets %}
+- When the candidates are too many to name one by one, first compute on the data a rule that keeps only the ones that can fit, and write it as one piece with form `set`: the statement names the rule and the members it keeps. A set is never a final answer: a later round narrows it into named members.
+{% endif %}
 {% if kinds %}
 - Spread the net across kinds of answer, not only across members of one kind. In each group, list pieces of at least {{ kinds }} different kinds, with no kind holding more than half the pieces, and give each piece its kind in `kind`. The first strong signal in the data is one lead among several: also list kinds of answer that would explain the data another way.
+{% endif %}
+{% if first_solve %}
+- A separate direct solve of this task, made before this list, answered: {{ first_solve }}. List that answer as a piece in the group it answers, with its value written as the first solve wrote it. It starts with the same chance as every other piece; list your other pieces as if you had not seen it.
 {% endif %}
 - Look at the data to find candidates; do not test them yet.
 - Call submit_contenders once.
@@ -29,13 +47,19 @@ You list every answer this task could have, before anything is tested.
 
 {{ observations }}
 
-{% if widen == "bayes" %}
+{% if relist %}
+**Tests run**
+
+{{ tests }}
+
+The list above was written before any test ran. Read the tests run and the observations, and add the pieces they point to that the list does not hold, at most {{ relist_k }} in all: a value that a test or an observation names and no piece holds, or a piece of another kind of answer than the list holds, when the question's words fit that kind as well as the listed kind. Put each new piece in the group it competes in, and give in `why` the test or observation that raised it. Do not add a piece only because it is near a piece already listed. If the list already holds every answer that the findings leave open, add nothing.
+{% elif widen == "bayes" %}
 **Tests run**
 
 {{ tests }}
 
 The tests so far make it likely that the answer for these groups is not among their listed pieces: {{ groups }}. Bring back or add at most {{ widen_k }} pieces in all, the ones that fit every test run best: removed pieces by id in `bring_back`, new pieces in `pieces`, each new piece with the tests or observations that point to it in `why`. Each of these groups then starts again: every piece listed in it starts with an equal chance, and only tests run from now on count. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.
 {% else %}
-Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`: {{ ranges }}.{% if widen == "evidence" %} In a group listed here because the results went against its named pieces, add pieces of kinds not yet listed that the findings leave open.{% elif widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}
+Only these groups need work: {{ groups }}. Add pieces the findings point to, each with the observation that raised it in `why`. {% if sets %}For each range or set listed here, write finer ranges or the named members that cover it, each naming the range or set it narrows in `narrows`{% else %}For each range listed here, write finer ranges that cover it, each naming the range it narrows in `narrows`{% endif %}: {{ ranges }}.{% if widen == "evidence" %} In a group listed here because the results went against its named pieces, add pieces of kinds not yet listed that the findings leave open.{% elif widen %} In a group whose named pieces are nearly all removed, add pieces of kinds not yet listed that the findings leave open.{% endif %}{% if unsupported %} In a group listed here because no test has yet come out in favour of its last piece ({{ unsupported }}), list pieces of other kinds that the findings leave open, as if the answer were none of these.{% endif %}
 {% endif %}
 {% endif %}

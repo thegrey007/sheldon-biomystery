@@ -13,6 +13,7 @@ both modes.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from sheldon.core.probes import Retrieval
@@ -44,10 +45,25 @@ from sheldon.methods.sheldon.state import PENDING, SHELVED, TESTED
 # -- plan ---------------------------------------------------------------------
 
 
+def foreign_words(text: str, source: str, n: int = 6) -> int:
+    """How many words of `text` lie in no run of `n` consecutive words that `source` also holds:
+    text that did not come from `source`. Case and punctuation are ignored."""
+    src = re.findall(r"[a-z0-9]+", source.lower())
+    grams = {tuple(src[i:i + n]) for i in range(len(src) - n + 1)}
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    covered = [False] * len(words)
+    for i in range(len(words) - n + 1):
+        if tuple(words[i:i + n]) in grams:
+            covered[i:i + n] = [True] * n
+    return covered.count(False)
+
+
 async def plan(run: Run) -> Usage:
     """Split the statement into the problem and the form of the answer. A split
-    whose situation is empty or implausibly short is rejected and the whole
-    statement stands."""
+    whose situation is empty, implausibly short, or missing a passage of the
+    benchmark's `kept_passages` is rejected and the whole statement stands. So is
+    one whose situation holds more than `plan_foreign_word_limit` words that are
+    not in the statement (the engine's own system text, copied as if it were the task)."""
     if not run.param("plan", True):
         return Usage()
     ctx = run.ctx
@@ -56,10 +72,17 @@ async def plan(run: Run) -> Usage:
     ctx.budget.charge(res.usage)
     out: PlanOut | None = res.parsed
     floor = min(int(run.param("plan_min_chars", 120)), len(run.task.question))
-    ok = bool(out and len(out.situation.strip()) >= floor)
+    # Compared with whitespace collapsed, so a rewrapped passage still counts as kept.
+    situation = " ".join(out.situation.split()) if out else ""
+    dropped = [p for p in ctx.benchmark.kept_passages(run.task) if " ".join(p.split()) not in situation]
+    foreign = foreign_words(out.situation, run.task.question) if out else 0
+    limit = run.param("plan_foreign_word_limit", None)
+    ok = bool(out and len(out.situation.strip()) >= floor and not dropped
+              and (limit is None or foreign <= int(limit)))
     if ok:
         run.plan = out
-    ctx.trace.log("plan", accepted=ok, requirements=list(out.requirements)[:12] if out else [])
+    ctx.trace.log("plan", accepted=ok, dropped_passages=len(dropped), foreign_words=foreign,
+                  requirements=list(out.requirements)[:12] if out else [])
     return res.usage
 
 
@@ -576,14 +599,20 @@ def _judge_scale(run: Run) -> str:
 
 def final_contenders_step(run: Run) -> Step:
     """`finalize: contenders`: the task as the benchmark states it, the candidates by chance, the
-    tests in order and the raw outputs (`final_contenders`)."""
+    tests in order and the raw outputs (`final_contenders`). Under `final_weighs_findings` the step decides from
+    the findings of all tests together and takes the chances as a first order only."""
     from sheldon.methods.sheldon import final_contenders as fc  # noqa: PLC0415
     from sheldon.methods.sheldon.schemas import SUBMIT_FINAL_CONTENDERS, FinalContendersOut  # noqa: PLC0415
 
     record = run.visible_record()
+    tied = fc.tied_groups(run)
+    if tied:
+        run.ctx.trace.log("final_contenders.tied", groups=tied)
     ctx = dict(
         run.base_context(), task=run.task.question, answer_hint=answer_format_hint(run.ctx),
-        candidates=fc.candidates_text(run), tests=fc.tests_text(run),
+        candidates=fc.candidates_text(run), tests=fc.tests_text(run), templates=fc.templates_shown(run),
+        tied=", ".join(f"`{g}`" for g in tied),
+        weigh_findings=bool(run.param("final_weighs_findings", False)),
         judge=str(run.param("rule_judge", "") or "").lower(),
         judge_scale=_judge_scale(run),
         retrievals=(render_retrievals(record) if has_retrievals(record) and finalize_retrievals(run) else ""),

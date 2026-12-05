@@ -89,6 +89,9 @@ class Hypothesis:
     #: expectation of this piece (strikes; enough of them remove it)
     kind: str = ""
     strikes: list[str] = field(default_factory=list)
+    #: `contender_soft`: the piece's log weight from robust results; it is dormant (shelved, revivable)
+    #: while it is far enough under its group's leader
+    log_weight: float = 0.0
     #: `net_strikes`: robust answers that kept this piece where another outcome of the same test
     #: would have counted against it (test id -> 1 if that outcome rules it out, 1/2 if it weakens
     #: it), and the measurements that already struck or supported it (key -> test id)
@@ -227,6 +230,29 @@ class AtomicTest:
     #: `rule_judge: row`: the judge's edited row for the answer that came up (candidate id -> 1 / 0.7 /
     #: 0.05; an unlisted candidate is 1); empty when it kept the writer's row
     judged_row: dict[str, float] = field(default_factory=dict)
+    #: `test_links`: how the rules tie the answer to the pieces: computed (the test computes the quantity the
+    #: pieces state), expected (what is usual in the field), method (another reading of the question; counts
+    #: for nothing); "" when the switch is off
+    link: str = ""
+    #: `expected_rater`: the writer's rules before a second rater's lists cut them to the entries both share
+    writer_rules: list[dict[str, Any]] = field(default_factory=list)
+    #: `presence_gate`: the items whose presence the test checks, and whether any of them occurs in the task's
+    #: own data files (None: not checked; False: none occurs, so the answer counts for nothing)
+    presence_items: list[str] = field(default_factory=list)
+    in_data: bool | None = None
+    #: `denoise_code_check`: the answer's numbers appear in what the test's own commands printed
+    printed: bool | None = None
+    #: `score_tests`: the group whose live pieces this test scores, whether a higher or a lower score fits
+    #: better, the kept scores (piece id -> number) and the row code built from them
+    score_group: str = ""
+    better: str = ""
+    scores: dict[str, float] = field(default_factory=dict)
+    score_row: dict[str, float] = field(default_factory=dict)
+    absent: list[str] = field(default_factory=list)
+    #: `score_templates`: the item groups of the template this test scores (empty for a test of one group)
+    score_items: list[str] = field(default_factory=list)
+    #: `score_markers`: piece id -> the features that piece predicts; the score is the share the data show
+    markers: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -299,14 +325,22 @@ class State:
         #: `atomic_tests: true`: the atomic tests, in place of the claims
         self.atests: dict[str, AtomicTest] = {}
         self.groups: dict[str, str] = {}
+        #: template name -> its item groups, in the order the list step gave the items
+        self.templates: dict[str, list[str]] = {}
+        #: `runner_setup_notes` / `runner_setup_call`: what runners set up in the shared workspace (by, round, text)
+        self.setup_notes: list[dict] = []
         self.contenders_on: bool = False
         #: `contender_widen`: group -> the round its list was last reopened
         self.reopened: dict[str, int] = {}
         #: groups a conflict asks to reopen next round
         self.reopen_now: set[str] = set()
+        #: `final_check`: groups already reopened once because their last piece had no test in its favour
+        self.final_reopened: set[str] = set()
         #: `contender_widen: bayes`: group -> the round its list restarted (only tests from that
         #: round on update its chances)
         self.restart: dict[str, int] = {}
+        #: `contender_first_solve`: the answer of one direct solve made before the first list
+        self.first_solve: str = ""
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -619,17 +653,25 @@ class State:
     def live_pieces(self, group: str | None = None) -> list[Hypothesis]:
         return [h for h in self.pieces(group) if h.status != SHELVED]
 
-    def render_pieces(self, shares: dict[str, float] | None = None, label: str = "evidence share") -> str:
+    def render_pieces(self, shares: dict[str, float] | None = None, label: str = "evidence share",
+                      compact: bool = False) -> str:
         """Every group and its pieces; with `shares` (contender_odds: evidence, or the Bayes chances
         under `contender_update: bayes`, labelled "chance"), each live piece's chance of being the
-        answer on the results so far."""
+        answer on the results so far. With `compact`, each item group of a template is one line."""
         out = []
+        items = {g for gs in self.templates.values() for g in gs} if compact else set()
         for g, blank in self.groups.items():
+            if g in items:
+                live = ", ".join(f"[{h.id}] {h.subject}" + (f" {shares[h.id]:.2f}" if shares and h.id in shares else "")
+                                 for h in self.live_pieces(g))
+                gone = len([h for h in self.pieces(g) if h.status == SHELVED])
+                out.append(f"- group `{g}`: {live or '(none live)'}" + (f"; {gone} removed" if gone else ""))
+                continue
             out.append(f"- group `{g}`: {blank}")
             for h in self.live_pieces(g):
                 sup, ref = self.counts(h.id)
                 rng = (" (range, fine enough)" if h.precise else " (range, not yet fine enough)") \
-                    if h.form == "range" else ""
+                    if h.form == "range" else (" (set: narrow it into named members)" if h.form == "set" else "")
                 hit = f"; {len(h.strikes)} strike{'s' if len(h.strikes) != 1 else ''}: {', '.join(h.strikes)}" \
                     if h.strikes else ""
                 if h.support:
@@ -1126,7 +1168,9 @@ class State:
             "claims": [asdict(c) for c in self.claims.values()],
             "atests": [asdict(t) for t in self.atests.values()],
             "groups": dict(self.groups),
+            "templates": {k: list(v) for k, v in self.templates.items()},
             "restart": dict(self.restart),
+            "first_solve": self.first_solve,
         }
 
     @classmethod
@@ -1168,5 +1212,7 @@ class State:
         for x in snap.get("atests") or []:
             s.atests[x["id"]] = AtomicTest(**{k: v for k, v in x.items() if k in AtomicTest.__annotations__})
         s.groups = {str(k): str(v) for k, v in (snap.get("groups") or {}).items()}
+        s.templates = {str(k): [str(g) for g in v] for k, v in (snap.get("templates") or {}).items()}
         s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
+        s.first_solve = str(snap.get("first_solve") or "")
         return s
