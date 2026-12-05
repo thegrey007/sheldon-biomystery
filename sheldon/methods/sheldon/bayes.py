@@ -378,7 +378,21 @@ def widen(run: Any) -> list[str]:
     return marked
 
 
+def pool(run: Any, g: str, ch: dict[str, float]) -> list[Any]:
+    """The group's live pieces whose chance is at least `bayes_pool_ratio` (0.25) of its leader's."""
+    lead = _leader(run, g, ch)
+    if lead is None:
+        return []
+    floor = float(run.param("bayes_pool_ratio", 0.25)) * ch.get(lead.id, 0.0)
+    return [h for h in ct._live(run, g) if ch.get(h.id, 0.0) >= floor]
+
+
 def settled(run: Any) -> bool:
+    """A run settles when every group's leader holds `bayes_settle`; with `bayes_settle_pool` N > 0, when every
+    group's pool (`pool`) holds N pieces or fewer. Never while a group is reopened or led by an open range."""
+    size = int(run.param("bayes_settle_pool", 0) or 0)
+    if size > 0:
+        return _pool_settled(run, size)
     s, ch, at = run.state, chances(run), float(run.param("bayes_settle", 0.9))
     for g in s.groups:
         lead = _leader(run, g, ch)
@@ -386,6 +400,20 @@ def settled(run: Any) -> bool:
             return False
         if lead.form == "range" and not lead.precise:
             return False
+    return bool(s.groups)
+
+
+def _pool_settled(run: Any, size: int) -> bool:
+    s, ch = run.state, chances(run)
+    sizes = {}
+    for g in s.groups:
+        lead = _leader(run, g, ch)
+        if lead is None or g in s.reopen_now or (lead.form == "range" and not lead.precise):
+            return False
+        sizes[g] = len(pool(run, g, ch))
+        if sizes[g] > size:
+            return False
+    run.ctx.trace.log("bayes.pool_settled", round=run.round, sizes=sizes, size=size)
     return bool(s.groups)
 
 

@@ -1,0 +1,15 @@
+# Config 102 with a stop on the pool size in place of a fixed round count: the loop stops when every answer group
+# has at most 2 live pieces within a factor of 4 of its leader (bayes_settle_pool 2, bayes_pool_ratio 0.25), and
+# runs at most 4 rounds (2 in 102) as a cost cap.
+extends: 102_cl2_v5_findings_forms_haiku_cli.yaml
+
+tag: exp301
+notes: >-
+  CL-2 version 5 (config 102 with bayes_settle_pool 2, bayes_pool_ratio 0.25 and max_rounds 4);
+  claude-haiku-5-5 via claude-cli.
+max_rounds: 4
+
+params:
+  rounds: 4
+  bayes_settle_pool: 2
+  bayes_pool_ratio: 0.25

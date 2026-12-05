@@ -1,0 +1,12 @@
+# Config 102 with the rule judge uncapped: judge_cap off, so an edit replaces the writer's row, on the scale
+# 1 / 0.7 / 0.05. Under 102's cap of 25% on the 1 / 0.7 scale an edit cannot undo a rule-out (0.05 moves at most to
+# 0.0625); only a neutral verdict can.
+extends: 102_cl2_v5_findings_forms_haiku_cli.yaml
+
+tag: exp300
+notes: >-
+  CL-2 version 5 (config 102 with judge_cap off and judge_values 1 / 0.7 / 0.05); claude-haiku-5-5 via claude-cli.
+
+params:
+  judge_cap: null
+  judge_values: [1, 0.7, 0.05]

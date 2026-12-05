@@ -1,0 +1,18 @@
+# Config 102 with the three changes of configs 104 to 106 together: 15 tests written and 8 run a round, the rule
+# judge uncapped on 1 / 0.7 / 0.05, and the pool-size stop with at most 4 rounds.
+extends: 102_cl2_v5_findings_forms_haiku_cli.yaml
+
+tag: exp302
+notes: >-
+  CL-2 version 5 (config 102 with n_tests 15, contender_k 8, judge_cap off, judge_values 1 / 0.7 / 0.05,
+  bayes_settle_pool 2, bayes_pool_ratio 0.25, max_rounds 4); claude-haiku-5-5 via claude-cli.
+max_rounds: 4
+
+params:
+  n_tests: 15
+  contender_k: 8
+  judge_cap: null
+  judge_values: [1, 0.7, 0.05]
+  rounds: 4
+  bayes_settle_pool: 2
+  bayes_pool_ratio: 0.25

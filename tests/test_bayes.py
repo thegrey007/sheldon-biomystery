@@ -231,6 +231,23 @@ def test_settles_at_ninety_percent_not_on_none_of_these():
     assert bayes.chances(on)[none] >= 0.9 and not ct.settled(on)
 
 
+def test_pool_stop_waits_until_each_group_has_few_near_the_leader():
+    run = _bay(bayes_settle_pool=2, bayes_pool_ratio=0.25)
+    ids = _list(run, ["a", "b", "c", "d"], group="fruit")
+    assert not ct.settled(run)
+    _test(run, [{"when": "yes", "rule_out": [ids["c"], ids["d"]]}, {"when": "no", "rule_out": [ids["a"], ids["b"]]}],
+          q="half?", measures=WORDS[0])
+    ch = bayes.chances(run)
+    assert ch[ids["a"]] == pytest.approx(ch[ids["b"]]) and ch[ids["a"]] < 0.9
+    assert sorted(h.id for h in bayes.pool(run, "fruit", ch)) == sorted([ids["a"], ids["b"]])
+    assert ct.settled(run)
+    one = _bay(bayes_settle_pool=1)
+    oid = _list(one, ["a", "b", "c", "d"], group="fruit")
+    _test(one, [{"when": "yes", "rule_out": [oid["c"], oid["d"]]}, {"when": "no", "rule_out": [oid["a"], oid["b"]]}],
+          q="half?", measures=WORDS[0])
+    assert not ct.settled(one)
+
+
 def test_info_gain_prefers_a_half_split_and_picks_by_it():
     run = _bay(contender_k=1)
     ids = _list(run, ["a", "b", "c", "d"], group="fruit")
