@@ -10,7 +10,7 @@ FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        bubblewrap tinyproxy python3 python3-venv ca-certificates curl wget git \
+        bubblewrap socat python3 python3-venv ca-certificates curl wget git \
         unzip bzip2 xz-utils pigz procps less file jq \
     && rm -rf /var/lib/apt/lists/*
 
@@ -33,10 +33,22 @@ COPY pyproject.toml /tmp/pyproject.toml
 RUN python3 -m venv /opt/harness \
     && python3 -c "import tomllib; print('\n'.join(tomllib.load(open('/tmp/pyproject.toml','rb'))['project']['dependencies']))" \
        > /tmp/requirements.txt \
-    && /opt/harness/bin/pip install --no-cache-dir -r /tmp/requirements.txt huggingface_hub
+    && /opt/harness/bin/pip install --no-cache-dir -r /tmp/requirements.txt huggingface_hub pytest pytest-asyncio
+
+# The egress proxy, in a venv of its own so its pins cannot move the harness's.
+# Its CA is made here and trusted image-wide; the key stays in /opt/egress-ca,
+# which no sandbox mounts. See sheldon.core.egress.
+ARG MITMPROXY_VERSION=12.3.1
+RUN python3 -m venv /opt/egress \
+    && /opt/egress/bin/pip install --no-cache-dir "mitmproxy==${MITMPROXY_VERSION}" \
+    && (timeout 20 /opt/egress/bin/mitmdump --set confdir=/opt/egress-ca --listen-port 0 || true) \
+    && test -s /opt/egress-ca/mitmproxy-ca-cert.pem \
+    && chmod 0700 /opt/egress-ca \
+    && cp /opt/egress-ca/mitmproxy-ca-cert.pem /usr/local/share/ca-certificates/sheldon-egress.crt \
+    && update-ca-certificates
+ENV PATH=/opt/harness/bin:/opt/egress/bin:$PATH
 
 COPY docker/biomystery/profile.sh /etc/profile.d/50-sheldon-bio.sh
-COPY docker/biomystery/tinyproxy.conf /etc/tinyproxy/biomystery.conf
 COPY docker/biomystery/entrypoint.sh /usr/local/sbin/sheldon-entrypoint
 RUN chmod 0755 /usr/local/sbin/sheldon-entrypoint
 

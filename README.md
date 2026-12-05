@@ -22,21 +22,9 @@ Both configs default to hb048 and hb028 with 5 rounds. Results on those two task
 
 ## On a Claude subscription (Claude CLI, no API key)
 
-`configs/biomysterybench/63_contenders_claude_cli.yaml` runs the contender loop with Bayesian chances (rule tests
-and score tests, 2 rounds) on Haiku 5.5, and grades with Opus 5.5. Every model call is a `claude -p` call in the
-container on your Claude login (`engine: claude-cli`, `provider: claude-cli`), so the calls count against your
-plan's usage limits. When the plan limit is reached, the calls wait for the reset and then go on.
-
-1. Install Claude Code (`curl -fsSL https://claude.ai/install.sh | bash`), run `claude setup-token`, and set the
-   token it prints: `export CLAUDE_CODE_OAUTH_TOKEN='sk-ant-oat01-...'` (PowerShell:
-   `$env:CLAUDE_CODE_OAUTH_TOKEN = 'sk-ant-oat01-...'`). Keep it out of files and commits.
-2. Get the tasks' data (section 2 below).
-3. Check, then run (`dockeriomysteryun.ps1` on Windows):
-   ```bash
-   docker/biomystery/run.sh run -c configs/biomysterybench/63_contenders_claude_cli.yaml --task hb041 --dry-run
-   docker/biomystery/run.sh run -c configs/biomysterybench/63_contenders_claude_cli.yaml --task hb041
-   ```
-   The first run with the token builds a second image with the Claude Code CLI (`claude-code.Dockerfile`).
+Follow [BIOMYSTERY.md](BIOMYSTERY.md): step by step from an empty macOS, Linux or Windows computer to a first
+graded run of `configs/biomysterybench/63_contenders_claude_cli.yaml` (the contender loop with Bayesian chances,
+rule tests and score tests, on Haiku 5.5 through the Claude Code CLI, graded by Opus 5.5).
 
 ## Safety rules (always)
 - **Run BMB only inside Docker** (`docker/biomystery/run.sh`). `data/biomysterybench/meta/problems.csv` holds every task's answer rubric. Outside the container the agent's shell is not isolated and can read it. Never open, print or copy that file yourself, and never pass it to a model.
