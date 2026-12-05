@@ -124,10 +124,11 @@ def judge_step(run: Any, tests: list[Any]) -> Any:
     why = reasoning_on(run)
     vals = [float(v) for v in (run.param("judge_values", None) or [])]
     from sheldon.methods.sheldon import bayes as _b  # noqa: PLC0415
-    scale = "free" if _b.share_row_mode(run) else ("two" if vals and 0.05 not in vals else "three")
+    scale = "free" if _b.share_row_mode(run) else ("two" if len(vals) == 2 else "three")
+    mid, low = (vals[1], vals[2]) if len(vals) == 3 else (0.7, 0.05)
     cap = run.param("judge_cap", None)
     ctx = dict(situation=run.situation(), mode=m, tests=[_view(run, t) for t in tests], pieces=pieces, reasoning=why,
-               scale=scale, cap=(f"{float(cap) * 100:g}%" if cap is not None else ""),
+               scale=scale, mid=f"{mid:g}", low=f"{low:g}", cap=(f"{float(cap) * 100:g}%" if cap is not None else ""),
                table=_b.share_row_mode(run))
     if m == "row":
         schema, tool = (RuleJudgeRowCappedOut, SUBMIT_RULE_JUDGE_ROW_CAPPED) if cap is not None else \

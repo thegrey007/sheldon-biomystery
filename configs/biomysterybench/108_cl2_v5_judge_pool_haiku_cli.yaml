@@ -1,16 +1,25 @@
-# Config 102 with the uncapped rule judge of config 105 and the pool-size stop of config 106 (at most 4 rounds):
-# the loop runs more rounds only while a group still has more than 2 pieces near its leader.
+# Config 102 with three changes: the rule judge uncapped (an edit replaces the writer's row), row values set from
+# calibration, and the pool-size stop of config 106 (at most 4 rounds). The values are the likelihood ratios
+# P(level | correct piece) / P(level | rival), relative to keep, measured over the rule tests of the config 96 to 102
+# runs on the problems where the correct piece is known, rounded toward 1 and kept in order: expected links weaken
+# 0.8 / rule out 0.7 (measured 0.80 / 0.88); computed links 0.9 / 0.7 (measured 1.31 / 0.75); judged rows
+# 0.75 / 0.5 (measured 0.75 / 0.50). Score tests keep their floors (measured ratio about 3, floor 0.3).
 extends: 102_cl2_v5_findings_forms_haiku_cli.yaml
 
 tag: exp303
 notes: >-
-  CL-2 version 5 (config 102 with judge_cap off, judge_values 1 / 0.7 / 0.05, bayes_settle_pool 2,
-  bayes_pool_ratio 0.25, max_rounds 4); claude-haiku-5-5 via claude-cli.
+  CL-2 version 5 (config 102 with judge_cap off, judge_values 1 / 0.75 / 0.5, bayes_weaken 0.8, bayes_rule_out 0.7,
+  link_computed_weaken 0.9, link_computed_rule_out 0.7, bayes_settle_pool 2, bayes_pool_ratio 0.25, max_rounds 4);
+  claude-haiku-5-5 via claude-cli.
 max_rounds: 4
 
 params:
   judge_cap: null
-  judge_values: [1, 0.7, 0.05]
+  judge_values: [1, 0.75, 0.5]
+  bayes_weaken: 0.8
+  bayes_rule_out: 0.7
+  link_computed_weaken: 0.9
+  link_computed_rule_out: 0.7
   rounds: 4
   bayes_settle_pool: 2
   bayes_pool_ratio: 0.25

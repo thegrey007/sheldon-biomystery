@@ -1,0 +1,15 @@
+# Config 108 with two changes at the ends of the loop: one direct solve runs before the first list and its answer
+# must be listed as a piece (contender_first_solve, with the first_solve list check), and the final step is told
+# which answer groups the tests left tied (two leaders within 1.5 x) and to decide those with its tools
+# (final_decides_ties).
+extends: 108_cl2_v5_judge_pool_haiku_cli.yaml
+
+tag: exp304
+notes: >-
+  CL-2 version 5 (config 108 with contender_first_solve, contender_checks first_solve / per_item / listed, and
+  final_decides_ties); claude-haiku-5-5 via claude-cli.
+
+params:
+  contender_first_solve: true
+  contender_checks: [first_solve, per_item, listed]
+  final_decides_ties: true

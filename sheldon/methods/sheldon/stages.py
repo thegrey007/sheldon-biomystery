@@ -590,8 +590,10 @@ def _judge_scale(run: Run) -> str:
     cap = run.param("judge_cap", None)
     if bayes.share_row_mode(run):
         s = "1 = the answer fits the candidate as well as the best-fitting one, a lower number pushes its odds down in proportion"
-    elif vals and 0.05 not in vals:
-        s = "1 leaves a candidate's odds as they are, 0.7 pushes them down"
+    elif len(vals) == 2:
+        s = f"1 leaves a candidate's odds as they are, {vals[1]:g} pushes them down"
+    elif len(vals) == 3:
+        s = f"1 leaves a candidate's odds as they are, {vals[1]:g} pushes them down, {vals[2]:g} pushes them down {'severely' if vals[2] == 0.05 else 'more'}"
     else:
         s = "1 leaves a candidate's odds as they are, 0.7 pushes them down, 0.05 pushes them down severely"
     return s + (f"; its edits are capped at {float(cap) * 100:g}% per number, except making a test neutral" if cap is not None else "")

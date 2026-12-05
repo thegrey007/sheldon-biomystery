@@ -15,10 +15,10 @@ You decide how much each test result should count for and against the candidates
 {% if mode == "row" %}
 - Ask what the answer, as the independent check confirmed it after re-running the test, really implies about each candidate.
   - For each candidate the row leaves at 1: is this answer what you would expect if that candidate were the answer? A candidate at 1 should be one the result fits well.
-  - For each candidate the row pushes down ({% if scale == 'three' %}0.7 or 0.05{% elif scale == 'two' %}0.7{% else %}below 1{% endif %}): if that candidate were the answer, would you be surprised that the test came out this way? Is this answer clearly less likely for it than for the candidates at 1? {% if scale == 'three' %}Push it down by how badly the result fits it: 0.7 where it fits only partly, 0.05 where it does not fit at all.{% elif scale == 'two' %}Push it down to 0.7 only where the result clearly fits it less well.{% else %}Its number should be lower the worse the result fits it.{% endif %}{{ '' }}
+  - For each candidate the row pushes down ({% if scale == 'three' %}{{ mid }} or {{ low }}{% elif scale == 'two' %}0.7{% else %}below 1{% endif %}): if that candidate were the answer, would you be surprised that the test came out this way? Is this answer clearly less likely for it than for the candidates at 1? {% if scale == 'three' %}Push it down by how badly the result fits it: {{ mid }} where it fits only partly, {{ low }} where it does not fit at all.{% elif scale == 'two' %}Push it down to 0.7 only where the result clearly fits it less well.{% else %}Its number should be lower the worse the result fits it.{% endif %}{{ '' }}
 - Watch for signs that the row, as written, is unreliable: a pattern that is common among other items, a result that holds for one part but not the whole, or a check that says the answer establishes something other than what the row assumes. If you see any of these, the row should not stand as it is. You can always:
   - make the test neutral by setting every candidate to 1: the test then does not count, and the chances stay the same; or
-  - edit the numbers, {% if scale == 'three' %}on the scale of 1, 0.7 and 0.05{% elif scale == 'two' %}using 1 and 0.7{% else %}between 1 and 0.05{% endif %}, so the row says what the answer, as checked, really implies.
+  - edit the numbers, {% if scale == 'three' %}on the scale of 1, {{ mid }} and {{ low }}{% elif scale == 'two' %}using 1 and 0.7{% else %}between 1 and 0.05{% endif %}, so the row says what the answer, as checked, really implies.
 {% else %}
 - Ask what the answer, as checked, really implies about each candidate. Would this answer be about as likely if a candidate the rules hit were the answer? Would it be about as likely if a candidate the rules favour were not?
 - A pattern that is common among other items, a result that holds for one part but not the whole, or a result that the check says does not establish what the rule assumes, should count less.
@@ -30,7 +30,7 @@ You decide how much each test result should count for and against the candidates
 {% else %}
 - For each test, keep the row (`verdict: keep`) if it fits the answer as checked, or edit it (`verdict: edit`) so it does. In an edited row, list in `row` every candidate whose number is not 1, with its number; every candidate you do not list gets 1.
 {% endif %}
-{% if scale == 'three' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down; 0.05 = push its odds down severely.
+{% if scale == 'three' %}- What the numbers mean: 1 = leave this candidate's odds as they are; {{ mid }} = push its odds down; {{ low }} = push its odds down {{ 'severely' if low == '0.05' else 'more' }}.
 {% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values.
 {% else %}- What the numbers mean: 1 = this answer fits the candidate as well as the best-fitting one; a lower number pushes its odds down in proportion (0.5 halves them against the candidates at 1).
 {% endif %}
