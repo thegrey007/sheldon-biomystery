@@ -322,6 +322,16 @@ def _need_tests(run: Any) -> Any:
                 return (f"every rule of test {i} removes or weakens {', '.join(sorted(always))}, so it goes whichever "
                         "way the answer comes out; that does not test it. Keep it in the rules where the answer "
                         "really counts against it.")
+        apart = [(g, a, b) for g, a, b in tied_leaders(run) if not any(
+            splits([(_ids(run, r.rule_out)[0], _ids(run, r.weaken)[0]) for r in t.rules if r.when.strip()], a, b)
+            for t in out.tests)]
+        if apart:
+            problem = soft("contrast", (
+                "no test sets apart " + "; ".join(f"[{a}] and [{b}] in `{g}`" for g, a, b in apart) + ". For each "
+                "pair, add a test with one rule that rules out the second piece, one that rules out the first, and "
+                "one for any other answer that removes neither."), pairs=[[g, a, b] for g, a, b in apart])
+            if problem:
+                return problem
         if score_tests.enabled(run) and not any(
                 str(getattr(t, "scores_group", "") or "").strip() or t.names_candidate.strip() for t in out.tests):
             problem = soft("no_score_tests", (
@@ -452,10 +462,63 @@ def _shared_leaders_line(found: list[tuple[str, str, list[str]]]) -> str:
             "every item alike.")
 
 
+def contrast_on(run: Any) -> bool:
+    """`contrast_tied_leaders` (needs `contender_update: bayes`): tied leaders get a test that sets them apart."""
+    return bool(run.param("contrast_tied_leaders", False)) and bayes.on(run)
+
+
+def tied_leaders(run: Any) -> list[tuple[str, str, str]]:
+    """`contrast_tied_leaders`, from round 2: per answer group (not a template item) whose two most likely live
+    named pieces are within `tie_ratio` (1.5) of each other, (group, first piece id, second piece id)."""
+    if not contrast_on(run) or int(run.round) < 2:
+        return []
+    s, ch, out = run.state, bayes.chances(run), []
+    items = {g for gs in s.templates.values() for g in gs}
+    ratio = float(run.param("tie_ratio", 1.5))
+    for g in s.groups:
+        if g in items:
+            continue
+        named = sorted((h for h in ct._live(run, g) if h.form != ct.NONE_FORM), key=lambda h: -ch.get(h.id, 0.0))
+        if len(named) >= 2 and ch.get(named[0].id, 0.0) < ratio * ch.get(named[1].id, 0.0):
+            out.append((g, named[0].id, named[1].id))
+    return out
+
+
+def _rank(rule_out: Any, weaken: Any, p: str) -> int:
+    return 0 if p in rule_out else 1 if p in weaken else 2
+
+
+def splits(rules: list[tuple[Any, Any]], a: str, b: str) -> bool:
+    """Whether rules, as (rule_out ids, weaken ids) pairs, include one outcome that puts `b` below `a` and
+    one that puts `a` below `b`."""
+    return (any(_rank(o, w, b) < _rank(o, w, a) for o, w in rules)
+            and any(_rank(o, w, a) < _rank(o, w, b) for o, w in rules))
+
+
+def _test_splits(t: Any, a: str, b: str) -> bool:
+    return bool(t.rules) and splits([(r["rule_out"], r["weaken"]) for r in t.rules], a, b)
+
+
+def _contrast_line(run: Any, pairs: list[tuple[str, str, str]]) -> str:
+    s = run.state
+    shown = "; ".join(f"in `{g}`, [{a}] {s.hypotheses[a].subject} and [{b}] {s.hypotheses[b].subject}"
+                      for g, a, b in pairs)
+    return ("The tests so far do not set these leading pieces apart: " + shown + ". For each pair, write at least "
+            "one test on a property of the data that comes out one way if the first piece is the answer and another "
+            "way if the second is: one rule for the answer the first piece predicts, which rules out the second; one "
+            "rule for the answer the second piece predicts, which rules out the first; and one rule for any other "
+            "answer, which removes neither. Where you can, measure the quantity the question asks for. Code runs the "
+            "best such test for each pair before the other tests.")
+
+
 def tests_step(run: Any) -> Any:
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
 
     s = run.state
+    pairs = tied_leaders(run)
+    if pairs:
+        run.ctx.trace.log("atomic_tests.tied_leaders", round=run.round,
+                          pairs=[{"group": g, "first": a, "second": b} for g, a, b in pairs])
     found = shared_leaders(run)
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
                pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
@@ -468,6 +531,7 @@ def tests_step(run: Any) -> Any:
                value_baseline=bool(run.param("score_value_baseline", False)),
                item_blind_keeps=bool(run.param("item_blind_keeps_scores", False)),
                shared_leaders=_shared_leaders_line(found) if found else "",
+               contrast=_contrast_line(run, pairs) if pairs else "",
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
     if found:
         run.ctx.trace.log("atomic_tests.shared_leaders", round=run.round,
@@ -672,6 +736,15 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
     value = bayes.edge_cut if edges(run) else bayes.info_gain
     gain = {t.id: score_tests.PRIORITY if score_tests.is_score(t) else value(run, t, sh, r) for t in pool}
     chosen: list[Any] = []
+    contrast = []
+    for g, a, b in tied_leaders(run):
+        best = max((t for t in pool if t not in chosen and _test_splits(t, a, b) and not clash(t, chosen)),
+                   key=lambda t: gain[t.id], default=None)
+        if best is not None and len(chosen) < k:
+            chosen.append(best)
+            contrast.append({"group": g, "first": a, "second": b, "test": best.id})
+    if contrast:
+        run.ctx.trace.log("atomic_tests.contrast_picked", round=run.round, picked=contrast)
     for t in sorted(pool, key=lambda t: -gain[t.id]):
         if len(chosen) >= k:
             break

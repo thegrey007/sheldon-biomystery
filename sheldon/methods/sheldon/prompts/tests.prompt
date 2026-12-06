@@ -71,6 +71,9 @@ You write the atomic tests that will tell the live pieces apart.
 - When the pieces are names whose fit to the data rests on what is known of each, and not on a value the data can compute for them, write a feature score test: in `markers`, give every live piece of the group the features it predicts in the data, about the same number for each (at least 3), spelled as the data would spell them. Choose features that are specific to that piece, not ones most of the pieces share. Write the features from what is known of each piece, before any result about them. The method says how a feature counts as shown (present, or raised against the rest of the data), and the score is the share of the piece's features that the data show, computed the same way for every piece.
 {% endif %}
 {% endif %}
+{% if contrast is defined and contrast %}
+- {{ contrast }}
+{% endif %}
 {% if presence %}
 - A test about whether things are present, absent or how often they occur lists those things in `presence_items`, spelled as the data would spell them. When none of them occurs anywhere in the data files, the test counts for nothing.
 {% endif %}

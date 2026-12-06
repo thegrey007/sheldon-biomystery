@@ -1,0 +1,13 @@
+# Config 109 with contrast_tied_leaders: from round 2, an answer group whose two most likely live pieces are within
+# tie_ratio of each other is named to the test writer, which must write a test with one rule that rules out each
+# piece and one that removes neither; a form with no such test is sent back once, and the picker runs the best such
+# test for each pair before the other tests. In the recorded tied end states a run made about 11 tests, of which
+# about 1 gave the two leaders different values.
+extends: 109_cl2_v5_solve_and_ties_haiku_cli.yaml
+
+tag: exp306
+notes: >-
+  CL-2 version 5 (config 109 with contrast_tied_leaders); claude-haiku-5-5 via claude-cli.
+
+params:
+  contrast_tied_leaders: true
