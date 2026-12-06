@@ -1,0 +1,16 @@
+# Config 112 (panel) with two switches of sheldon/methods/panel.py: `contract` (one call with no tools and no data
+# first writes how the question is to be read: unit of analysis, comparison, numerator and denominator, pooled or
+# per-unit values, filters, missing values, how common each candidate cause is; every analysis and the check follow
+# it) and `check_rivals` (the check takes every leading answer and every strongest rival as a candidate, sees the
+# reports in a task-seeded order, derives the answer itself first and decides by computation; no vote, no
+# first-analysis rule).
+extends: 112_panel_haiku_cli.yaml
+
+tag: exp308
+notes: >-
+  config 112 + contract (reading of the question written before the data) + check_rivals (rivals are candidates,
+  decision by computation under the reading, no vote).
+
+params:
+  contract: true
+  check_rivals: true

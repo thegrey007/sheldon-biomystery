@@ -1,5 +1,7 @@
 import asyncio
+from types import SimpleNamespace
 
+from sheldon.core.types import Usage
 from sheldon.methods import get
 from tests.test_analyst import _ctx, _Engine, _task
 
@@ -36,3 +38,44 @@ def test_all_empty_calls_end_with_a_short_answer_call():
     pred = asyncio.run(get("panel").run(_task(), _ctx(engine)))
     assert engine.calls[-1].tag == "answer_now"
     assert pred.answer == "GENE_C"
+
+
+class _ToolsEngine:
+    def __init__(self, texts):
+        self.texts, self.calls = list(texts), []
+
+    async def run(self, ctx, prompt, *, system=None, max_steps=None, tag=""):
+        self.calls.append(SimpleNamespace(prompt=prompt, tag=tag, tools=ctx.tools))
+        return SimpleNamespace(text=self.texts.pop(0), usage=Usage())
+
+
+def _ctx_with_tools(engine):
+    ctx = _ctx(engine)
+    ctx.tools = "probes"
+    return ctx
+
+
+def test_the_contract_call_has_no_tools_and_every_later_call_reads_it():
+    engine = _ToolsEngine(["Primary reading: per-sample mean", "R1\nA", "R2\nB", "R3\nA", "Checked\nA"])
+    pred = asyncio.run(get("panel", contract=True).run(_task(), _ctx_with_tools(engine)))
+    assert [c.tag for c in engine.calls] == ["contract", "analyse_1", "analyse_2", "analyse_3", "check"]
+    assert engine.calls[0].tools is None
+    assert all(c.tools == "probes" for c in engine.calls[1:])
+    assert all("Primary reading: per-sample mean" in c.prompt for c in engine.calls[1:4])
+    assert pred.answer == "A"
+
+
+def test_without_the_switches_there_is_no_contract_call_and_no_reading():
+    engine = _ToolsEngine(["R1\nA", "R2\nB", "R3\nA", "Checked\nA"])
+    asyncio.run(get("panel").run(_task(), _ctx_with_tools(engine)))
+    assert engine.calls[0].tag == "analyse_1"
+    assert "How to read the question" not in engine.calls[0].prompt
+
+
+def test_the_rival_check_sees_the_reading_and_every_report_and_no_first_analyst_rule():
+    engine = _ToolsEngine(["Primary reading: pooled", "R1\nA", "R2\nB", "R3\nC", "Checked\nB"])
+    asyncio.run(get("panel", contract=True, check_rivals=True).run(_task(), _ctx_with_tools(engine)))
+    check = engine.calls[-1].prompt
+    assert "Primary reading: pooled" in check and "strongest rival" in check
+    assert all(r in check for r in ("R1", "R2", "R3"))
+    assert "first analyst" not in check
