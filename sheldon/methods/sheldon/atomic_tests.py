@@ -27,10 +27,10 @@ from dataclasses import replace
 from typing import Any
 
 from sheldon.core.types import Usage
-from sheldon.methods.sheldon import bayes
+from sheldon.methods.sheldon import bayes, score_tests, test_log
 from sheldon.methods.sheldon import contenders as ct
-from sheldon.methods.sheldon import score_tests
 from sheldon.methods.sheldon.schemas import (
+    SUBMIT_RUNNER_SETUP,
     SUBMIT_TEST_ITEM_SCORES,
     SUBMIT_TEST_NAME,
     SUBMIT_TEST_RESULT,
@@ -52,7 +52,6 @@ from sheldon.methods.sheldon.schemas import (
     AtomicTestsOut,
     AtomicTestsScoredOut,
     RunnerSetupOut,
-    SUBMIT_RUNNER_SETUP,
     with_setup,
 )
 from sheldon.methods.stage import submit_tool
@@ -457,8 +456,14 @@ def tests_step(run: Any) -> Any:
 
     s = run.state
     found = shared_leaders(run)
+    logged = test_log.on(run)
+    log = test_log.text(run) if logged else ""
+    if logged:
+        test_log.save(run, log)
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
-               pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
+               pieces=s.render_pieces(compact=ct.item_templates_on(run), bare=True) if logged else ct.render_pieces(run),
+               tests="" if logged else s.render_atests(), observations="" if logged else s.render_observations(),
+               test_log=logged, log=log,
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
                presence=presence_gate(run), scores=score_tests.enabled(run), markers=score_tests.markers_on(run),
@@ -882,6 +887,8 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
     rule = f"Rule {fired['id']} ({fired['when']}) fired." if fired else \
         ("No rule fired." if t.status == "done" else "Unclear.")
     content = f"Test {t.id}: {t.question} Method: {t.method} Answer: {t.answer or '?'}. {rule} {out.finding.strip()}"
+    if test_log.on(run):
+        t.finding = out.finding.strip()
     sources = [x for x in out.sources if str(x).strip()] or [r.id for r in retrievals]
     found, _ = s.observe_all(content, "", sources, run.round, "test_run", verdicts)
     t.observation = found[0].id if found else ""

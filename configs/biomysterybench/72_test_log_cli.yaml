@@ -1,0 +1,17 @@
+# Config 70b (CLI, strict data guide) with three changes to the rounds:
+# - `test_log`: the test writer sees the task, the live pieces by name only and a plain log of the tests run
+#   (question, method, answer, what the runner found, recheck held yes/no), in place of the tests-already-run and
+#   observations blocks (no rules, ruled-out / weakened pieces, tiers, judge or chances). Saved as test_log.md.
+# - `bayes_robust_only`: only a robust result moves the chances or reaches the judge; fragile, artifact and
+#   unconfirmed results count for nothing (they stay in the log as "recheck held: no").
+# - 12 tests written, 8 run a round (70b: 9 / 5); $1.5 cap per task at list prices (70b's hb048 hit $1 in round 5).
+extends: 70b_data_guide_strict_cli.yaml
+
+tag: bmb-e-testlog-cli
+notes: "70b + test log for the writer + robust-only updates + 8 of 12 tests a round; 5 rounds, $1.5 cap at list prices."
+max_usd: 1.5
+params:
+  test_log: true
+  bayes_robust_only: true
+  n_tests: 12
+  contender_k: 8

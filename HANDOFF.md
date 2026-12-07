@@ -13,6 +13,18 @@ New chat: read this file first, then `CLAUDE.md` (every switch and config, throu
 - **Git:** this folder is a git repo (branch `candidate-analysis-batch`, remote `cs224v` = github.com/thegrey007/sheldon-biomystery). Commit/push only when asked. Don't merge Mete's commit (`dcd42c1` / `5ca6e53` on `cs224v/main`, unrelated history, Claude-CLI engine); the user said leave it.
 - Models: Haiku 5.5 for every stage (the user declined Opus for the judge/writer on cost). Judge on the benchmark side: Opus 5.5.
 
+## 2026-12-06: data guide runs, config 72 built
+- **Data guide** (`data_guide`, `data_guide_no_answer`; CLAUDE.md has the details), all through the Claude Code CLI on the subscription, 6 tasks:
+  - run 70 (`bmb-e-guide-cli__253c01fcc9`): stopped in round 1, two of its first three guides stated a guess; no answers.
+  - 70b (`bmb-e-guide-strict-cli__5692149b5c`): 1/6 (hb041), $4.17 list price. 62a (API) was 3/6. Guides clean; runner re-reads (ls/head/wc) fell from ~35% to ~0-23%. The two lost tasks (recx4, recsvh) were lost at finalize on near-flat chances; route (CLI vs API) is a confound.
+  - 71 (`bmb-e-guide-until10-cli__9a0f085030`, `until_live: 10`): 1/6, $23.81. The user dropped this direction.
+  - Page: Results 4 tab of the contender loop design artifact (62a / 70b / 71 as an arm × task grid); `analysis/data_guide/compare.py` makes the per-task guide table.
+- **Findings behind config 72** (62a and the 60a-71 runs):
+  - the writer is 36% of 62a's cost and 65% of 70b's; 85% of its prompt is the Observations block, half of it verdict lines;
+  - fragile tests count whenever their reruns agree (269 counted); per test they move the right answer at random (16 up / 14 down / 42 flat), and a replay without them changes no run's right/wrong result.
+- **Config 72** (`72_test_log_cli.yaml`, built, tested offline, not run): 70b + `test_log` + `bayes_robust_only` + 12 written / 8 run, $1.5 per task. Expected about $3-3.5 list price for the 6 tasks. Ask before launching.
+- Tests: 752 passed, 7 skipped on the Mac; 759 passed in the egress container. Nothing committed.
+
 ## Latest (2026-12-05): Mete's Claude CLI work merged, 61 / 62a / 62b frozen
 - **Merged** Mete's two commits on `cs224v/candidate-analysis-batch` (`3ab9297` Claude CLI engine/provider, plan gate, spend ledger, per-task egress proxy, about 60 new contender switches; `1735489` BIOMYSTERY.md, Docker) by fast-forward; not committed on top yet.
 - **The user's rule:** keep his switches, but 61 / 62a / 62b must send exactly what they sent when they ran. "Run 62a" means that exact pipeline.
