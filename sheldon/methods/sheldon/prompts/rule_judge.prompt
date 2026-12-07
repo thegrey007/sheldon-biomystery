@@ -6,7 +6,7 @@ You decide how much each test result should count for and against the candidates
 {% if mode == "row" %}
 - Each test was written before it ran, with rules for each answer it could give. Now that it has run, only the answer that came up matters: {% if scale == 'free' %}you are given a row computed from the test's rules for every answer: each candidate's number says how well the answer that came up fits it compared with the best-fitting candidate (1), and it multiplies the candidate's odds.{% else %}you are given that answer's row, a number for every candidate, which multiplies the candidate's odds.{% endif %}{{ '' }}
 {% else %}
-- Each test was written before it ran, with rules: for each answer it could give, which candidates that answer rules out and which it weakens. A candidate an answer keeps where another answer would have hit it gains from that answer.
+- Each test was written before it ran, with rules: for each answer it could give, which candidates that answer rules out and which it weakens{% if raises is defined and raises %}, and which it raises (the answer fits them better than most others){% endif %}. A candidate an answer keeps where another answer would have hit it gains from that answer.
 {% endif %}
 - Each test has now run. An independent check, which did not know the candidates, re-examined the answer: the statement that held, what it does not establish, how common the pattern is among other items, its weak point if any, and how many reruns of the method gave the same answer.
 - You are not told which candidate is leading. Judge each test on its own.
@@ -16,9 +16,12 @@ You decide how much each test result should count for and against the candidates
 - Ask what the answer, as the independent check confirmed it after re-running the test, really implies about each candidate.
   - For each candidate the row leaves at 1: is this answer what you would expect if that candidate were the answer? A candidate at 1 should be one the result fits well.
   - For each candidate the row pushes down ({% if scale == 'three' %}{{ mid }} or {{ low }}{% elif scale == 'two' %}0.7{% else %}below 1{% endif %}): if that candidate were the answer, would you be surprised that the test came out this way? Is this answer clearly less likely for it than for the candidates at 1? {% if scale == 'three' %}Push it down by how badly the result fits it: {{ mid }} where it fits only partly, {{ low }} where it does not fit at all.{% elif scale == 'two' %}Push it down to 0.7 only where the result clearly fits it less well.{% else %}Its number should be lower the worse the result fits it.{% endif %}{{ '' }}
+{% if raise_value is defined and raise_value %}
+  - For each candidate the row raises ({{ raise_value }}): is this answer what you would expect if that candidate were the answer, and unusual for most of the others? If not, set it to 1 or lower.
+{% endif %}
 - Watch for signs that the row, as written, is unreliable: a pattern that is common among other items, a result that holds for one part but not the whole, or a check that says the answer establishes something other than what the row assumes. If you see any of these, the row should not stand as it is. You can always:
   - make the test neutral by setting every candidate to 1: the test then does not count, and the chances stay the same; or
-  - edit the numbers, {% if scale == 'three' %}on the scale of 1, {{ mid }} and {{ low }}{% elif scale == 'two' %}using 1 and 0.7{% else %}between 1 and 0.05{% endif %}, so the row says what the answer, as checked, really implies.
+  - edit the numbers, {% if scale == 'three' %}on the scale of 1, {{ mid }} and {{ low }}{% elif scale == 'two' %}using 1 and 0.7{% else %}between 1 and 0.05{% endif %}{% if raise_value is defined and raise_value %}, or {{ raise_value }} to raise a candidate{% endif %}, so the row says what the answer, as checked, really implies.
 {% else %}
 - Ask what the answer, as checked, really implies about each candidate. Would this answer be about as likely if a candidate the rules hit were the answer? Would it be about as likely if a candidate the rules favour were not?
 - A pattern that is common among other items, a result that holds for one part but not the whole, or a result that the check says does not establish what the rule assumes, should count less.
@@ -31,10 +34,15 @@ You decide how much each test result should count for and against the candidates
 - For each test, keep the row (`verdict: keep`) if it fits the answer as checked, or edit it (`verdict: edit`) so it does. In an edited row, list in `row` every candidate whose number is not 1, with its number; every candidate you do not list gets 1.
 {% endif %}
 {% if scale == 'three' %}- What the numbers mean: 1 = leave this candidate's odds as they are; {{ mid }} = push its odds down; {{ low }} = push its odds down {{ 'severely' if low == '0.05' else 'more' }}.
-{% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values.
+{% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values{% if raise_value is defined and raise_value %} except {{ raise_value }}, below{% endif %}.
 {% else %}- What the numbers mean: 1 = this answer fits the candidate as well as the best-fitting one; a lower number pushes its odds down in proportion (0.5 halves them against the candidates at 1).
 {% endif %}
+{% if raise_value is defined and raise_value %}
+- {{ raise_value }} = this answer fits the candidate better than most of the others: you would expect it if that candidate were the answer, and it would be unusual for most others. It raises the candidate's odds.
+- To say the answer favours a candidate, set it to {{ raise_value }}, or leave it at 1 and push the others down. Only the ratios between candidates matter, because the odds are rescaled afterwards.
+{% else %}
 - To say the answer favours a candidate, leave that candidate at 1 and push the others down. You cannot push a candidate up: only the ratios between candidates matter, because the odds are rescaled afterwards.
+{% endif %}
 {% if cap %}
 - Edit conservatively. Each number you write can move at most {{ cap }} from the number in the row you were given; a larger change is cut back to that limit. Setting every candidate to 1 (neutral) is not limited. If you believe the row points the wrong way, flip it only cautiously and only with a clear quoted reason: within the limit, raise the candidates it pushed down and lower the ones it left at 1.
 {% endif %}{% if cap %}
@@ -44,7 +52,7 @@ You decide how much each test result should count for and against the candidates
 {% endif %}
 - In `reasoning`, write for each test, in a few sentences, what its answer as checked implies for the candidates and why you kept or edited the row.
 {% elif mode == "rewrite" %}
-- For each test, write its rules again, every rule by its id with its condition unchanged, so they say what each answer really implies: which candidates it rules out (`rule_out`) and which it counts against (`weaken`), by id. You may move a candidate to another answer's rule, drop it from a rule, or add it. Where the rules already say what the answer implies, copy them unchanged and leave `quote` and `because` empty.
+- For each test, write its rules again, every rule by its id with its condition unchanged, so they say what each answer really implies: which candidates it rules out (`rule_out`) and which it counts against (`weaken`), by id. You may move a candidate to another answer's rule, drop it from a rule, or add it.{% if raises is defined and raises %} A raised candidate you do not put in `rule_out` or `weaken` stays raised.{% endif %} Where the rules already say what the answer implies, copy them unchanged and leave `quote` and `because` empty.
 {% else %}
 - For each test, set how much its answer counts for the candidates it favours (`for_side`) and against the candidates it rules out or weakens (`against_side`): full (as the rules say), half, or none. You cannot make a side count more than the rules say.
 - Compare what the checked answer indicates with what its rules would do. The rules do not fit the test when the two point different ways: the check shows the answer means something other than what the rules assumed, so applying the rules would move the candidates one way while the answer, as checked, points the other way or toward no candidate at all. Then set both sides to none, so the test changes nothing, and say in `because` what the answer indicates and which way the rules would have moved the candidates.
@@ -77,12 +85,12 @@ You decide how much each test result should count for and against the candidates
 {% if table %}
 - The table it was computed from:
 {% for r in t.rules %}
-  - {{ r.id }} (when {{ r.when }}): rules out {{ r.rule_out }}; weakens {{ r.weaken }}
+  - {{ r.id }} (when {{ r.when }}): rules out {{ r.rule_out }}; weakens {{ r.weaken }}{% if raises is defined and raises %}; raises {{ r.raises }}{% endif %}{{ '' }}
 {% endfor %}
 {% endif %}{% else %}
 - Rules:
 {% for r in t.rules %}
-  - {{ r.id }} (when {{ r.when }}): rules out {{ r.rule_out }}; weakens {{ r.weaken }}
+  - {{ r.id }} (when {{ r.when }}): rules out {{ r.rule_out }}; weakens {{ r.weaken }}{% if raises is defined and raises %}; raises {{ r.raises }}{% endif %}{{ '' }}
 {% endfor %}
 {% endif %}
 - Check: {{ t.tier }}. Statement that held: {{ t.statement }}

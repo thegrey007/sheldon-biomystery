@@ -21,6 +21,8 @@ count less than independent ones would. `bayes_prune` > 0 removes a piece whose 
 holds that chance and is not "none of these". `pick_score: info` picks the tests with the largest
 expected information gain. `contender_widen: bayes` reopens a group whose "none of these" holds
 `bayes_widen_at` or more; its list then restarts at equal chances (`State.restart`).
+`rule_raise` adds a third level to a rule: its `raise` pieces, the ones its answer fits better than most
+others, weigh `bayes_raise` (1.5) where a kept piece weighs 1, in the table and in the row.
 
 No prompt text here gives a worked example from any domain.
 """
@@ -40,6 +42,21 @@ def on(run: Any) -> bool:
 
 def _weights(run: Any) -> tuple[float, float]:
     return float(run.param("bayes_weaken", 0.35)), float(run.param("bayes_rule_out", 0.05))
+
+
+def raise_on(run: Any) -> bool:
+    """`rule_raise: true`: a rule may also list `raise`, the pieces its answer fits better than most others."""
+    return bool(run.param("rule_raise", False))
+
+
+def raise_weight(run: Any) -> float:
+    """A raised piece's weight: `bayes_raise` (1.5) under `rule_raise`, else 1 (a raise counts as a keep)."""
+    return float(run.param("bayes_raise", 1.5)) if raise_on(run) else 1.0
+
+
+def raised(rule: dict[str, Any] | None) -> list[str]:
+    """The rule's `raise` ids; a rule stored without the key raises nothing."""
+    return list((rule or {}).get("raise") or [])
 
 
 def links_on(run: Any) -> bool:
@@ -87,17 +104,29 @@ def test_weights(run: Any, t: Any) -> tuple[float, float, float]:
     return max(wk, floor), max(wo, floor), floor
 
 
-def likelihood(t: Any, p: str, wk: float, wo: float) -> dict[str, float]:
+def test_raise(run: Any, t: Any) -> float:
+    """The raise weight for test `t`: 1 when `rule_raise` is off or the test is neutral (floor 1, `test_weights`)."""
+    if not raise_on(run):
+        return 1.0
+    return 1.0 if test_weights(run, t)[2] >= 1.0 else raise_weight(run)
+
+
+def _rule_weight(r: dict[str, Any], p: str, wk: float, wo: float, wr: float) -> float:
+    """p's weight in rule r: rule out wo, weaken wk, raise wr, keep 1."""
+    return wo if p in r["rule_out"] else wk if p in r["weaken"] else wr if p in raised(r) else 1.0
+
+
+def likelihood(t: Any, p: str, wk: float, wo: float, wr: float = 1.0) -> dict[str, float]:
     """L(outcome | p) for each rule of `t`: the rule's weight for `p` over the sum of its weights."""
-    w = {r["id"]: wo if p in r["rule_out"] else wk if p in r["weaken"] else 1.0 for r in t.rules}
+    w = {r["id"]: _rule_weight(r, p, wk, wo, wr) for r in t.rules}
     tot = sum(w.values()) or 1.0
     return {k: v / tot for k, v in w.items()}
 
 
-def blended(t: Any, p: str, r: float, wk: float, wo: float) -> dict[str, float]:
+def blended(t: Any, p: str, r: float, wk: float, wo: float, wr: float = 1.0) -> dict[str, float]:
     """L'(outcome | p) = r * L + (1 - r) / K."""
     k = len(t.rules) or 1
-    return {o: r * v + (1 - r) / k for o, v in likelihood(t, p, wk, wo).items()}
+    return {o: r * v + (1 - r) / k for o, v in likelihood(t, p, wk, wo, wr).items()}
 
 
 def reliability_of(share: float, k: int) -> float:
@@ -112,12 +141,12 @@ def rules_of(t: Any) -> list[dict[str, Any]]:
     return t.judged_rules or t.rules
 
 
-def effective_log(t: Any, p: str, wk: float, wo: float) -> float:
+def effective_log(t: Any, p: str, wk: float, wo: float, wr: float = 1.0) -> float:
     """log L'(fired | p) for the update: the judged rules if any; under `rule_judge: dials` each
     candidate's push away from no information (1/K) times the dial of its side."""
     view = t if not t.judged_rules else _View(t)
     k = len(view.rules) or 1
-    lp = math.log(blended(view, p, t.reliability, wk, wo)[t.fired])
+    lp = math.log(blended(view, p, t.reliability, wk, wo, wr)[t.fired])
     delta = lp - math.log(1 / k)
     dial = t.dial_for if delta > 0 else t.dial_against
     return math.log(1 / k) + dial * delta
@@ -138,9 +167,9 @@ def share_row_mode(run: Any) -> bool:
     return str(run.param("bayes_score", "share")) == "share_row"
 
 
-def share_row(t: Any, live: list[str], wk: float, wo: float) -> tuple[dict[str, float], float]:
+def share_row(t: Any, live: list[str], wk: float, wo: float, wr: float = 1.0) -> tuple[dict[str, float], float]:
     """The table's row for the answer that came up: each candidate's share over the max share, and the max."""
-    ls = {p: likelihood(t, p, wk, wo)[t.fired] for p in live}
+    ls = {p: likelihood(t, p, wk, wo, wr)[t.fired] for p in live}
     top = max(ls.values()) if ls else 1.0
     return ({p: (v / top if top > 0 else 1.0) for p, v in ls.items()}, top)
 
@@ -148,48 +177,51 @@ def share_row(t: Any, live: list[str], wk: float, wo: float) -> tuple[dict[str, 
 def given_row(run: Any, t: Any, live: list[str]) -> dict[str, float]:
     """The row the judge is shown: the table-derived row under share_row, else the writer's row."""
     wk, wo = _weights(run)
-    return share_row(t, live, wk, wo)[0] if share_row_mode(run) else writer_row(t, live, wk, wo)
+    wr = test_raise(run, t)
+    return share_row(t, live, wk, wo, wr)[0] if share_row_mode(run) else writer_row(t, live, wk, wo, wr)
 
 
-def share_row_logs(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float]:
+def share_row_logs(t: Any, live: list[str], wk: float, wo: float, wr: float = 1.0) -> dict[str, float]:
     """log L' per candidate under share_row: r * w * top + (1 - r) / K, with w the judge's row if it
     edited one, else the table's row (so a kept row scores exactly like `share`)."""
-    row, top = share_row(t, live, wk, wo)
+    row, top = share_row(t, live, wk, wo, wr)
     k, r = len(t.rules) or 1, t.reliability
     return {p: math.log(r * (t.judged_row.get(p, 1.0) if t.judged_row else row[p]) * top + (1 - r) / k)
             for p in live}
 
 
-def snap(w: float) -> float:
-    """A judged row number, snapped to 1 / 0.7 / 0.05 (0 reads as 0.05)."""
-    return min(ROW_VALUES, key=lambda v: abs(v - max(float(w), 0.05)))
+def snap(w: float, wr: float = 1.0) -> float:
+    """A judged row number, snapped to 1 / 0.7 / 0.05 (0 reads as 0.05), or to the raise weight `wr` when it is
+    not 1 (`rule_raise`)."""
+    values = ROW_VALUES + ((wr,) if wr != 1.0 else ())
+    return min(values, key=lambda v: abs(v - max(float(w), 0.05)))
 
 
-def row_weight(t: Any, p: str, wk: float, wo: float) -> float:
+def row_weight(t: Any, p: str, wk: float, wo: float, wr: float = 1.0) -> float:
     """Candidate p's number in the row of the answer that came up: the judge's edited row if any
-    (an unlisted candidate is 1), else the writer's rule (keep 1, weaken wk, rule out wo)."""
+    (an unlisted candidate is 1), else the writer's rule (keep 1, weaken wk, rule out wo, raise wr)."""
     if t.judged_row:
         return t.judged_row.get(p, 1.0)
     rule = next((r for r in t.rules if r["id"] == t.fired), None)
     if rule is None:
         return 1.0
-    return wo if p in rule["rule_out"] else wk if p in rule["weaken"] else 1.0
+    return _rule_weight(rule, p, wk, wo, wr)
 
 
-def writer_row(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float]:
+def writer_row(t: Any, live: list[str], wk: float, wo: float, wr: float = 1.0) -> dict[str, float]:
     rule = next((r for r in t.rules if r["id"] == t.fired), None)
-    return {p: (wo if rule and p in rule["rule_out"] else wk if rule and p in rule["weaken"] else 1.0) for p in live}
+    return {p: (_rule_weight(rule, p, wk, wo, wr) if rule else 1.0) for p in live}
 
 
-def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0) -> float:
+def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0, wr: float = 1.0) -> float:
     """log of r * w + (1 - r): the row number softened by the reruns' reliability; w is at least `floor`."""
     r = t.reliability
-    return math.log(r * max(row_weight(t, p, wk, wo), floor) + (1 - r))
+    return math.log(r * max(row_weight(t, p, wk, wo, wr), floor) + (1 - r))
 
 
 def covered(t: Any) -> set[str]:
     """The pieces some rule of `t` (or the judge's row) names: the ones the test says something about."""
-    out = {p for r in t.rules for p in list(r.get("rule_out", [])) + list(r.get("weaken", []))}
+    out = {p for r in t.rules for p in list(r.get("rule_out", [])) + list(r.get("weaken", [])) + raised(r)}
     return out | {p for p, w in (t.judged_row or {}).items() if w != 1.0}
 
 
@@ -197,7 +229,8 @@ def row_logs(run: Any, t: Any, live: list[str], wk: float, wo: float, floor: flo
     """`row_log` for every live piece. Under `row_uncovered: median` a piece that no rule of the test names
     (written before it was listed, while it was dormant, or left out) gets the median number of the pieces
     the test names, so the test moves it as a typical named piece and not as one it fits best."""
-    out = {p: row_log(t, p, wk, wo, floor) for p in live}
+    wr = test_raise(run, t)
+    out = {p: row_log(t, p, wk, wo, floor, wr) for p in live}
     if str(run.param("row_uncovered", "keep")) != "median":
         return out
     named = covered(t)
@@ -256,7 +289,7 @@ def chances(run: Any) -> dict[str, float]:
             if not ts:
                 continue
             if share_row_mode(run):
-                logs = [share_row_logs(t, live, wk, wo) for t in ts]
+                logs = [share_row_logs(t, live, wk, wo, test_raise(run, t)) for t in ts]
                 for p in live:
                     logp[p] += sum(lg[p] for lg in logs) / len(ts)
                 continue
@@ -271,7 +304,7 @@ def chances(run: Any) -> dict[str, float]:
                     logp[p] += sum(lg[p] for lg in logs) / len(ts)
                 continue
             for p in live:
-                logp[p] += sum(effective_log(t, p, wk, wo) for t in ts) / len(ts)
+                logp[p] += sum(effective_log(t, p, wk, wo, test_raise(run, t)) for t in ts) / len(ts)
         if run.param("score_tests", False):
             from sheldon.methods.sheldon import score_tests  # noqa: PLC0415
 
@@ -435,6 +468,7 @@ def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
     wk, wo = test_weights(run, t)[:2]
+    wr = test_raise(run, t)
     gain = 0.0
     for g in at._groups_of(run, t):
         live = [h.id for h in ct._live(run, g)]
@@ -442,7 +476,7 @@ def info_gain(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
         if not live or tot <= 0:
             continue
         pi = {p: ch.get(p, 0.0) / tot for p in live}
-        lk = {p: blended(t, p, r, wk, wo) for p in live}
+        lk = {p: blended(t, p, r, wk, wo, wr) for p in live}
         after = 0.0
         for rule in t.rules:
             o = rule["id"]
@@ -461,6 +495,7 @@ def edge_cut(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
     wk, wo = test_weights(run, t)[:2]
+    wr = test_raise(run, t)
     at_lead = float(run.param("edges_leader_at", 0.35))
     cut = 0.0
     for g in at._groups_of(run, t):
@@ -469,7 +504,7 @@ def edge_cut(run: Any, t: Any, ch: dict[str, float], r: float) -> float:
         if len(live) < 2 or tot <= 0:
             continue
         pi = {p: ch.get(p, 0.0) / tot for p in live}
-        lk = {p: blended(t, p, r, wk, wo) for p in live}
+        lk = {p: blended(t, p, r, wk, wo, wr) for p in live}
         lead = max(live, key=lambda p: pi[p])
 
         def apart(a: str, b: str) -> float:

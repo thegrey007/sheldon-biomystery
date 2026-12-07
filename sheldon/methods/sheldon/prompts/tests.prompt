@@ -14,10 +14,13 @@ You write the atomic tests that will tell the live pieces apart.
 - Decision rules on that answer, in `rules`. Each rule has a condition in `when`: yes, no, or one named outcome, and says which pieces that answer removes (`rule_out`) and which it counts against (`weaken`), by id. `then` may say what to test next if that answer comes out.
 {% endif %}
 {% if rows %}
-  - Each rule is read on its own, only when its answer comes up. Every piece then gets one of three outcomes:
+  - Each rule is read on its own, only when its answer comes up. Every piece then gets one of {% if raise_value is defined and raise_value %}four{% else %}three{% endif %} outcomes:
     - not named: this answer fits the piece well, so it could still be the answer. It stays as it is (1).
     - weaken: this answer fits the piece only partly, so it is now less likely to be the answer (0.7).
     - rule_out: this answer would surprise you if this piece were the answer, so it is now pretty much ruled out (0.05).{% if rows == "conservative" %} Use it sparingly: only where this answer would be impossible for the piece, not merely unusual.{% endif %}{{ '' }}
+{% if raise_value is defined and raise_value %}
+    - raise: this answer fits the piece better than most of the other pieces: you would expect it if this piece were the answer, and it would be unusual for most others. It is now more likely to be the answer ({{ raise_value }}).
+{% endif %}
   - Weakening some pieces automatically strengthens the rest: the chances are rescaled to add up to one, so the pieces you leave as they are gain.
 {% if rows == "conservative" %}
   - Update conservatively. In each rule, name a piece only where this answer clearly bears on it. Leave every piece the test says nothing about as it is (not named).
@@ -29,6 +32,9 @@ You write the atomic tests that will tell the live pieces apart.
   - rule_out: if this piece were the answer, this answer would surprise you. A robust answer removes it at once.
   - weaken: the answer is unusual for this piece but would not surprise you. Two such robust answers from different tests remove it.
   - A piece a rule does not name is kept by that rule.
+{% if raise_value is defined and raise_value %}
+  - raise: this answer fits the piece better than most of the other pieces: you would expect it if this piece were the answer, and it would be unusual for most others. The piece gains when this answer comes up.
+{% endif %}
 {% endif %}
 {% if all_kinds %}
 - The conditions cover every answer the test could give and do not overlap. Write them about the answer alone: the person who runs the test sees the conditions but not the pieces, so a condition must not name a piece.

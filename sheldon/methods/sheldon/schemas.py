@@ -730,3 +730,35 @@ SUBMIT_TEST_SCORE_ROWS = submit_tool("submit_test_result", "Submit the test's sc
                                      AtomicScoreRowsResultOut)
 SUBMIT_TEST_ITEM_SCORES = submit_tool("submit_test_result", "Submit the test's item scores. Call once, at the end.",
                                       AtomicItemScoreResultOut)
+
+
+RAISE_DESCRIPTION = ("Ids of the pieces this answer fits better than most of the other pieces: you would expect this "
+                     "answer if one of them were the answer, and it would be unusual for most others")
+
+#: `rule_raise`: a rule draft with a `raise` list ("raise" is a Python keyword, so the field is made by name).
+RuleDraftRaise = create_model("RuleDraftRaise", __base__=RuleDraft, __doc__=None,
+                              **{"raise": (list[str], Field(default_factory=list, description=RAISE_DESCRIPTION))})
+
+_RAISED: dict[type[BaseModel], type[BaseModel]] = {}
+
+
+def with_raise(model: type[BaseModel]) -> type[BaseModel]:
+    """`rule_raise`: the tests form `model` (a `tests` list of drafts with `rules`) whose rules carry `raise`.
+    One class per form, so the tool schema is the same on every call."""
+    if model in _RAISED:
+        return _RAISED[model]
+    from typing import get_args  # noqa: PLC0415
+
+    (draft,) = get_args(model.model_fields["tests"].annotation)
+    raised_draft = create_model(f"{draft.__name__}Raise", __base__=draft, __doc__=draft.__doc__,
+                                rules=(list[RuleDraftRaise], Field(default_factory=list)))
+    out = create_model(f"{model.__name__}Raise", __base__=model, __doc__=model.__doc__,
+                       tests=(list[raised_draft], Field(default_factory=list)))
+    _RAISED[model] = out
+    return out
+
+
+def raised_ids(rule: Any) -> list[str]:
+    """The `raise` ids of a rule draft or a stored rule dict; empty when it has none."""
+    got = rule.get("raise") if isinstance(rule, dict) else getattr(rule, "raise", None)
+    return list(got or [])

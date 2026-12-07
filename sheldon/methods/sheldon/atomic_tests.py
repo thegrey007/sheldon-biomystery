@@ -15,6 +15,10 @@ One run of one measurement is one test, so its whole answer is used: a test that
 tops a ranking removes every other piece at once, where yes/no claims about each piece shared one
 test and only one could be run.
 
+`rule_raise` (with `contender_update: bayes`): a rule may also list `raise`, the pieces its answer fits better
+than most others; the chances read them (`bayes`), the form checks count a raise as a move, and the strike paths
+(`whittle` without bayes, `net_strikes`, `corroborated`, `weigh`) and the removal picker read a raise as a keep.
+
 No prompt text here gives a worked example from any domain.
 """
 
@@ -53,6 +57,8 @@ from sheldon.methods.sheldon.schemas import (
     AtomicTestsScoredOut,
     RunnerSetupOut,
     SUBMIT_RUNNER_SETUP,
+    raised_ids,
+    with_raise,
     with_setup,
 )
 from sheldon.methods.stage import submit_tool
@@ -103,7 +109,7 @@ def groups_of(run: Any, t: Any) -> set[str]:
     hyps = run.state.hypotheses
     out: set[str] = set()
     for r in getattr(t, "rules", None) or []:
-        for key in ("rule_out", "weaken"):
+        for key in ("rule_out", "weaken", "raise"):
             ids = r.get(key) if isinstance(r, dict) else getattr(r, key, None)
             out.update(hyps[p].group for p in ids or [] if p in hyps and hyps[p].group)
     return out
@@ -192,10 +198,10 @@ def which_rules(run: Any, group: str, grade: str) -> list[dict[str, Any]]:
         hit = [x for x in every if x != p]
         rules.append({"id": f"r{i}", "when": f"the answer is {run.state.hypotheses[p].subject}",
                       "rule_out": hit if key == "rule_out" else [], "weaken": hit if key == "weaken" else [],
-                      "then": "", "match": p})
+                      "raise": [], "then": "", "match": p})
     off = [] if guidance(run) else named
     rules.append({"id": f"r{len(named) + 1}", "when": NOT_LISTED, "rule_out": off if key == "rule_out" else [],
-                  "weaken": off if key == "weaken" else [], "then": "", "match": ""})
+                  "weaken": off if key == "weaken" else [], "raise": [], "then": "", "match": ""})
     return rules
 
 
@@ -240,6 +246,9 @@ def _need_tests(run: Any) -> Any:
             return None
         sent.add(key)
         return problem
+
+    lifts = bayes.raise_on(run)
+    moves = "removes, weakens or raises" if lifts else "removes or weakens"
 
     def need(out: Any) -> str | None:
         seen_q, seen_m = {}, {}
@@ -303,27 +312,35 @@ def _need_tests(run: Any) -> Any:
             if len([r for r in t.rules if r.when.strip()]) < 2:
                 return (f"test {i} has fewer than two rules. Write a condition for each answer it could give, and "
                         "what each answer removes or weakens.")
-            sets = []
+            sets, ups = [], []
             for j, r in enumerate(t.rules, 1):
                 out_ids, bad1 = _ids(run, r.rule_out)
                 weak_ids, bad2 = _ids(run, r.weaken)
-                if bad1 or bad2:
-                    return (f"rule {j} of test {i} names {', '.join(bad1 + bad2)}, which are not live pieces. Name "
-                            "live pieces by id.")
+                up_ids, bad3 = _ids(run, raised_ids(r)) if lifts else ([], [])
+                if bad1 or bad2 or bad3:
+                    return (f"rule {j} of test {i} names {', '.join(bad1 + bad2 + bad3)}, which are not live pieces. "
+                            "Name live pieces by id.")
                 sets.append(set(out_ids) | set(weak_ids))
-                covered |= set(out_ids) | set(weak_ids)
+                ups.append(set(up_ids))
+                covered |= set(out_ids) | set(weak_ids) | set(up_ids)
                 levels |= ({"strong"} if out_ids else set()) | ({"lean"} if weak_ids else set())
                 text = ct._norm(r.when)
                 naming += [h.subject for k, h in subjects.items() if re.search(rf"\b{re.escape(k)}\b", text)]
-            if not any(sets):
-                return f"no rule of test {i} removes or weakens any piece, so its answer changes nothing. Replace it."
+            if not any(sets) and not any(ups):
+                return f"no rule of test {i} {moves} any piece, so its answer changes nothing. Replace it."
             always = set.intersection(*sets) if sets else set()
             if always:
                 return (f"every rule of test {i} removes or weakens {', '.join(sorted(always))}, so it goes whichever "
                         "way the answer comes out; that does not test it. Keep it in the rules where the answer "
                         "really counts against it.")
+            lifted = set.intersection(*ups) if ups else set()
+            if lifted:
+                return (f"every rule of test {i} raises {', '.join(sorted(lifted))}, so it gains whichever way the "
+                        "answer comes out; that does not test it. Raise it only in the rules whose answer fits it "
+                        "better than most other pieces.")
         apart = [(g, a, b) for g, a, b in tied_leaders(run) if not any(
-            splits([(_ids(run, r.rule_out)[0], _ids(run, r.weaken)[0]) for r in t.rules if r.when.strip()], a, b)
+            splits([(_ids(run, r.rule_out)[0], _ids(run, r.weaken)[0], _ids(run, raised_ids(r))[0] if lifts else [])
+                    for r in t.rules if r.when.strip()], a, b)
             for t in out.tests)]
         if apart:
             problem = soft("contrast", (
@@ -384,9 +401,10 @@ def _need_tests(run: Any) -> Any:
         bare = [h.id for h in ct._live(run) if h.form != ct.NONE_FORM and h.id not in covered]
         if bare:
             problem = soft("uncovered", (
-                f"no test removes or weakens {', '.join(bare)}, so this round cannot touch "
-                f"{'it' if len(bare) == 1 else 'them'}. Add or change tests so every live piece is removed or "
-                "weakened by some rule, then submit again."), pieces=bare)
+                f"no test {moves} {', '.join(bare)}, so this round cannot touch "
+                f"{'it' if len(bare) == 1 else 'them'}. Add or change tests so every live piece is "
+                f"{'removed, weakened or raised' if lifts else 'removed or weakened'} by some rule, then submit "
+                "again."), pieces=bare)
             if problem:
                 return problem
         return None
@@ -484,19 +502,20 @@ def tied_leaders(run: Any) -> list[tuple[str, str, str]]:
     return out
 
 
-def _rank(rule_out: Any, weaken: Any, p: str) -> int:
-    return 0 if p in rule_out else 1 if p in weaken else 2
+def _rank(rule_out: Any, weaken: Any, p: str, up: Any = ()) -> int:
+    return 0 if p in rule_out else 1 if p in weaken else 3 if p in up else 2
 
 
-def splits(rules: list[tuple[Any, Any]], a: str, b: str) -> bool:
-    """Whether rules, as (rule_out ids, weaken ids) pairs, include one outcome that puts `b` below `a` and
-    one that puts `a` below `b`."""
-    return (any(_rank(o, w, b) < _rank(o, w, a) for o, w in rules)
-            and any(_rank(o, w, a) < _rank(o, w, b) for o, w in rules))
+def splits(rules: list[tuple[Any, ...]], a: str, b: str) -> bool:
+    """Whether rules, as (rule_out ids, weaken ids[, raise ids]) tuples, include one outcome that puts `b` below
+    `a` and one that puts `a` below `b`."""
+    ranked = [(_rank(r[0], r[1], a, r[2] if len(r) > 2 else ()), _rank(r[0], r[1], b, r[2] if len(r) > 2 else ()))
+              for r in rules]
+    return any(rb < ra for ra, rb in ranked) and any(ra < rb for ra, rb in ranked)
 
 
 def _test_splits(t: Any, a: str, b: str) -> bool:
-    return bool(t.rules) and splits([(r["rule_out"], r["weaken"]) for r in t.rules], a, b)
+    return bool(t.rules) and splits([(r["rule_out"], r["weaken"], bayes.raised(r)) for r in t.rules], a, b)
 
 
 def _contrast_line(run: Any, pairs: list[tuple[str, str, str]]) -> str:
@@ -532,7 +551,8 @@ def tests_step(run: Any) -> Any:
                item_blind_keeps=bool(run.param("item_blind_keeps_scores", False)),
                shared_leaders=_shared_leaders_line(found) if found else "",
                contrast=_contrast_line(run, pairs) if pairs else "",
-               rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
+               rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False,
+               raise_value=f"{bayes.raise_weight(run):g}" if bayes.raise_on(run) else "")
     if found:
         run.ctx.trace.log("atomic_tests.shared_leaders", round=run.round,
                           leaders=[{"template": t, "value": v, "items": gs} for t, v, gs in found])
@@ -544,6 +564,9 @@ def tests_step(run: Any) -> Any:
         schema, tool = AtomicTestsLinkedOut, SUBMIT_TESTS_LINKED
     else:
         schema, tool = (AtomicTestsNetOut, SUBMIT_TESTS_NET) if measured(run) else (AtomicTestsOut, SUBMIT_TESTS)
+    if bayes.raise_on(run):
+        schema = with_raise(schema)
+        tool = submit_tool(tool["name"], tool["description"], schema)
     return Step("tests", ctx, schema, tool, "tests",
                 steps=int(run.param("claims_probe_calls", 4)), require=_need_tests(run))
 
@@ -599,8 +622,11 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
             for j, r in enumerate(d.rules, 1):
                 if not r.when.strip():
                     continue
-                rules.append({"id": f"r{j}", "when": r.when.strip(), "rule_out": _ids(run, r.rule_out)[0],
-                              "weaken": _ids(run, r.weaken)[0], "then": r.then.strip(), "match": ""})
+                out_ids, weak_ids = _ids(run, r.rule_out)[0], _ids(run, r.weaken)[0]
+                up_ids = ([p for p in _ids(run, raised_ids(r))[0] if p not in out_ids and p not in weak_ids]
+                          if bayes.raise_on(run) else [])
+                rules.append({"id": f"r{j}", "when": r.when.strip(), "rule_out": out_ids, "weaken": weak_ids,
+                              "raise": up_ids, "then": r.then.strip(), "match": ""})
         t = s.add_atest(d.question, d.method, kind, rules, run.round, blank=g, grade=d.grade if g else "",
                         measures=str(getattr(d, "measures", "") or ""))
         if bayes.links_on(run):
@@ -629,7 +655,7 @@ def _groups_of(run: Any, t: Any) -> list[str]:
     s = run.state
     if t.blank:
         return [t.blank]
-    ids = {p for r in t.rules for p in r["rule_out"] + r["weaken"]}
+    ids = {p for r in t.rules for p in r["rule_out"] + r["weaken"] + bayes.raised(r)}
     return list(dict.fromkeys(s.hypotheses[p].group for p in ids if p in s.hypotheses and s.hypotheses[p].group))
 
 
@@ -952,6 +978,9 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
         for p in sorted(others - set(hit)):
             verdicts.append({"hypothesis": p, "relation": "supports",
                              "why": f"{t.id} answered {t.answer}; {fired['id']} keeps it where another answer would not"})
+        for p in [x for x in bayes.raised(fired) if x not in hit and x not in others]:
+            verdicts.append({"hypothesis": p, "relation": "supports",
+                             "why": f"{t.id} answered {t.answer}; {fired['id']} ({fired['when']}) raises it"})
     rule = f"Rule {fired['id']} ({fired['when']}) fired." if fired else \
         ("No rule fired." if t.status == "done" else "Unclear.")
     content = f"Test {t.id}: {t.question} Method: {t.method} Answer: {t.answer or '?'}. {rule} {out.finding.strip()}"

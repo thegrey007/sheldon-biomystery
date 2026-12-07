@@ -99,6 +99,8 @@ def configure(run: Any) -> None:
     if str(run.param("rule_judge", "") or "").lower() == "row" and \
             str(run.param("bayes_score", "share")) not in ("row", "share_row"):
         clash.append("rule_judge: row without bayes_score: row or share_row")
+    if run.param("rule_raise", False) and not bayes:
+        clash.append("rule_raise without contender_update: bayes")
     if str(run.param("pick_score", "removal")) in ("info", "edges") and not bayes:
         clash.append(f"pick_score: {run.param('pick_score')} without contender_update: bayes")
     for k in ("test_links", "presence_gate", "denoise_code_check", "score_tests"):

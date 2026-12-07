@@ -13,7 +13,8 @@ pattern is and its weak point, but cannot connect those notes to the rules. The 
 
 A change needs a `quote` found in that test's check notes, check results or printed finding
 (case and spacing ignored); without one the change is ignored (`rule_judge.uncited`). The
-chances read the judged rules / dials (`bayes.effective_log`).
+chances read the judged rules / dials (`bayes.effective_log`). Under `rule_raise` the row judge may keep or set
+the raise number `bayes_raise`, and a rewrite keeps the writer's raised pieces it does not move.
 
 No prompt text here gives a worked example from any domain.
 """
@@ -83,12 +84,15 @@ def quoted(run: Any, t: Any, quote: str) -> bool:
 
 
 def _view(run: Any, t: Any) -> dict[str, Any]:
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
     s = run.state
     o = s.observations.get(t.observation)
     name = lambda ids: [f"{i} ({s.hypotheses[i].subject})" for i in ids if i in s.hypotheses]  # noqa: E731
     return {"id": t.id, "question": t.question, "method": t.method, "answer": t.answer, "fired": t.fired,
             "rules": [{"id": r["id"], "when": r["when"], "rule_out": ", ".join(name(r["rule_out"])) or "-",
-                       "weaken": ", ".join(name(r["weaken"])) or "-"} for r in t.rules],
+                       "weaken": ", ".join(name(r["weaken"])) or "-",
+                       "raises": ", ".join(name(bayes.raised(r))) or "-"} for r in t.rules],
             "tier": o.tier if o is not None else "", "statement": (o.denoised or o.content) if o is not None else "",
             "limits": o.limits if o is not None else "",
             "weak_point": " - ".join(x for x in ((o.weak_point or {}).get("check", ""),
@@ -129,7 +133,8 @@ def judge_step(run: Any, tests: list[Any]) -> Any:
     cap = run.param("judge_cap", None)
     ctx = dict(situation=run.situation(), mode=m, tests=[_view(run, t) for t in tests], pieces=pieces, reasoning=why,
                scale=scale, mid=f"{mid:g}", low=f"{low:g}", cap=(f"{float(cap) * 100:g}%" if cap is not None else ""),
-               table=_b.share_row_mode(run))
+               table=_b.share_row_mode(run), raises=_b.raise_on(run),
+               raise_value=f"{_b.raise_weight(run):g}" if _b.raise_on(run) and _b.row_mode(run) else "")
     if m == "row":
         schema, tool = (RuleJudgeRowCappedOut, SUBMIT_RULE_JUDGE_ROW_CAPPED) if cap is not None else \
             (RuleJudgeRowOut, SUBMIT_RULE_JUDGE_ROW)
@@ -195,6 +200,8 @@ def _same(t: Any, rules: list[dict[str, Any]]) -> bool:
 def apply_judge(run: Any, out: Any, tests: list[Any]) -> list[str]:
     """File each verdict on its test; a change without a valid quote is ignored. Returns the ids of
     the tests whose reading changed."""
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+
     s, m, changed = run.state, mode(run), []
     by = {x.test.strip(): x for x in (getattr(out, "tests", None) or [])}
     for t in tests:
@@ -216,6 +223,10 @@ def apply_judge(run: Any, out: Any, tests: list[Any]) -> list[str]:
                     "rule_out": [p.strip() for p in r.rule_out if p.strip() in s.hypotheses],
                     "weaken": [p.strip() for p in r.weaken if p.strip() in s.hypotheses and p.strip() not in r.rule_out]}
                    for r in x.rules if any(o["id"] == r.id.strip() for o in t.rules)]
+            if bayes.raise_on(run):
+                for r in new:
+                    old = next(o for o in t.rules if o["id"] == r["id"])
+                    r["raise"] = [p for p in bayes.raised(old) if p not in r["rule_out"] and p not in r["weaken"]]
             change = len(new) == len(t.rules) and not _same(t, new)
             if change and quoted(run, t, x.quote):
                 t.judged_rules = new
@@ -241,14 +252,19 @@ def apply_judge(run: Any, out: Any, tests: list[Any]) -> list[str]:
 
 def _apply_row(run: Any, t: Any, x: Any, verdict: dict[str, Any], changed: list[str]) -> None:
     """`rule_judge: row`: keep the writer's row, or replace it with the judge's numbers (snapped to
-    1 / 0.7 / 0.05; unlisted = 1; an all-equal row is neutral = all 1). An edit needs a valid quote;
-    with `judge_neutral_unquoted` a neutral row needs none, because it only takes the test's evidence away."""
+    1 / 0.7 / 0.05, and `bayes_raise` under `rule_raise`; unlisted = 1; an all-equal row is neutral = all 1). An
+    edit needs a valid quote; with `judge_neutral_unquoted` a neutral row needs none, because it only takes the
+    test's evidence away."""
     from sheldon.methods.sheldon import bayes  # noqa: PLC0415
     from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
 
     live = [h.id for h in ct._live(run)]
     given = bayes.given_row(run, t, live)
     allowed = [float(v) for v in (run.param("judge_values", None) or [])]
+    wr = bayes.test_raise(run, t) if bayes.row_mode(run) else 1.0
+    if allowed and wr != 1.0 and wr not in allowed:
+        allowed.append(wr)
+    top = max(1.0, wr)
     cap = run.param("judge_cap", None)
     neutral_free = bool(run.param("judge_neutral_unquoted", False))
     verdict["verdict"] = x.verdict
@@ -271,14 +287,14 @@ def _apply_row(run: Any, t: Any, x: Any, verdict: dict[str, Any], changed: list[
             if allowed:
                 w = min(allowed, key=lambda v: abs(v - max(w, 0.0)))
             elif not bayes.share_row_mode(run):
-                w = bayes.snap(w)
-            row[e.candidate.strip()] = min(1.0, max(0.05, w))
+                w = bayes.snap(w, wr)
+            row[e.candidate.strip()] = min(top, max(0.05, w))
     if len(set(round(v, 9) for v in row.values())) <= 1:
         row = dict.fromkeys(live, 1.0)  # neutral: never capped
     elif cap is not None:
         c = float(cap)
         asked = dict(row)
-        row = {p: min(1.0, max(given[p] * (1 - c), min(given[p] * (1 + c), w))) for p, w in row.items()}
+        row = {p: min(top, max(given[p] * (1 - c), min(given[p] * (1 + c), w))) for p, w in row.items()}
         clipped = [p for p in row if abs(row[p] - asked[p]) > 1e-9]
         if clipped:
             verdict["clipped"] = {p: [round(asked[p], 3), round(row[p], 3)] for p in clipped}

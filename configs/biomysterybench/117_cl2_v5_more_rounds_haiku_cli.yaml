@@ -1,0 +1,15 @@
+# Config 108 with 8 rounds and no early stop: the pool-size stop is off and the leader bar is above 1, so every
+# run that is not stopped by its budget runs all 8 rounds. Tests whether more rounds of tests give a better answer.
+extends: 108_cl2_v5_judge_pool_haiku_cli.yaml
+
+tag: exp312
+notes: >-
+  config 108 with max_rounds 8 and no settle stop (bayes_settle_pool 0, bayes_settle 1.01); claude-haiku-5-5 via
+  claude-cli.
+max_rounds: 8
+max_seconds: 28800
+
+params:
+  rounds: 8
+  bayes_settle_pool: 0
+  bayes_settle: 1.01

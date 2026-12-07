@@ -1,0 +1,12 @@
+# Config 108 with `rule_raise`: a test's rule may also list the pieces its answer fits better than most others,
+# and those weigh `bayes_raise` (1.5) where a kept piece weighs 1, in the writer's row and for the row judge.
+# The value is not calibrated: no recorded run has a raise level.
+extends: 108_cl2_v5_judge_pool_haiku_cli.yaml
+
+tag: exp311
+notes: >-
+  config 108 + rule_raise (raise level in the rule rows, bayes_raise 1.5); claude-haiku-5-5 via claude-cli.
+
+params:
+  rule_raise: true
+  bayes_raise: 1.5

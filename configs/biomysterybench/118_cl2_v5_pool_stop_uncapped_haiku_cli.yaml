@@ -1,0 +1,12 @@
+# Config 108 with the round cap raised from 4 to 20, so the pool-size stop (every group at most 2 live pieces within
+# 0.25 of its leader) ends the run; 20 rounds, the time limit and the cost cap only stop a run that never settles.
+extends: 108_cl2_v5_judge_pool_haiku_cli.yaml
+
+tag: exp313
+notes: >-
+  config 108 with max_rounds 20 (pool stop 2 within 0.25 decides when to stop); claude-haiku-5-5 via claude-cli.
+max_rounds: 20
+max_seconds: 28800
+
+params:
+  rounds: 20

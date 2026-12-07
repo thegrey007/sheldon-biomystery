@@ -191,8 +191,9 @@ class Claim:
 class AtomicTest:
     """One atomic test (`atomic_tests: true`): a question about the data with one answer (a name,
     number, share or count), the method that answers it, and decision rules on that answer. Each
-    rule is {"id", "when", "rule_out": [piece ids], "weaken": [piece ids], "then", "match"}: when
-    its condition holds, robust results remove the `rule_out` pieces and strike the `weaken` ones.
+    rule is {"id", "when", "rule_out": [piece ids], "weaken": [piece ids], "raise": [piece ids], "then",
+    "match"}: when its condition holds, robust results remove the `rule_out` pieces and strike the `weaken`
+    ones; `raise` (`rule_raise`, read with `.get`) lists the pieces the answer fits better than most others.
     A which-test (`blank` set) names one piece of that group; its rules are built by code, one per
     live piece (`match` = that piece) plus one for an answer not on the list."""
 
@@ -626,7 +627,8 @@ class State:
                 continue
             name = lambda ids: ", ".join(self.hypotheses[i].subject for i in ids if i in self.hypotheses)  # noqa: E731
             hit = "; ".join(x for x in (f"rules out {name(r['rule_out'])}" if r.get("rule_out") else "",
-                                        f"weakens {name(r['weaken'])}" if r.get("weaken") else "") if x)
+                                        f"weakens {name(r['weaken'])}" if r.get("weaken") else "",
+                                        f"raises {name(r['raise'])}" if r.get("raise") else "") if x)
             then = f"; then: {r['then']}" if r.get("then") else ""
             out.append(f"- [{t.id}] {t.question} (method: {t.method}) -> {t.answer} ({t.fired}: {r['when']}{tier})"
                        f"{': ' + hit if hit else ''}{then}{self._judge_note(t)}")
@@ -644,7 +646,8 @@ class State:
             return ""
         name = lambda ids: ", ".join(self.hypotheses[i].subject for i in ids if i in self.hypotheses)  # noqa: E731
         hit = "; ".join(x for x in (f"rules out {name(r['rule_out'])}" if r.get("rule_out") else "",
-                                    f"weakens {name(r['weaken'])}" if r.get("weaken") else "") if x)
+                                    f"weakens {name(r['weaken'])}" if r.get("weaken") else "",
+                                    f"raises {name(r['raise'])}" if r.get("raise") else "") if x)
         return f" [judge rewrote the rules; this answer now {hit or 'removes and weakens nothing'}: {j.get('because', '')}]"
 
     def pieces(self, group: str | None = None) -> list[Hypothesis]:

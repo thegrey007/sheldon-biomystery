@@ -44,7 +44,8 @@ def _effect(run: Any, rule: dict[str, Any] | None) -> str:
     if rule is None:
         return "none"
     parts = [f"rules out {_names(run, rule['rule_out'])}" if rule.get("rule_out") else "",
-             f"weakens {_names(run, rule['weaken'])}" if rule.get("weaken") else ""]
+             f"weakens {_names(run, rule['weaken'])}" if rule.get("weaken") else "",
+             f"raises {_names(run, rule['raise'])}" if rule.get("raise") else ""]
     hit = "; ".join(p for p in parts if p)
     return f"{rule['id']} ({rule['when']}): {hit or 'removes and weakens nothing'}"
 
@@ -214,7 +215,7 @@ def tests_text(run: Any) -> str:
         out.append(f"  Rules as written ({t.fired + ' fired' if fired else 'no rule fired'}): {_table(run, t.rules)}")
         if fired and bayes.row_mode(run) and not plain:
             live = [h.id for h in ct._live(run)]
-            row = {p: t.judged_row.get(p, 1.0) for p in live} if t.judged_row else bayes.writer_row(t, live, *bayes._weights(run))
+            row = {p: t.judged_row.get(p, 1.0) for p in live} if t.judged_row else bayes.writer_row(t, live, *bayes._weights(run), bayes.test_raise(run, t))
             from sheldon.methods.sheldon.rule_judge import row_text  # noqa: PLC0415
             out.append(f"  Row used for this answer ({'the judge' if t.judged_row else 'as written'}; number: candidates): "
                        f"{row_text(s, row)}")
