@@ -1,0 +1,16 @@
+# Config 113 with the check call on Opus 5.5 (`check_engine: claude-cli`, `check_engine_params.model`) and at
+# most 6 tool calls in the check; the contract and the three analyses stay on Haiku 5.5. The check engine is
+# built from `check_engine_params` alone, so the run's engine knobs are repeated there.
+extends: 113_panel_reading_haiku_cli.yaml
+
+tag: exp310
+notes: >-
+  config 113 + check on claude-opus-5-5 with 6 tool calls (analyses and contract on Haiku 5.5).
+
+params:
+  check_steps: 6
+  check_engine: claude-cli
+  check_engine_params:
+    model: claude-opus-5-5
+    max_steps: 200
+    prompt_cache_5m: true
