@@ -33,6 +33,8 @@ ENGINE_TEXT = ("# Environment\nYou have been invoked in the following environmen
 
 
 def plan_with(situation: str, **params) -> SimpleNamespace:
+    """The plan step under `plan_keeps_question` (on unless a test sets it)."""
+    params = {"plan_keeps_question": True, **params}
     bench, task = bench_task()
     reply = SimpleNamespace(parsed=PlanOut(situation=situation, deliverable="Name the disease."), usage=Usage())
 
@@ -92,3 +94,9 @@ def test_plan_that_copies_engine_text_is_rejected_only_under_the_limit():
     # The edit is the 4th word, so the 3 words before it are in no run of 6 that the statement holds.
     assert stages.foreign_words(edited, task.question) == 4
     assert plan_with(edited, plan_foreign_word_limit=5).plan is not None
+
+
+def test_without_the_switch_a_plan_that_drops_a_passage_still_stands():
+    bench, task = bench_task()
+    dropped = task.question.replace(bench.network_note(DOMAINS), "Network access is limited.")
+    assert plan_with(dropped, plan_keeps_question=False).plan is not None

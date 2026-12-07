@@ -50,6 +50,7 @@ from sheldon.methods.sheldon.schemas import (
     ContendersOutKind,
     ContendersOutKindBack,
     ExpectsCheckOut,
+    with_sets,
 )
 from sheldon.methods.sheldon.state import SHELVED
 from sheldon.methods.stage import Prompt
@@ -553,6 +554,8 @@ def contenders_step(run: Any, later: bool = False) -> Any:
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
     else:
         schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
+    if sets(run):
+        schema, tool = with_sets(schema)
     return Step("contenders", ctx, schema, tool, "contenders",
                 steps=int(run.param("contenders_probe_calls", 15)), require=_need_contenders(run, later))
 

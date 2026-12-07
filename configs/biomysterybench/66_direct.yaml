@@ -1,0 +1,16 @@
+# Direct baseline on the six test tasks, for the poster's results table: one
+# prompt (the task question) to Haiku 5.5, which then works in the same
+# isolated shell as SHELDON until it hands in an answer. No plan, no rounds,
+# no hypotheses. Same model, $1 cap and Opus judge as 65 / 62a.
+extends: 10_tasks.yaml
+
+method: direct
+tag: bmb-direct
+tasks: hb028,recx4bsaa5zoxy3nv,hb048,recsvhviava5okg19,hb041,hb003
+notes: BioMysteryBench direct baseline (one prompt + shell), Haiku 5.5 with thinking, $1 cap, six test tasks.
+
+params:
+  engine_params:
+    max_steps: 200
+    finish_on_budget: true
+concurrency: 2

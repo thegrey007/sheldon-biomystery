@@ -126,6 +126,8 @@ params:
   row_uncovered: median
   blind_test_runs_see_retrievals: false
   plan_foreign_word_limit: 5
+  # the plan keeps the question word for word (off since the 2026-12-05 merge, so 61-62b run unchanged)
+  plan_keeps_question: true
   repeats_need_same_group: true
   item_templates: true
   score_templates: true

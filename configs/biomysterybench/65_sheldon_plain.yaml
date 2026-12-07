@@ -1,0 +1,10 @@
+# Plain SHELDON baseline on the six test tasks, for the poster's results table.
+# No denoise, no contender loop: base.yaml's batched SHELDON (Haiku 5.5 with
+# thinking, session mode, 4 rounds) at the default $1 cap + $0.25 finalize
+# allowance, so it sits on the same model as config 62a.
+extends: 10_tasks.yaml
+
+tag: bmb-sheldon-plain
+tasks: hb028,recx4bsaa5zoxy3nv,hb048,recsvhviava5okg19,hb041,hb003
+notes: BioMysteryBench plain SHELDON baseline, Haiku 5.5 with thinking, $1 cap, six test tasks.
+concurrency: 2   # arm E's recsvh run crashed on a rate limit at 4

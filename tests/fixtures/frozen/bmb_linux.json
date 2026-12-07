@@ -1,0 +1,80 @@
+{
+ "judge": [
+  "08fbf1b2880c2730",
+  "2db2636d3a51b621",
+  "4cd3ca32092d6301",
+  "026ad54fb9f4fd77",
+  "eb72268f624403fd",
+  "dc8f03d8de343ced"
+ ],
+ "shell": {
+  "echo hello": "4604a1e51874cda4",
+  "echo oops 1>&2; exit 3": "8335397dd06a8c2e",
+  "python3 -c \"print('x' * 50000)\"": "e8f836fde0989c35",
+  "python3 -c \"print('y' * 300000)\"": "0a3a6b266bc45f36",
+  "python3 -c \"print('\u00e9' * 30000)\"": "002999533d39bfb1",
+  "true": "fa357386005a7e8c"
+ },
+ "tasks": {
+  "hb003": {
+   "deliverable": "e11e2397a2a0affe",
+   "question": "e994d37e22c9c37a",
+   "sandbox": "609d749408263e78",
+   "shell_env": "65ea962835be4233",
+   "shell_max_output": 40000,
+   "shell_timeout": 1800.0,
+   "situation": "e994d37e22c9c37a",
+   "tools": "4d163ddbab7f7608"
+  },
+  "hb028": {
+   "deliverable": "e11e2397a2a0affe",
+   "question": "6105ba93fca9815e",
+   "sandbox": "45629587b3e0e564",
+   "shell_env": "65ea962835be4233",
+   "shell_max_output": 40000,
+   "shell_timeout": 1800.0,
+   "situation": "6105ba93fca9815e",
+   "tools": "4d163ddbab7f7608"
+  },
+  "hb041": {
+   "deliverable": "e11e2397a2a0affe",
+   "question": "4f60bc74b16c7139",
+   "sandbox": "d640678234cc6d9a",
+   "shell_env": "65ea962835be4233",
+   "shell_max_output": 40000,
+   "shell_timeout": 1800.0,
+   "situation": "4f60bc74b16c7139",
+   "tools": "4d163ddbab7f7608"
+  },
+  "hb048": {
+   "deliverable": "e11e2397a2a0affe",
+   "question": "76daaea0bb5d563e",
+   "sandbox": "da87e2573390c1a8",
+   "shell_env": "65ea962835be4233",
+   "shell_max_output": 40000,
+   "shell_timeout": 1800.0,
+   "situation": "76daaea0bb5d563e",
+   "tools": "4d163ddbab7f7608"
+  },
+  "recsvhviava5okg19": {
+   "deliverable": "e11e2397a2a0affe",
+   "question": "c1f6c2d3a32122c2",
+   "sandbox": "7ab7afdae21888a5",
+   "shell_env": "65ea962835be4233",
+   "shell_max_output": 40000,
+   "shell_timeout": 1800.0,
+   "situation": "c1f6c2d3a32122c2",
+   "tools": "4d163ddbab7f7608"
+  },
+  "recx4bsaa5zoxy3nv": {
+   "deliverable": "e11e2397a2a0affe",
+   "question": "d895ec579d0f2993",
+   "sandbox": "f535836d95cccef0",
+   "shell_env": "65ea962835be4233",
+   "shell_max_output": 40000,
+   "shell_timeout": 1800.0,
+   "situation": "d895ec579d0f2993",
+   "tools": "4d163ddbab7f7608"
+  }
+ }
+}

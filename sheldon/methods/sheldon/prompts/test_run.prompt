@@ -47,8 +47,8 @@ You run one test and report its answer.
 **Task**
 
 {{ situation }}
-{% if setup_on is defined and setup_on and setup_notes %}
 
+{% if setup_on is defined and setup_on and setup_notes %}
 **Setup notes from earlier tests**
 
 {{ setup_notes }}

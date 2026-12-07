@@ -16,7 +16,10 @@
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $here "..\..")).Path
-$image = "sheldon-biomystery"
+# Images: sheldon-biomystery-batch (Dockerfile, the image the 61-62b runs used) for API runs; with a
+# Claude login, or $env:SHELDON_EGRESS = "1", the egress layer on top (egress.Dockerfile: socat,
+# mitmproxy, pytest), and with a login the Claude Code CLI on top of that.
+$image = "sheldon-biomystery-batch"
 
 $claudeLogin = [bool]($env:CLAUDE_CODE_LOGIN -or $env:CLAUDE_CODE_OAUTH_TOKEN)
 $loginMount = @()
@@ -39,11 +42,21 @@ if ($env:REBUILD -or $LASTEXITCODE -ne 0) {
     docker build -t $image -f (Join-Path $here "Dockerfile") $repo
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-if ($claudeLogin) {
-    $image = "sheldon-biomystery-claude-code"
+if ($claudeLogin -or $env:SHELDON_EGRESS) {
+    $base = $image
+    $image = "sheldon-biomystery-batch-egress"
     docker image inspect $image *> $null
     if ($env:REBUILD -or $LASTEXITCODE -ne 0) {
-        docker build -t $image -f (Join-Path $here "claude-code.Dockerfile") $here
+        docker build -t $image --build-arg "BASE=$base" -f (Join-Path $here "egress.Dockerfile") $here
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+}
+if ($claudeLogin) {
+    $base = $image
+    $image = "sheldon-biomystery-batch-claude-code"
+    docker image inspect $image *> $null
+    if ($env:REBUILD -or $LASTEXITCODE -ne 0) {
+        docker build -t $image --build-arg "BASE=$base" -f (Join-Path $here "claude-code.Dockerfile") $here
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
 }
@@ -80,7 +93,7 @@ docker run --rm --init @tty `
     --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined `
     @memoryLimit `
     -v "${repo}:/work/sheldon" `
-    -v sheldon-biomystery-cache:/var/cache/sheldon `
+    -v sheldon-biomystery-batch-cache:/var/cache/sheldon `
     -e SHELDON_CACHE=/var/cache/sheldon/llm.db `
     @dataMount `
     @runsMount `

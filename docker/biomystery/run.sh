@@ -17,9 +17,15 @@
 # capability set forbid; the flags below allow exactly that much.
 #
 # Optional environment:
+# Images: `sheldon-biomystery-batch` (Dockerfile, the image the 61-62b runs used) for API runs;
+# with a Claude login, or SHELDON_EGRESS=1, the egress layer on top of it (egress.Dockerfile:
+# socat, mitmproxy, pytest), and with a login the Claude Code CLI on top of that.
+#
 #   CLAUDE_CODE_OAUTH_TOKEN   (from `claude setup-token`) for configs with `provider: claude-cli` or
 #                             `engine: claude-cli`: use the image with the Claude Code CLI
 #                             (claude-code.Dockerfile) and pass the token to it.
+#   SHELDON_EGRESS=1          the egress layer without a login, for an API config with
+#                             `benchmark_opts.egress: true`.
 #   CLAUDE_CODE_LOGIN=1       the same with no token: pass the login folder CLAUDE_CODE_CONFIG_DIR
 #                             (default claude-config/ in the repo), which must hold .credentials.json.
 #                             macOS keeps the CLI login in the Keychain, not in a folder, so on macOS
@@ -31,7 +37,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-image=sheldon-biomystery
+image=sheldon-biomystery-batch
 
 opts=()
 claude_login="${CLAUDE_CODE_LOGIN:-}${CLAUDE_CODE_OAUTH_TOKEN:-}"
@@ -53,10 +59,18 @@ fi
 if [ -n "${REBUILD:-}" ] || ! docker image inspect "$image" >/dev/null 2>&1; then
     docker build -t "$image" -f "$here/Dockerfile" "$repo"
 fi
-if [ -n "$claude_login" ]; then
-    image=sheldon-biomystery-claude-code
+if [ -n "$claude_login" ] || [ -n "${SHELDON_EGRESS:-}" ]; then
+    base="$image"
+    image=sheldon-biomystery-batch-egress
     if [ -n "${REBUILD:-}" ] || ! docker image inspect "$image" >/dev/null 2>&1; then
-        docker build -t "$image" -f "$here/claude-code.Dockerfile" "$here"
+        docker build -t "$image" --build-arg BASE="$base" -f "$here/egress.Dockerfile" "$here"
+    fi
+fi
+if [ -n "$claude_login" ]; then
+    base="$image"
+    image=sheldon-biomystery-batch-claude-code
+    if [ -n "${REBUILD:-}" ] || ! docker image inspect "$image" >/dev/null 2>&1; then
+        docker build -t "$image" --build-arg BASE="$base" -f "$here/claude-code.Dockerfile" "$here"
     fi
 fi
 if [ -n "${SHELDON_DATA:-}" ]; then
@@ -84,7 +98,7 @@ tty=()
 exec docker run --rm --init ${tty[@]+"${tty[@]}"} \
     --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
     -v "$repo":/work/sheldon \
-    -v sheldon-biomystery-cache:/var/cache/sheldon \
+    -v sheldon-biomystery-batch-cache:/var/cache/sheldon \
     -e SHELDON_CACHE=/var/cache/sheldon/llm.db \
     "${opts[@]}" \
     "$image" "$@"

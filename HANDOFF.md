@@ -1,19 +1,102 @@
-# HANDOFF: where things stand (2026-11-29)
+# HANDOFF: where things stand (2026-12-06)
 
-New chat: read this file first, then `CLAUDE.md` and `RESEARCH_CONTEXT.md`. Those two have the full architecture and every run result. This file is the short version, plus what is open right now.
+New chat: read this file first, then `CLAUDE.md` (every switch and config, through 62a / 62b), `findings.md` (the poster master file: every result, §5.5–5.6 has the latest pipeline and arms) and `RESEARCH_CONTEXT.md` (older history). The "Latest" section below is the state right now; everything after "The six test tasks" is older history, newest first.
 
 ## Ground rules (from the user)
 - **Runs cost real money.** Ask before every run and state the expected spend. Use the smallest run that answers the question, one run per arm.
-- **BMB runs only inside Docker:** `docker/biomystery/run.sh run -c configs/biomysterybench/<file>.yaml`. Launch one paid run per command, never chained.
-- **Never expose `meta/problems.csv` to an agent.** It holds every rubric. Never print `.env` or API keys.
-- **Any fix goes through plan mode first** (memory `fixes-as-plan-first.md`). Show the plan, wait for approval, then build.
-- **Explaining:** beginner style, with real numbers from the traces and a "whole story in N sentences" ending. The user dislikes text flowcharts, so draw diagrams with show_widget.
-- **Results:** publish them as interactive artifacts. The main page is the Trace Audit at https://claude.ai/artifact/Cm4W7YnoBjAqsmj1KQHTA2 (currently version 27). To rebuild it:
-  1. Run `analysis/trace_viewer/denoise_data.py`.
-  2. Run `build.py`.
-  3. Publish `analysis/trace_viewer/index.html`.
-- **Prompts for feature switches contain no domain worked examples**, because they leak into answers.
-- Work only in this folder. It is not a git repo.
+- **BMB runs only inside Docker:** `docker/biomystery/run.sh run -c configs/biomysterybench/<file>.yaml [--task a,b,...] [-j 2]`. Launch one paid run per command, never chained; run it in the background.
+- **Never expose `meta/problems.csv` to an agent.** It holds every rubric. Never print `.env` or API keys (listing variable names is fine).
+- **Any fix to the method goes through plan mode first** (memory `fixes-as-plan-first.md`). Show the plan, wait for approval, then build. Page/analysis changes don't need a plan.
+- **Prompt wording:** the user edits prompt text closely. Keep their wording, keep bullet order, don't drop existing bullets when adding. Prompts for feature switches contain no domain worked examples (they leak into answers). New prompt text sits behind a switch, and the default render must stay byte-identical (use `{{ '' }}` after an inline `{% endif %}` to keep newlines).
+- **Explaining:** beginner style, with real numbers from the traces and a "whole story in N sentences" ending. Draw diagrams with show_widget, not text flowcharts.
+- **Results:** publish them as interactive artifacts with graded colours, from the real run files. Short, clean, one-line captions.
+- **Git:** this folder is a git repo (branch `candidate-analysis-batch`, remote `cs224v` = github.com/thegrey007/sheldon-biomystery). Commit/push only when asked. Don't merge Mete's commit (`dcd42c1` / `5ca6e53` on `cs224v/main`, unrelated history, Claude-CLI engine); the user said leave it.
+- Models: Haiku 5.5 for every stage (the user declined Opus for the judge/writer on cost). Judge on the benchmark side: Opus 5.5.
+
+## Latest (2026-12-05): Mete's Claude CLI work merged, 61 / 62a / 62b frozen
+- **Merged** Mete's two commits on `cs224v/candidate-analysis-batch` (`3ab9297` Claude CLI engine/provider, plan gate, spend ledger, per-task egress proxy, about 60 new contender switches; `1735489` BIOMYSTERY.md, Docker) by fast-forward; not committed on top yet.
+- **The user's rule:** keep his switches, but 61 / 62a / 62b must send exactly what they sent when they ran. "Run 62a" means that exact pipeline.
+- **How that is checked:** `tests/test_frozen_pipelines.py` + `tests/frozen_pipeline.py` + `tests/fixtures/frozen/` (recorded at `32706d9`):
+  - every model request of the offline contender loop under each arm's own params (a scripted model drives all stages: list, writer, runners, denoise with reruns, row judge, Bayesian update, prune, finalize; 90-108 requests per arm);
+  - the BMB side: task text, shell tool, sandbox command line, judge request, shell output.
+  - The offline system prompts were compared with the real 62a / 62b / 61 traces: every stage identical (finalize identical once its last line is BMB's answer format).
+- **What Mete's code changed for those arms, now behind switches or put back:**
+  - plan prompt bullets + `kept_passages` rejection → `plan_keeps_question` (on in his config 63);
+  - the list step's `set` piece form → only under `contender_sets` (`schemas.with_sets`);
+  - the shell's truncation note → the old wording;
+  - two whitespace slips in his `test_run.prompt` / `finalize_contenders.prompt` edits → fixed;
+  - Docker: `Dockerfile` back to the old recipe, tinyproxy at 8888 back in the entrypoint, image `sheldon-biomystery-batch` and cache volume `sheldon-biomystery-batch-cache` kept; his additions are a layer on top (`egress.Dockerfile`) used for CLI runs.
+- **Kept on purpose:** inside the sandbox, a root command drops CAP_SYS_ADMIN / CAP_NET_ADMIN (closes a remount route to `meta/problems.csv`); OOM priority on agent commands; leftover commands killed after a task; rebuildable workspace files deleted after scoring; 50 GB free-disk gate; spend ledger `.spend/`.
+- **New configs** (none run):
+  - `62a_row_conservative_capped_mykey.yaml`: the exact 62a pipeline on the user's own API key (only model ids change; new run id);
+  - `62a_row_conservative_capped_cli.yaml` (tag `bmb-e-atests-final-a-cli`): 62a's method on the subscription through the Claude Code CLI. **A separate arm**: Claude Code runs the turn loop, every form field is required, the CLI caches prompts itself (1 h), the $1 cap is CLI list price, egress proxy instead of 8888.
+  - Our poster baselines were renamed `65_sheldon_plain*` / `66_direct*` (were 63 / 64; run ids unchanged), since Mete's `63_contenders_claude_cli.yaml` took 63.
+- **Mete's CLAUDE.md text** (now in CLAUDE.md) documents his switches and names configs 57-98 that live in his own repo, including `68_row_conservative_capped_haiku_cli.yaml`, "the partner's 62a in the CLI environment", which is not in this repo.
+- **To run on the subscription:** the user runs `claude setup-token` and `export CLAUDE_CODE_OAUTH_TOKEN=...` in their own terminal (never handle the token), then `docker/biomystery/run.sh run -c configs/biomysterybench/62a_row_conservative_capped_cli.yaml -j 2`. Calls count against the plan's limits; the plan gate waits for resets.
+- **A rerun of 62a lands in a new folder:** the 3/6 run `bmb-e-atests-final-a__1e1e37bff6` was launched with `--task recx4bsaa5zoxy3nv,hb028,hb048,hb041,recsvhviava5okg19,hb003 -j 2` (task order is in the hash) and is complete, so resume would skip it.
+- Tests: 740 passed, 7 skipped.
+
+## Latest (2026-12-01 → 12-04)
+
+### Money / keys: read before any run
+- The genie proxy key (`sheldon-runtime-1`, `ANTHROPIC_BASE_URL` in `.env`) **hit its $200 budget on 2026-12-01**. `.env` still points at the proxy (has `ANTHROPIC_BASE_URL`).
+- To run on the user's own key: `.env` needs `ANTHROPIC_API_KEY` set to their key and `ANTHROPIC_BASE_URL` unset, and the config needs Anthropic's own model ids (`model: claude-haiku-5-5`, `params.benchmark_opts.judge_model: claude-opus-5-5`), because the proxy aliases (`system.ai.claude-haiku-5-5`, `claude-opus-5.5`) don't exist on the public API. Examples: `65b_sheldon_plain_mykey.yaml`, `66b_direct_mykey.yaml`, `62a_row_conservative_capped_mykey.yaml` (61 / 62b have none yet). Changing the model id changes the run hash (a new run folder).
+- No prompt caching on either route (the proxy drops markers; see CLAUDE.md).
+
+### The default arm and the two latest arms
+- **Config 61** (`61_finalize_contenders.yaml`) is the default contender-loop arm. In order: list candidates → write 9 yes/no or category tests a round → pick up to 5 by expected information gain → a blind runner answers each test → denoise (six checks plus 10 reruns → reliability r) → row judge → Bayesian update → prune below 1/20 of the leader → stop at 90% or after 5 rounds → contender finalize. In the update, only the row of the answer that came up is used: chance × (r · w + 1 − r). The finalize is told to adhere to the chances, start from the leader and treat the judge as the final authority. Full step table + worked example: `findings.md` §5.5.
+- **62a** (`62a_row_conservative_capped.yaml`, tag `bmb-e-atests-final-a`) = 61 with three changes:
+  - the writer is told to update conservatively and use rule-out sparingly (`writer_conservative: true`);
+  - the judge may only use 1 and 0.7 (`judge_values: [1, 0.7]`);
+  - each judge edit is capped at ±25% of the row it was given (`judge_cap: 0.25`); neutral (all 1) is uncapped.
+- **62b** (`62b_share_row_capped.yaml`, tag `bmb-e-atests-final-b`) = 61 with the whole-table share scoring (`bayes_score: share_row`), shown to the judge as one row scaled to max 1, plus the ±25% cap. The writer is back to 60d's instructions.
+- The code for these is in commit `32706d9`, which is pushed. Tests: 528 passed, 1 skipped.
+
+### Results (one run per arm, all six tasks, Haiku 5.5, $1 cap)
+| Arm | Right | Cost | Notes |
+|---|---|---|---|
+| 62a | **3 / 6** (recx4 MBNL1, hb041 tomato, recsvh SBS3) | $2.86 | recx4: MBNL1 tied 1st at 10.1%, the first Bayesian-arm win there. recsvh: SBS3 was 12th of 25 at 3.5%; finalize ran its own spectra-to-signatures fit (7 commands) and answered SBS3 against the chances. Judge: 53 keep / 4 edit / 40 neutral of 97. Nothing settled. |
+| 62b | 1 / 6 (hb041) | $3.00 | recx4: QKI (MBNL1 2nd at 7.1%, RBM39 led). hb048 hit the $1 cap; diphenhydramine never listed (53 common drugs). Judge: 47 / 10 / 45 of 102. |
+| 61 | 0 / 1 (recx4 only, SRSF1 settled at 93% in r3) | ~$0.4 | the writer and judge over-pushed, hence 62a / 62b |
+| 62a, recx4 alone (earlier) | 0 / 1 | $0.43 | same config as the 3/6 run, so recx4 is noisy |
+| **65 plain SHELDON** (`65_sheldon_plain.yaml`, was 63; made in another session) | 2 / 6 (hb028, hb041) | $2.33 | run `bmb-sheldon-plain__fbb7c594af`; an earlier folder `__892ddfa1c3` has no summary (abandoned) |
+| **66 direct** (`66_direct.yaml`, was 64; one prompt + shell, made in another session) | 1 / 6 (hb041) | $0.36 | run `bmb-direct__ef0a4c5713` |
+
+Caveat on 65's hb028 ✓: the handed-in answer is the plan step's JSON object (`situation` / `deliverable` / `requirements`), with "type 2 diabetes mellitus … diabetic cardiomyopathy" written inside `requirements`. This is the old finalize's leaked-plan-format bug. The judge graded it right, but it is not a clean answer. 65 / 66 are poster baselines on the same model and cap. **They are not yet in `findings.md` or on any page.**
+
+**The very last run** (another session, 2026-12-01 15:49–16:18): a resume of config 41 (arm E denoise, tag `bmb-e-denoise-next`, `runs/..._bmb-e-denoise-next__261415caf3`) to redo recsvh, which had crashed on a rate limit on 11-27. It **failed with no answer**: the proxy returned 422 "Budget has been exceeded" ($200.03 of $200) partway through ($0.43 spent). That folder's hb028 (✗) and hb041 (✓) are from the original 11-27 run, so arm E on recsvh still has no result.
+
+Per-task tables for 62a / 62b, with the leader and where the right answer ended: `findings.md` §5.6.
+
+### Open problems (what the next fix should target)
+1. **The judge neutralises about 40% of tests** (62a and 62b), so the chances stay flat, nothing settles and finalize decides. The over-pushing from 61 is fixed, but now almost nothing moves.
+2. **Finalize often overrides the chances.** It answered against the ranking in 62a recsvh (and was right) and in 62b recx4 (wrong). In 60d it went against the chances too.
+3. **hb048 never lists diphenhydramine** unless the listing step happens to (it did only in config 56).
+4. **hb003 and hb028:** the right answer stays live but low (1–6%).
+5. One run per arm is noise-level (recx4 went both ways under 62a).
+
+### Pages
+- **Contender Loop Design** (the main page now): https://claude.ai/artifact/8PP3UrqWKzzjM1HWov56yL (version 18). Tabs:
+  - How it works: config 61, with a made-up "Which fruit?" example;
+  - Results: 55 / 56;
+  - Results 2: 58a;
+  - Results 3: 60a–62b. Pick a run, then a round, then a test to step the chances. Every run now has a **Finalize** row after round 5: the chances finalize was given, its pick (✔) and its rank, its confidence, every command it ran with the output (expandable), and its reason. Finalize doesn't change the chances.
+- To rebuild it: run `.venv/bin/python analysis/contender_explainer/build.py`, then `cp analysis/contender_explainer/index.html docs/contender_loop_design.html`, then publish `docs/contender_loop_design.html` to that URL.
+  - A new arm needs a line in `BAYES_ARMS` and a colour in `col` in `template.html`.
+  - `tag_runs` takes the newest folder per task and skips finalize-only replays.
+- Local preview: launch config `contender-explainer` (port 8766). It shows "Â" mojibake because the local server sends no charset; the published page is fine.
+- Older pages: the Trace Audit https://claude.ai/artifact/Cm4W7YnoBjAqsmj1KQHTA2; Contender Loop Rounds https://claude.ai/artifact/Bj7nHdHczAosdkbMKZKABj; the recx4 Hypothesis Ledger https://claude.ai/artifact/3yhpzSoGiv2JqWHVwmRq3P.
+
+### Uncommitted right now (since `32706d9`)
+- `findings.md`: §5.6 results for 62a / 62b.
+- `analysis/contender_explainer/{build.py, template.html, data.json, index.html}` and `docs/contender_loop_design.html`: the 62 arms and the Finalize round (`finalize_step` in `build.py`; `finalRow` / `finalPanel` in `template.html`).
+- `configs/biomysterybench/65*.yaml`, `66*.yaml` (were 63 / 64): from another session, untracked.
+- Since 2026-12-05: the merge fixes (see the section above), `tests/test_frozen_pipelines.py` + fixtures, the two 62a configs, `egress.Dockerfile`.
+
+### Useful commands
+- Finalize-only replay of a finished run: `-p resume_from=<run> -p finalize='"contenders"' -p rounds=0 --rounds 0` on its own config.
+- Per-task summary for an arm (answer, leader, the right answer's chance and rank): import `analysis/contender_explainer/build.py` and read `results3()`. Each run dict has `rounds[-1]["bayes"]["end"]`, `finalize`, `final_reason`, `pieces`.
+- Judge verdict counts: `rule_judge.verdict` events in `runs/<run>/traces/<task>.jsonl` (`applied`, `neutral`, `verdict`).
 
 ## The six test tasks
 | Task | Gold (short form) |
@@ -186,7 +269,7 @@ The fixes target patterns 1 and 2.
 
 Plan it in plan mode first. Then ask before rerunning config 52 (about $0.30) or 51 (about $1.50).
 
-## Where things live
+## Where things live (older; see CLAUDE.md for the current map)
 - Arm 3 code:
   - `sheldon/methods/sheldon/contenders.py`
   - prompts: `contenders.prompt`, `claims.prompt`, `claim_test.prompt`, `expects_check.prompt`

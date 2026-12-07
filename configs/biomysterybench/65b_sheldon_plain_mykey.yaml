@@ -1,0 +1,11 @@
+# 65_sheldon_plain.yaml on the user's own Anthropic API key (api.anthropic.com, no genie proxy),
+# after the proxy key sheldon-runtime-1 hit its $200 budget on 2026-12-01.
+# Same method, tasks and $1 cap; only the model names change to Anthropic's
+# own ids, since the proxy aliases do not exist on the public API.
+# Needs .env with ANTHROPIC_API_KEY set and ANTHROPIC_BASE_URL unset.
+extends: 65_sheldon_plain.yaml
+
+model: claude-haiku-5-5
+params:
+  benchmark_opts:
+    judge_model: claude-opus-5-5
