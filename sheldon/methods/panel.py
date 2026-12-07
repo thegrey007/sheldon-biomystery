@@ -16,6 +16,17 @@ rival as a candidate, sees the reports in an order drawn from the task id, deriv
 decides by computation under the reading; how many analyses named a candidate is not evidence, and when the
 computations do not separate the candidates it takes the one the primary reading and the field's usual practice
 favour.
+
+`answer_rules` (default off) adds two rules to every analysis and the check: the question has an answer that the
+data support, so the answer is never that it cannot be determined (when the direct route is missing, take the
+indirect route the field uses and say how sure it is); and the answer is at the level of detail the question asks
+for (when the data do not separate two finer categories, the more likely one of them, not their parent category).
+`check_engine` / `check_engine_params` move the check call onto another engine or model, with `check_steps` tool
+calls; the analyses stay on the run's engine. `reading_as_hypothesis` (default off, with `contract`) gives the reading
+as a hypothesis: the analyses compute under both readings where they differ and keep the one the wording and the
+data support, and the check's undecided case follows the wording and field practice, not the reading. `check_items`
+(default off) makes the check decide each part of a many-part answer on its own and assemble the answer from the
+best-supported value of each part.
 """
 
 from __future__ import annotations
@@ -29,6 +40,7 @@ from sheldon.core.registry import methods
 from sheldon.core.types import Prediction, RunContext, Task, Usage
 from sheldon.methods.analyst import ANSWER_NOW
 from sheldon.methods.base import Method, answer_format_hint, answer_from_text, ask, timer
+from sheldon.methods.stage import stage_engine
 
 FRAMES = (
     "Use the standard method of the field for this kind of question, applied as directly as the data allow.",
@@ -134,9 +146,49 @@ Decide the answer with your own commands (you have {steps} tool calls; keep the 
    ID not found and counted as zero, a raw ranking whose top is common everywhere, the wrong samples or the wrong
    comparison, the wrong unit, denominator or way of pooling, an answer of the wrong kind.
 4. Give the candidate, or your own derived answer, that the computations under the reading support. How many
-   analysts named a candidate is not evidence. If the computations do not separate the candidates, give the one
-   that the primary reading and the usual practice of the field favour, and say that the confidence is low. Say in
-   two or three lines why."""
+   analysts named a candidate is not evidence. {undecided} Say in two or three lines why."""
+
+
+ANSWER_RULES = """
+
+Rules for the answer:
+- The question has an answer that these data support. Never answer that it cannot be determined. If the direct
+  route is missing (no label, no identifier, no metadata), take the indirect route that the field uses to infer it
+  from the data, and give the best-supported answer with how sure you are.
+- Answer at the level of detail the question asks for. If the data do not separate two finer categories, give the
+  more likely of the two and say so; do not give the category that contains both."""
+
+
+READING_HYPOTHESIS = """
+
+A reading of the question, written before anyone saw the data. Treat it as a hypothesis, not a rule: compute the
+quantity under the primary reading and, where it gives a different answer, under the other reading too; keep the
+reading that the wording and the data support better, and say which and why:
+{contract}"""
+
+UNDECIDED_BINDING = """If the computations do not separate the candidates, give the one
+   that the primary reading and the usual practice of the field favour, and say that the confidence is low."""
+
+UNDECIDED_HYPOTHESIS = """If the computations do not separate the candidates, give the one
+   that the wording of the question and the usual practice of the field favour, and say that the confidence is
+   low; the reading written before the data does not decide against what the data show."""
+
+CHECK_ITEMS = """
+
+If the answer has several parts (a value for each of several items, samples or groups), decide each part on its
+own: for each part, list the values the reports give it; where they differ, run the computation for that part; then
+assemble the answer from the best-supported value of each part, which can come from different reports. Give every
+part the question asks for."""
+
+
+def with_engine(ctx: RunContext, engine: Any) -> RunContext:
+    """A copy of the context whose calls run on `engine`; the tools and the workspace are the same."""
+    if dataclasses.is_dataclass(ctx):
+        return dataclasses.replace(ctx, engine=engine)
+    moved = copy.copy(ctx)
+    moved.engine = engine
+    moved.get_engine = lambda: engine
+    return moved
 
 
 def without_tools(ctx: RunContext) -> RunContext:
@@ -159,6 +211,9 @@ class Panel(Method):
         check_steps = int(self.param("check_steps", 30))
         use_contract = bool(self.param("contract", False))
         check_rivals = bool(self.param("check_rivals", False))
+        rules = ANSWER_RULES if self.param("answer_rules", False) else ""
+        as_hypothesis = bool(self.param("reading_as_hypothesis", False))
+        items = CHECK_ITEMS if self.param("check_items", False) else ""
         hint = answer_format_hint(ctx)
         usage = Usage()
         reports: list[str] = []
@@ -172,13 +227,13 @@ class Panel(Method):
                 usage += used
                 ctx.trace.log("panel.contract", chars=len(contract or ""), text=(contract or "")[-4000:])
                 if (contract or "").strip():
-                    reading = READING.format(contract=contract.strip())
+                    reading = (READING_HYPOTHESIS if as_hypothesis else READING).format(contract=contract.strip())
             for i, frame in enumerate(frames):
                 if not ctx.budget.ok():
                     break
                 text, used = await ask(
                     ctx, ANALYSE.format(question=task.question, format_hint=hint, frame=frame, folder=folders[i],
-                                        steps=analyse_steps, reading=reading),
+                                        steps=analyse_steps, reading=reading + rules),
                     system=ANALYSE_SYSTEM, tag=f"analyse_{i + 1}", max_tool_calls=analyse_steps)
                 usage += used
                 reports.append(text or "")
@@ -197,8 +252,13 @@ class Panel(Method):
                               folders=", ".join(folders[:len(reports)]), reports=shown, steps=check_steps)
                 if check_rivals:
                     fields["reading"] = reading
+                    fields["undecided"] = UNDECIDED_HYPOTHESIS if as_hypothesis else UNDECIDED_BINDING
+                check_ctx = ctx
+                if self.param("check_engine", None):
+                    check_ctx = with_engine(ctx, stage_engine(ctx, self.param, "check"))
                 checked, used = await ask(
-                    ctx, template.format(**fields), system=CHECK_SYSTEM, tag="check", max_tool_calls=check_steps)
+                    check_ctx, template.format(**fields) + items + rules, system=CHECK_SYSTEM, tag="check",
+                    max_tool_calls=check_steps)
                 usage += used
                 ctx.trace.log("panel.check", chars=len(checked or ""), text=(checked or "")[-6000:])
                 final = checked or final

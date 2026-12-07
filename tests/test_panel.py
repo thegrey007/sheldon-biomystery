@@ -79,3 +79,45 @@ def test_the_rival_check_sees_the_reading_and_every_report_and_no_first_analyst_
     assert "Primary reading: pooled" in check and "strongest rival" in check
     assert all(r in check for r in ("R1", "R2", "R3"))
     assert "first analyst" not in check
+
+
+class _NamedEngine(_ToolsEngine):
+    def __init__(self, name, texts, log):
+        super().__init__(texts)
+        self.name, self.log = name, log
+
+    async def run(self, ctx, prompt, *, system=None, max_steps=None, tag=""):
+        self.log.append((self.name, tag, max_steps, prompt))
+        return SimpleNamespace(text=self.texts.pop(0), usage=Usage())
+
+
+def test_the_check_can_run_on_its_own_engine_and_the_analyses_stay_on_the_runs(monkeypatch):
+    log = []
+    run_engine = _NamedEngine("run", ["Primary reading: pooled", "R1\nA", "R2\nB", "R3\nA"], log)
+    strong = _NamedEngine("strong", ["Checked\nB"], log)
+    monkeypatch.setattr("sheldon.methods.panel.stage_engine", lambda ctx, param, stage: strong)
+    pred = asyncio.run(get("panel", contract=True, check_rivals=True, check_engine="claude-cli",
+                           check_steps=4).run(_task(), _ctx_with_tools(run_engine)))
+    assert [(n, t) for n, t, _, _ in log] == [("run", "contract"), ("run", "analyse_1"), ("run", "analyse_2"),
+                                             ("run", "analyse_3"), ("strong", "check")]
+    assert log[-1][2] == 4
+    assert pred.answer == "B"
+
+
+def test_answer_rules_reading_as_hypothesis_and_check_items_reach_the_prompts():
+    engine = _ToolsEngine(["Primary reading: pooled", "R1\nA", "R2\nB", "R3\nC", "Checked\nB"])
+    asyncio.run(get("panel", contract=True, check_rivals=True, answer_rules=True, reading_as_hypothesis=True,
+                    check_items=True).run(_task(), _ctx_with_tools(engine)))
+    first, check = engine.calls[1].prompt, engine.calls[-1].prompt
+    assert "Never answer that it cannot be determined" in first and "Never answer" in check
+    assert "Treat it as a hypothesis" in first and "Primary reading: pooled" in first
+    assert "does not decide against what the data show" in check
+    assert "decide each part" in check
+
+
+def test_without_the_new_switches_the_prompts_are_unchanged():
+    engine = _ToolsEngine(["Primary reading: pooled", "R1\nA", "R2\nB", "R3\nC", "Checked\nB"])
+    asyncio.run(get("panel", contract=True, check_rivals=True).run(_task(), _ctx_with_tools(engine)))
+    check = engine.calls[-1].prompt
+    assert "Never answer" not in check and "decide each part" not in check
+    assert "the primary reading and the usual practice of the field favour" in check
