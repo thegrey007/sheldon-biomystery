@@ -1,0 +1,15 @@
+# Config 70b (CLI, strict data guide) run until the pool is small: at least 5 rounds, then more rounds until 10 or
+# fewer candidates are live (`until_live: 10`, `min_rounds: 5`), whatever the chances say (settling no longer
+# stops the loop). Safety limits, since a pool may never shrink to 10: 20 rounds (`until_max_rounds`, and the
+# budget's `max_rounds`), $5 per task at list prices, 8 hours per task.
+extends: 70b_data_guide_strict_cli.yaml
+
+tag: bmb-e-guide-until10-cli
+notes: "70b + run until <= 10 live candidates (>= 5 rounds, <= 20); $5 cap at list prices."
+max_rounds: 20
+max_usd: 5.0
+max_seconds: 28800
+params:
+  until_live: 10
+  min_rounds: 5
+  until_max_rounds: 20

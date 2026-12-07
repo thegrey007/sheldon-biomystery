@@ -744,6 +744,17 @@ class RunnerSetupOut(BaseModel):
 
 
 SUBMIT_RUNNER_SETUP = submit_tool("submit_setup", "Submit what you set up. Call once, at the end.", RunnerSetupOut)
+
+
+class DataGuideOut(BaseModel):
+    """`data_guide`: the guide to the task's data, written before the first list."""
+    summary: str = Field(default="", description="The guide's main points in a few lines: the files, how they "
+                         "relate, and which lookups were saved where")
+    files: list[str] = Field(default_factory=list, description="Every file you saved, by path")
+    sources: list[str] = Field(default_factory=list, description="Retrieval ids of the commands that built the guide")
+
+
+SUBMIT_DATA_GUIDE = submit_tool("submit_guide", "Submit the guide's summary. Call once, at the end.", DataGuideOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)
 SUBMIT_TEST_NAME = submit_tool("submit_test_result", "Submit the test's answer and the top of its ranking. Call "

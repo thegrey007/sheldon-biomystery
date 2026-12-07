@@ -1,0 +1,13 @@
+# 62a + the data guide (`data_guide: true`): after plan and before the round-1 list step, one call with shell
+# tools writes data_guide.md in the workspace (what each file contains and is for, how to get from one file to
+# another, the lookups that translate names and identifiers, what did not work), and every later stage is told
+# about it (writer, runners, runner setup, denoise, list step, rule judge with the text inline, finalize).
+# Also `plan_keeps_question` (the plan keeps the question word for word). No shared memory yet.
+# On the user's own Anthropic key: .env with ANTHROPIC_API_KEY set and ANTHROPIC_BASE_URL unset.
+extends: 62a_row_conservative_capped_mykey.yaml
+
+tag: bmb-e-guide
+notes: "62a (own key) + data guide before the first list + plan keeps the question; 5 rounds, $1 cap."
+params:
+  data_guide: true
+  plan_keeps_question: true

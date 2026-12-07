@@ -1130,12 +1130,14 @@ def settled(run: Any) -> bool:
 # -- the round -------------------------------------------------------------------------------------
 
 async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's round, by name
-    from sheldon.methods.sheldon import denoise  # noqa: PLC0415
+    from sheldon.methods.sheldon import data_guide, denoise  # noqa: PLC0415
     from sheldon.methods.sheldon.run import staged  # noqa: PLC0415
 
     s, usage = run.state, Usage()
     first = not s.groups
     groups, ranges = needed(run)
+    if first and data_guide.due(run) and run.ctx.budget.ok():
+        usage += await data_guide.write(run)
     if first and first_solve_on(run) and not s.first_solve and run.ctx.budget.ok():
         usage += await first_solve(run)
     if first or groups or ranges:
@@ -1149,7 +1151,7 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
                 s.restart[g] = run.round
                 run.ctx.trace.log("bayes.restart", round=run.round, group=g,
                                   live=[h.id for h in _live(run, g)])
-    if settled(run) or not run.ctx.budget.ok():
+    if (settled(run) and not run.param("until_live", 0)) or not run.ctx.budget.ok():
         return usage, True
     if run.param("atomic_tests", False):
         from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415

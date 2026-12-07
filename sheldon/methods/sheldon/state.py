@@ -341,6 +341,8 @@ class State:
         self.restart: dict[str, int] = {}
         #: `contender_first_solve`: the answer of one direct solve made before the first list
         self.first_solve: str = ""
+        #: `data_guide`: the guide written before the first list (summary, text, lookups, files, round)
+        self.data_guide: dict = {}
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -1171,6 +1173,7 @@ class State:
             "templates": {k: list(v) for k, v in self.templates.items()},
             "restart": dict(self.restart),
             "first_solve": self.first_solve,
+            **({"data_guide": dict(self.data_guide)} if self.data_guide else {}),
         }
 
     @classmethod
@@ -1215,4 +1218,5 @@ class State:
         s.templates = {str(k): [str(g) for g in v] for k, v in (snap.get("templates") or {}).items()}
         s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
         s.first_solve = str(snap.get("first_solve") or "")
+        s.data_guide = dict(snap.get("data_guide") or {})
         return s

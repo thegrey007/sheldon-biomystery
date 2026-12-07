@@ -1,0 +1,9 @@
+# Config 70 (62a + data guide + plan keeps the question) through the Claude Code CLI on a subscription
+# (see 62a_row_conservative_capped_cli.yaml: a separate arm from the API runs).
+extends: 62a_row_conservative_capped_cli.yaml
+
+tag: bmb-e-guide-cli
+notes: "62a CLI + data guide before the first list + plan keeps the question; 5 rounds, $1 cap at list prices."
+params:
+  data_guide: true
+  plan_keeps_question: true
