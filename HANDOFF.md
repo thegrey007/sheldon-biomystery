@@ -13,6 +13,23 @@ New chat: read this file first, then `CLAUDE.md` (every switch and config, throu
 - **Git:** this folder is a git repo (branch `candidate-analysis-batch`, remote `cs224v` = github.com/thegrey007/sheldon-biomystery). Commit/push only when asked. Don't merge Mete's commit (`dcd42c1` / `5ca6e53` on `cs224v/main`, unrelated history, Claude-CLI engine); the user said leave it.
 - Models: Haiku 5.5 for every stage (the user declined Opus for the judge/writer on cost). Judge on the benchmark side: Opus 5.5.
 
+## Latest (2026-12-07, later): run 73 (1/6), config 74 built (not run)
+
+- Run 73 (`bmb-e-favoured-cli__b90d949849`): 1/6 (hb041 tomato), $3.22 list. The right answer was never pruned; recsvh's picker stall fixed (6, 8, 6, 3, 7 tests), SBS3 #2 of 50 but finalize said SBS5; hb048 lost at the list step (diphenhydramine never listed). Row on Results 4 of the contender loop page.
+- Its picker kept fewer than 8 tests in 15 of 28 rounds: of the skips, 74 same measure, 52 near-copy, 18 already run, almost all tests that differ only by a gene / scan / mass (`measure_key` strips numbers; 80% word overlap).
+- Config 74 = 73 + `distinct_entities` (new) + `atest_repeat_entities`. Replay of 73's pools: 26 / 28 rounds fill 8 (the off replay matches the real picks exactly); `replay_narrowing.py` with the switch: right answer lost in 0 of 38 runs. Not run yet; expect about $4–5 list on the CLI.
+
+## 2026-12-07: run 72, the narrowing replay, config 73 built
+- **Run 72** (`bmb-e-testlog-cli__08646ddac4`, 70b + test log + robust only + 8 of 12): 2/6 (hb041 tomato, hb048 diphenhydramine, its first ever), $3.62 list price (70b: 1/6, $4.17). The writer cost fell only $2.73 → $2.03, not to ~$0.6 as planned.
+  - Bug found: on recsvh all 7 round-1 tests were fragile/artifact, so under robust-only every r = 0; the info picker's expected r (`bayes.expected_r`, the mean r so far) became 0, every gain 0, and rounds 2-5 picked no test. Fixed behind `pick_fixed_r`.
+- **Narrowing replay** (`analysis/contender_explainer/replay_narrowing.py` → `replay_narrowing.json`, Narrowing tab of the contender loop artifact, v24): 33 recorded Bayes runs replayed offline under 13 number schemes × judge cap (none / 0.1 / 0.25 / 0.5) × prune (0-0.5) × robust (own / on / off). Exact on the 23 row-judged runs.
+  - No setting narrows the pool by more than ~4% without losing the right answer in some run; today's (1 / 0.7 / 0.05, cap 0.25, prune 0.05) already loses it in 2 (70b recx4, 71 recsvh).
+  - Losses come from single wrong ×0.05 rule-outs by robust tests (a failed lookup "MBNL1 has no transcript rows", a top-of-ranking question "is SBS5 largest"), not from pile-ups of weakens.
+  - The judge cap barely matters (0-1 run, ~1 point of pool): only 19 edits were ever clipped; 34 judge reasonings say it held back because of the limit, which the replay cannot recover.
+  - Best safe setting: favoured ×1.25, rule out 0.3, cap 0.25, prune 0.05, robust only: 0 lost, right answer top-1 in 8 (today 6).
+- **Config 73** (`73_favoured_ruleout_cli.yaml`, tag `bmb-e-favoured-cli`, built, tested offline, not run): 72 + `pick_fixed_r` + `bayes_rule_out: 0.3` + `row_favoured: 1.25`. Real `bayes.chances`/`prune` under its numbers reproduce the replay on all 22 capped recorded runs. Expected about $3.5-4.5 list price for the 6 tasks. Ask before launching.
+- Tests: 757 passed, 7 skipped on the Mac; frozen 61 / 62a / 62b unchanged. Nothing committed.
+
 ## 2026-12-06: data guide runs, config 72 built
 - **Data guide** (`data_guide`, `data_guide_no_answer`; CLAUDE.md has the details), all through the Claude Code CLI on the subscription, 6 tasks:
   - run 70 (`bmb-e-guide-cli__253c01fcc9`): stopped in round 1, two of its first three guides stated a guess; no answers.

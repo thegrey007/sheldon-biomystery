@@ -1,0 +1,11 @@
+# 73 + tests that differ by a name (a gene, a sample, a mass) are no longer copies: run 73's picker kept
+# fewer than 8 tests in 15 of 28 rounds, because "For ELF3, ..." and "For ANO2, ..." counted as one
+# near-copy and "MS1 ion intensity at m/z 328.154" / "... 288.159" as one measurement.
+# distinct_entities: the picker's near-copy and same-measure checks and bayes._clusters keep such tests
+# apart; atest_repeat_entities (Mete's): the same for tests already run in earlier rounds.
+extends: 73_favoured_ruleout_cli.yaml
+tag: bmb-e-entities-cli
+notes: "73 + distinct_entities + atest_repeat_entities; 5 rounds, $1.5 cap at list prices."
+params:
+  distinct_entities: true
+  atest_repeat_entities: true

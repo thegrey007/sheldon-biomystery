@@ -164,15 +164,30 @@ def snap(w: float) -> float:
     return min(ROW_VALUES, key=lambda v: abs(v - max(float(w), 0.05)))
 
 
-def row_weight(t: Any, p: str, wk: float, wo: float) -> float:
+def favoured(t: Any, p: str) -> bool:
+    """The fired rule keeps p and some other rule of the test names it: the test bore on p and the
+    answer that came up fits it."""
+    rule = next((r for r in t.rules if r["id"] == t.fired), None)
+    if rule is None or p in rule["rule_out"] or p in rule["weaken"]:
+        return False
+    return any(p in r.get("rule_out", []) or p in r.get("weaken", []) for r in t.rules if r["id"] != t.fired)
+
+
+def row_weight(t: Any, p: str, wk: float, wo: float, fav: float = 1.0) -> float:
     """Candidate p's number in the row of the answer that came up: the judge's edited row if any
-    (an unlisted candidate is 1), else the writer's rule (keep 1, weaken wk, rule out wo)."""
+    (an unlisted candidate is 1), else the writer's rule (keep 1, weaken wk, rule out wo).
+    `row_favoured` (fav != 1): a piece the writer's table favours (`favoured`) has its number times
+    fav, unless the judge's row is neutral (all 1)."""
     if t.judged_row:
-        return t.judged_row.get(p, 1.0)
+        w = t.judged_row.get(p, 1.0)
+        if fav != 1.0 and set(t.judged_row.values()) != {1.0} and favoured(t, p):
+            w *= fav
+        return w
     rule = next((r for r in t.rules if r["id"] == t.fired), None)
     if rule is None:
         return 1.0
-    return wo if p in rule["rule_out"] else wk if p in rule["weaken"] else 1.0
+    w = wo if p in rule["rule_out"] else wk if p in rule["weaken"] else 1.0
+    return w * fav if fav != 1.0 and favoured(t, p) else w
 
 
 def writer_row(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float]:
@@ -180,10 +195,21 @@ def writer_row(t: Any, live: list[str], wk: float, wo: float) -> dict[str, float
     return {p: (wo if rule and p in rule["rule_out"] else wk if rule and p in rule["weaken"] else 1.0) for p in live}
 
 
-def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0) -> float:
+def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0, fav: float = 1.0) -> float:
     """log of r * w + (1 - r): the row number softened by the reruns' reliability; w is at least `floor`."""
     r = t.reliability
-    return math.log(r * max(row_weight(t, p, wk, wo), floor) + (1 - r))
+    return math.log(r * max(row_weight(t, p, wk, wo, fav), floor) + (1 - r))
+
+
+def favour(run: Any) -> float:
+    """`row_favoured`: the factor for a piece the fired answer favours (1 = off)."""
+    return float(run.param("row_favoured", 1.0) or 1.0)
+
+
+def scored_row(run: Any, t: Any, live: list[str]) -> dict[str, float]:
+    """The row the chances use for `t`'s answer: the judge's row or the writer's, with `row_favoured`."""
+    wk, wo = _weights(run)
+    return {p: row_weight(t, p, wk, wo, favour(run)) for p in live}
 
 
 def covered(t: Any) -> set[str]:
@@ -196,7 +222,7 @@ def row_logs(run: Any, t: Any, live: list[str], wk: float, wo: float, floor: flo
     """`row_log` for every live piece. Under `row_uncovered: median` a piece that no rule of the test names
     (written before it was listed, while it was dormant, or left out) gets the median number of the pieces
     the test names, so the test moves it as a typical named piece and not as one it fits best."""
-    out = {p: row_log(t, p, wk, wo, floor) for p in live}
+    out = {p: row_log(t, p, wk, wo, floor, favour(run)) for p in live}
     if str(run.param("row_uncovered", "keep")) != "median":
         return out
     named = covered(t)
@@ -222,14 +248,16 @@ def counted(run: Any) -> list[Any]:
 
 
 def _clusters(run: Any, tests: list[Any]) -> list[list[Any]]:
-    """Tests that measure one quantity (`same_measure`) about one answer group (`same_group`), one cluster each."""
+    """Tests that measure one quantity (`same_measure`) about one answer group (`same_group`), one cluster each;
+    under `distinct_entities` a test that differs by a name from the cluster's first test starts its own."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
     out: list[tuple[str, list[Any]]] = []
     for t in tests:
         key = at.measure_key(t)
         for k, members in out:
-            if at.same_measure(k, key) and all(at.same_group(run, t, m) for m in members):
+            if at.same_measure(k, key) and all(at.same_group(run, t, m) for m in members) and not (
+                    at.distinct_entities(run) and at.differ_by_name(t, members[0])):
                 members.append(t)
                 break
         else:
@@ -390,7 +418,10 @@ def settled(run: Any) -> bool:
 
 
 def expected_r(run: Any) -> float:
-    """The mean reliability of this run's checked tests, or `bayes_expect_r` before any."""
+    """The mean reliability of this run's checked tests, or `bayes_expect_r` before any (always, under
+    `pick_fixed_r`)."""
+    if run.param("pick_fixed_r", False):
+        return float(run.param("bayes_expect_r", 0.8))  # each test judged on its own, not by the old tests
     rs = [t.reliability for t in run.state.atests.values() if t.reliability >= 0]
     return sum(rs) / len(rs) if rs else float(run.param("bayes_expect_r", 0.8))
 

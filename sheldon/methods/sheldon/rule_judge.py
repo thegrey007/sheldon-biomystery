@@ -77,6 +77,14 @@ def notes(run: Any, t: Any) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def _two_down(run: Any, scale: str) -> dict[str, str]:
+    """On the two-value scale, the numbers a row can push down to when `bayes_rule_out` is not 0.05."""
+    wo = run.param("bayes_rule_out", None)
+    if scale != "two" or wo is None or abs(float(wo) - 0.05) < 1e-12:
+        return {}
+    return {"two_down": f"0.7 or {float(wo):g}", "w_out": f"{float(wo):g}"}
+
+
 def quoted(run: Any, t: Any, quote: str) -> bool:
     q = _flat(quote).strip(" .\"'")
     return len(q) >= 8 and q in _flat(notes(run, t))
@@ -128,7 +136,7 @@ def judge_step(run: Any, tests: list[Any]) -> Any:
     cap = run.param("judge_cap", None)
     ctx = dict(situation=run.situation(), mode=m, tests=[_view(run, t) for t in tests], pieces=pieces, reasoning=why,
                scale=scale, cap=(f"{float(cap) * 100:g}%" if cap is not None else ""),
-               table=_b.share_row_mode(run))
+               table=_b.share_row_mode(run), **_two_down(run, scale))
     if m == "row":
         schema, tool = (RuleJudgeRowCappedOut, SUBMIT_RULE_JUDGE_ROW_CAPPED) if cap is not None else \
             (RuleJudgeRowOut, SUBMIT_RULE_JUDGE_ROW)

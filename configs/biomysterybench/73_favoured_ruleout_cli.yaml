@@ -1,0 +1,13 @@
+# 72 + three fixes from the offline narrowing replay (analysis/contender_explainer/replay_narrowing.py):
+# pick_fixed_r (the picker scores every test at trust bayes_expect_r 0.8, so a bad first round cannot stop
+# testing, as on recsvh in run 72), bayes_rule_out 0.3 (a wrong robust rule-out no longer removes the
+# right answer at once) and row_favoured 1.25 (a piece the test bore on and the answer fits gains a little).
+# Replayed on 23 recorded runs with prune 0.05, cap 0.25, robust only: right answer lost in 0 (today 2),
+# top-1 in 8 (today 6).
+extends: 72_test_log_cli.yaml
+tag: bmb-e-favoured-cli
+notes: "72 + fixed-trust picker + rule out 0.3 + favoured x1.25; 5 rounds, $1.5 cap at list prices."
+params:
+  pick_fixed_r: true
+  bayes_rule_out: 0.3
+  row_favoured: 1.25

@@ -41,8 +41,15 @@ def question(ev: list[dict]) -> str:
     return q.group(1).strip() if q else ""
 
 
+def _usd(e: dict) -> float:
+    """What one trace event cost: an API call (`llm`) or a Claude Code CLI step (`engine.claude_cli`, list price)."""
+    if e["kind"] == "llm":
+        return (e.get("usage") or {}).get("cost_usd", 0) or 0
+    return (e.get("usd", 0) or 0) if e["kind"] == "engine.claude_cli" else 0
+
+
 def cost(ev: list[dict]) -> float:
-    return round(sum((e.get("usage") or {}).get("cost_usd", 0) or 0 for e in ev if e["kind"] == "llm"), 3)
+    return round(sum(_usd(e) for e in ev), 3)
 
 
 def claim(c: dict, H: dict, O: dict) -> dict:
@@ -89,7 +96,9 @@ BAYES_ARMS = (("60a prune", "bmb-e-atests-bayes-prune"), ("60b rank only", "bmb-
               ("60c none + widen", "bmb-e-atests-bayes-widen"), ("60d judge rewrites", "bmb-e-atests-bayes-judge-rewrite"),
               ("60e judge dials", "bmb-e-atests-bayes-judge-dials"),
               ("61 row judge + new finalize", "bmb-e-atests-final"),
-              ("62a conservative, capped", "bmb-e-atests-final-a"), ("62b whole table, capped", "bmb-e-atests-final-b"))
+              ("62a conservative, capped", "bmb-e-atests-final-a"), ("62b whole table, capped", "bmb-e-atests-final-b"),
+              ("70b 62a + data guide (CLI)", "bmb-e-guide-strict-cli"),
+              ("71 70b until ≤10 live (CLI)", "bmb-e-guide-until10-cli"))
 GOLD_MATCH = {"hb048": lambda s: s == "diphenhydramine", "hb028": lambda s: "diabet" in s,
               "recx4bsaa5zoxy3nv": lambda s: "mbnl1" in s, "hb041": lambda s: s == "tomato",
               "recsvhviava5okg19": lambda s: s == "sbs3", "hb003": lambda s: s in ("itgav", "f3")}
@@ -103,6 +112,51 @@ def results3() -> list[dict]:
     order = [a for a, _ in BAYES_ARMS]
     out.sort(key=lambda r: (r["task_id"], order.index(r["arm"]) if r["arm"] in order else 99))
     return out
+
+
+#: Results 4: 62a and the data-guide runs, each from its own run folder (run 70 was stopped in round 1: no answers)
+GUIDE_RUNS = (("62a conservative, capped", "bmb-e-atests-final-a__1e1e37bff6"),
+              ("70b 62a + data guide (CLI)", "bmb-e-guide-strict-cli__5692149b5c"),
+              ("71 70b until ≤10 live (CLI)", "bmb-e-guide-until10-cli__9a0f085030"),
+              ("72 70b + test log, robust only, 8 of 12 (CLI)", "bmb-e-testlog-cli__08646ddac4"),
+              ("73 72 + fixed-trust picker, rule out 0.3, favoured x1.25 (CLI)", "bmb-e-favoured-cli__b90d949849"))
+
+
+def results4() -> list[dict]:
+    """62a vs 70b (62a + data guide) vs 71 (70b run on until 10 or fewer live), the 6 tasks each."""
+    out = []
+    for label, run in GUIDE_RUNS:
+        d = Path(f"{P}{run}")
+        out += one_run(label, d, [f.stem for f in (d / "traces").glob("*.jsonl")
+                                  if "." not in f.stem and '"round.done"' in f.read_text()])
+    order, tasks = [a for a, _ in GUIDE_RUNS], list(GOLD)
+    out.sort(key=lambda r: (order.index(r["arm"]), tasks.index(r["task_id"]) if r["task_id"] in tasks else 99))
+    return out
+
+
+#: Results 5: config 74 on 16 tasks (our 6 + 10 from Mete's exp179 / exp180 audit), with 73 on our 6
+RESULTS5_RUNS = (("74 73 + names are not copies (CLI)", "bmb-e-entities-cli__3d907264ca"),
+                 ("73 72 + fixed-trust picker, rule out 0.3, favoured x1.25 (CLI)", "bmb-e-favoured-cli__b90d949849"))
+RESULTS5_TASKS = ("hb048", "hb028", "recx4bsaa5zoxy3nv", "hb041", "recsvhviava5okg19", "hb003",
+                  "rectaxd8eganpl4lw", "rece8yuamgclcpj9i", "hb017", "hb050", "reccslfjnjcfdpgak", "hb047",
+                  "recmp75e1chtpzx3c", "hb024", "recaikavdwoimjy3b", "hb025")
+
+
+def results5() -> dict:
+    """Run 74 (and 73 where it ran) per task, plus Mete's plain-SHELDON and direct shares right per task."""
+    runs = []
+    for label, run in RESULTS5_RUNS:
+        d = Path(f"{P}{run}")
+        if not d.exists():
+            continue
+        runs += one_run(label, d, [f.stem for f in (d / "traces").glob("*.jsonl")
+                                   if "." not in f.stem and '"round.done"' in f.read_text()])
+    order = [a for a, _ in RESULTS5_RUNS]
+    runs.sort(key=lambda r: (order.index(r["arm"]), RESULTS5_TASKS.index(r["task_id"])
+                             if r["task_id"] in RESULTS5_TASKS else 99))
+    base = json.loads((Path(__file__).parent / "mete_baseline.json").read_text())["tasks"]
+    return {"runs": runs, "tasks": [SHORT.get(t, t) for t in RESULTS5_TASKS],
+            "baseline": {SHORT.get(t, t): base.get(t) for t in RESULTS5_TASKS}}
 
 
 def bayes_trail(d: Path, ev: list[dict], fin: dict) -> dict:
@@ -307,6 +361,33 @@ def claims_run(runs: list[str], task: str) -> dict:
                 cost=round(sum(cost.values()), 3), rounds=rounds, pieces=pieces)
 
 
+def finalize_step(ev: list[dict], H: dict, pieces: list[dict], answer: str, cost: float) -> dict | None:
+    """The closing call as one more round: the chances it was shown (the last `bayes.update`), every
+    command it ran with the output's summary, and which candidate its answer is. Finalize picks an
+    answer; it does not update the chances."""
+    last = max((i for i, e in enumerate(ev) if e["kind"] == "round.done"), default=None)
+    if last is None:
+        return None
+    tail = ev[last:]
+    up = [e for e in tail if e["kind"] == "bayes.update"] or [e for e in ev[:last] if e["kind"] == "bayes.update"][-1:]
+    shown = {H[p]["subject"]: round(v, 4) for g in (up[-1]["chances"].values() if up else [])
+             for p, v in g.items() if p in H}
+    calls = [u for e in tail if e["kind"] == "llm" and e.get("tag") == "finalize"
+             for u in (e.get("tool_use") or []) if not u["name"].startswith("submit")]
+    outs = [e for e in tail if e["kind"] == "tool"]
+    cmds = [dict(tool=u["name"], cmd=str((u.get("input") or {}).get("command") or json.dumps(u.get("input")))[:4000],
+                 out=str(o.get("summary", ""))[:3000] if o else "", ok=bool(o.get("ok")) if o else None)
+            for u, o in zip(calls, outs + [None] * (len(calls) - len(outs)))]
+    a = answer.strip().lower()
+    names = list(shown) or [p["name"] for p in pieces]
+    pick = next((n for n in names if n.lower() == a), None) or \
+        next((n for n in sorted(names, key=lambda n: -shown.get(n, 0)) if a and (n.lower() in a or a in n.lower())), None)
+    judged = [e for e in tail if e["kind"] == "rule_judge.verdict"]
+    return dict(chances=shown, commands=cmds, pick=pick, judged=len(judged),
+                rechecked=sum(len(e.get("checked", [])) for e in tail if e["kind"] == "denoise.pass"),
+                cost=round(cost, 4))
+
+
 def one_run(label: str, d: Path, tasks: list[str]) -> list[dict]:
     out = []
     scores = {}
@@ -335,9 +416,9 @@ def one_run(label: str, d: Path, tasks: list[str]) -> list[dict]:
             return next((r for r in sorted(ends) if t <= ends[r]), None)
         cost = {}
         for e in ev:
-            if e["kind"] == "llm":
+            if e["kind"] in ("llm", "engine.claude_cli"):
                 r = rnd_of(e["t"])
-                cost[r] = cost.get(r, 0) + ((e.get("usage") or {}).get("cost_usd", 0) or 0)
+                cost[r] = cost.get(r, 0) + _usd(e)
         listed = [e for e in ev if e["kind"] == "contenders.listed"]
         rounds, prev = [], len(listed[0]["added"]) if listed else 0
         for r in sorted(ends):
@@ -399,8 +480,9 @@ def one_run(label: str, d: Path, tasks: list[str]) -> list[dict]:
         fz = [e for e in ev if e["kind"] == "finalize"]
         fin_reason = (fz[-1].get("reason") or "") if fz else ""
         fin_conf = fz[-1].get("confidence") if fz else None
+        fstep = finalize_step(ev, H, pieces, str(pr.get("answer") or ""), cost.get(None, 0)) if bt else None
         out.append(dict(arm=label, run=d.name.split("__")[-2] + "__" + d.name.split("__")[-1], bayes=bool(bt),
-                        final_reason=fin_reason, final_confidence=fin_conf,
+                        final_reason=fin_reason, final_confidence=fin_conf, finalize=fstep,
                         gold_names=bt["gold"] if bt else [],
                         task=SHORT.get(task, task), task_id=task,
                         gold=GOLD.get(task, ""), answer=str(pr.get("answer") or "")[:200],
@@ -502,8 +584,29 @@ def current_example() -> dict:
                 cost=round(cost(ev), 3), gold=GOLD.get(NOW_TASK, ""))
 
 
+ARM_LABEL = {"atests-final": "61", "atests-final-a": "62a", "atests-final-b": "62b", "guide-strict-cli": "70b",
+             "guide-until10-cli": "71", "testlog-cli": "72", "atests-bayes-prune": "60a", "atests-bayes-rank": "60b",
+             "atests-bayes-widen": "60c", "atests-bayes-judge-rewrite": "60d", "atests-bayes-judge-dials": "60e"}
+
+
+def narrowing() -> dict:
+    """`replay_narrowing.py`'s grid, compact: every setting and, per recorded run, [live, start, lost, rank]."""
+    p = Path(__file__).parent / "replay_narrowing.json"
+    if not p.exists():
+        return {}
+    d = json.loads(p.read_text())
+    first = d["rows"][0]["runs"]
+    runs = [{"arm": ARM_LABEL.get(r["arm"], r["arm"]), "task": r["task"][:6], "judged": r["judged"]} for r in first]
+    rows = [{"s": r["scheme"], "c": r["cap"], "p": r["prune"], "b": r["robust"],
+             "x": [[x["live"], x["start"], int(x["lost"]), x["rank"]] for x in r["runs"]]} for r in d["rows"]]
+    return {"runs": runs, "rows": rows, "schemes": d["schemes"]}
+
+
 def main() -> None:
-    out: dict = {"results": atest_results(), "results2": results2(), "results3": results3(), "now": current_example()}
+    out: dict = {"results": atest_results(), "results2": results2(), "results3": results3(), "results4": results4(), "results5": results5(),
+                 "narrowing": narrowing(), "now": current_example()}
+    guide = ROOT / "analysis" / "data_guide" / "compare.json"
+    out["guide"] = json.loads(guide.read_text())["rows"] if guide.exists() else []
 
     # every task's question and its blank (all real tasks have one blank)
     blanks = []

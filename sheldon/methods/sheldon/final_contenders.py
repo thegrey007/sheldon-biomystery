@@ -214,7 +214,10 @@ def tests_text(run: Any) -> str:
         out.append(f"  Rules as written ({t.fired + ' fired' if fired else 'no rule fired'}): {_table(run, t.rules)}")
         if fired and bayes.row_mode(run) and not plain:
             live = [h.id for h in ct._live(run)]
-            row = {p: t.judged_row.get(p, 1.0) for p in live} if t.judged_row else bayes.writer_row(t, live, *bayes._weights(run))
+            if bayes.favour(run) != 1.0:
+                row = bayes.scored_row(run, t, live)
+            else:
+                row = {p: t.judged_row.get(p, 1.0) for p in live} if t.judged_row else bayes.writer_row(t, live, *bayes._weights(run))
             from sheldon.methods.sheldon.rule_judge import row_text  # noqa: PLC0415
             out.append(f"  Row used for this answer ({'the judge' if t.judged_row else 'as written'}; number: candidates): "
                        f"{row_text(s, row)}")

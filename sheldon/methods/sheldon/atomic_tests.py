@@ -24,6 +24,7 @@ import asyncio
 import builtins
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 from sheldon.core.types import Usage
@@ -130,6 +131,36 @@ def _repeat(run: Any, t: Any, x: Any) -> bool:
     if not run.param("atest_repeat_entities", False):
         return True
     return not ((a ^ b) & (_entity_words(t) | _entity_words(x)))
+
+
+def _named_words(text: str) -> set[str]:
+    """The normalized words of one text's tokens that name a thing, by `_entity_words`' token rule."""
+    return _entity_words(SimpleNamespace(question=text, method=""))
+
+
+def distinct_entities(run: Any) -> bool:
+    """`distinct_entities: true`: two tests that differ in a word naming a thing (a gene, a sample, a mass) are
+    never a near copy or one measurement, in the picker or in the chance update's clusters."""
+    return bool(run.param("distinct_entities", False))
+
+
+def differ_by_name(t: Any, x: Any) -> bool:
+    """Whether a word that differs between two tests' question + method, or between their `measures`, names a
+    thing in either one (`_entity_words`)."""
+    a, b = _words(t), _words(x)
+    if (a ^ b) & (_entity_words(t) | _entity_words(x)):
+        return True
+    mt, mx = str(getattr(t, "measures", "") or ""), str(getattr(x, "measures", "") or "")
+    wa, wb = set(ct._norm(mt).split()), set(ct._norm(mx).split())
+    return bool((wa ^ wb) & (_named_words(mt) | _named_words(mx)))
+
+
+def same_measure_t(run: Any, t: Any, x: Any) -> bool:
+    """Whether tests `t` and `x` measure one quantity (`same_measure` on `measure_key`); under
+    `distinct_entities`, not when they differ by a name (`differ_by_name`)."""
+    if not same_measure(measure_key(t), measure_key(x)):
+        return False
+    return not (distinct_entities(run) and differ_by_name(t, x))
 
 
 def _ran(run: Any) -> list[Any]:
@@ -473,7 +504,8 @@ def tests_step(run: Any) -> Any:
                value_baseline=bool(run.param("score_value_baseline", False)),
                item_blind_keeps=bool(run.param("item_blind_keeps_scores", False)),
                shared_leaders=_shared_leaders_line(found) if found else "",
-               rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False)
+               rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False,
+               **_row_numbers(run))
     if found:
         run.ctx.trace.log("atomic_tests.shared_leaders", round=run.round,
                           leaders=[{"template": t, "value": v, "items": gs} for t, v, gs in found])
@@ -647,7 +679,8 @@ def pick(run: Any, k: int) -> list[Any]:
     def clash(t: Any, ch: list[Any]) -> bool:
         return any(same_group(run, t, x) and (
             ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
-            or _similar(_words(t), _words(x))) for x in ch)
+            or (_similar(_words(t), _words(x)) and not (distinct_entities(run) and differ_by_name(t, x))))
+            for x in ch)
 
     if info(run) or edges(run):
         return _pick_info(run, k, pool, skipped, sh, clash)
@@ -682,8 +715,7 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
             break
         if gain[t.id] <= 1e-9 or clash(t, chosen):
             continue
-        key = measure_key(t)
-        if any(same_group(run, t, x) and same_measure(key, measure_key(x)) for x in chosen):
+        if any(same_group(run, t, x) and same_measure_t(run, t, x) for x in chosen):
             continue
         chosen.append(t)
     filled = []
@@ -707,6 +739,17 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
 
 
 # -- running a test ---------------------------------------------------------------------------------
+
+def _row_numbers(run: Any) -> dict[str, str]:
+    """The writer's weaken / rule-out numbers for the prompt, only where the config sets them (else the
+    prompt's own 0.7 / 0.05 text, as the frozen arms send)."""
+    out = {}
+    for key, name in (("bayes_weaken", "w_weaken"), ("bayes_rule_out", "w_out")):
+        v = run.param(key, None)
+        if v is not None:
+            out[name] = f"{float(v):g}"
+    return out
+
 
 def _need_answer(out: Any) -> str | None:
     if str(getattr(out, "finding", "") or "").strip():
