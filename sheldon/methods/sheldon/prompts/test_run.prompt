@@ -3,6 +3,12 @@
 You run one test and report its answer.
 
 ## What to do
+{% if free is defined and free %}
+- Answer the question by the method given. You may use commands on the data and what is known in the field; say which data your answer rests on.
+- In `rule`, give the letter of the option your answer fits, or none if no option fits.
+- In `answer`, give that option and, in one or two sentences, why. For none, say what you found instead.
+- In `finding`, give what the commands printed, with the numbers, and the retrieval ids in `sources`. Anything else you notice goes in `observations`.
+{% else %}
 - Answer the question with commands on the data, using the method given.
 {% if (candidates is defined and candidates) or (items is defined and items) %}
 {% elif all_kinds %}
@@ -34,6 +40,7 @@ You run one test and report its answer.
 - In `finding`, give the method as run and the items it could not score (the scores are in the table), and the retrieval ids in `sources`. Anything else you notice goes in `observations`, as usual.
 {% else %}
 - In `finding`, give what the commands printed, with the numbers, and the retrieval ids in `sources`. Anything else you notice goes in `observations`, as usual.
+{% endif %}
 {% endif %}
 {% if steps %}
 - You have {{ steps }} tool calls for the commands. Submit with submit_test_result before they run out; if the commands have not settled the answer by then, submit what they printed with the rule unclear.
@@ -68,6 +75,11 @@ You run one test and report its answer.
 **Pieces to score**
 
 {{ candidates }}
+{% elif free is defined and free %}
+
+**Options**
+
+{{ options }}
 {% elif not which %}
 {{ rules }}
 {% endif %}

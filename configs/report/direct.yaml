@@ -1,0 +1,9 @@
+# The direct baseline as compared in the report: one agent session with the isolated shell, in the same
+# environment as cl.yaml (Haiku 5.5 through the Claude Code CLI, Opus 5.5 judge, $1.5 and 4 h per task, the
+# same 20 tasks).
+extends: ../biomysterybench/66c_direct_cli.yaml
+tag: report-direct
+notes: "Direct baseline as in the report; $1.5 / 4 h per task."
+tasks: "hb041,hb003,recx4bsaa5zoxy3nv,rec35farlwqz6kmy7,recav6jt6q0aa9sjs,hb023,hb052,hb038,reci6iglwiertmyyk,recbkqinqhpfdn9bq,hb029,recc3vmqjrsefqw57,recmiryoehog9bvce,hb009,rec6xeqyddiz6desi,recvnlq3i6id6qqge,hb035,hb015,rechnr2wkqiqxjwlv,hb044"
+concurrency: 3
+cache: false

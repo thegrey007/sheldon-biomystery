@@ -35,9 +35,11 @@ from sheldon.methods.sheldon.schemas import (
     SUBMIT_TEST_ITEM_SCORES,
     SUBMIT_TEST_NAME,
     SUBMIT_TEST_RESULT,
+    SUBMIT_TEST_RESULT_FREE,
     SUBMIT_TEST_SCORE_ROWS,
     SUBMIT_TEST_SCORES,
     SUBMIT_TESTS,
+    SUBMIT_TESTS_FREE,
     SUBMIT_TESTS_LINKED,
     SUBMIT_TESTS_MARKED,
     SUBMIT_TESTS_NET,
@@ -52,6 +54,8 @@ from sheldon.methods.sheldon.schemas import (
     AtomicTestsNetOut,
     AtomicTestsOut,
     AtomicTestsScoredOut,
+    FreeResultOut,
+    FreeTestsOut,
     RunnerSetupOut,
     with_setup,
 )
@@ -63,6 +67,46 @@ REPEAT = 0.8  # word-set overlap at which a test counts as one already run
 
 def enabled(run: Any) -> bool:
     return bool(run.param("atomic_tests", False)) and getattr(run.state, "contenders_on", False)
+
+
+def free(run: Any) -> bool:
+    """`free_tests`: each test is any question with lettered options (a, b, ... and none of the above); all the
+    written tests run, and the rule judge writes each answer's row."""
+    return bool(run.param("free_tests", False))
+
+
+LETTERS = "abcdefghij"
+
+
+def option_rules(options: list[str]) -> list[dict[str, Any]]:
+    """The rule table of a multiple-choice test: one rule per option, by letter, and none of the above; no rule
+    touches a piece (the judge writes the row)."""
+    opts = [" ".join(str(o).split()) for o in options if str(o).strip()][:len(LETTERS) - 1]
+    rules = [{"id": LETTERS[i], "when": o, "rule_out": [], "weaken": [], "then": "", "match": ""}
+             for i, o in enumerate(opts)]
+    return rules + [{"id": "none", "when": "none of the above", "rule_out": [], "weaken": [], "then": "", "match": ""}]
+
+
+def options_text(t: Any) -> str:
+    return "\n".join(f"- {r['id']}: {r['when']}" for r in t.rules)
+
+
+def _need_free(run: Any) -> Any:
+    def need(out: Any) -> str | None:
+        seen: set[str] = set()
+        for i, t in enumerate(out.tests, 1):
+            if not t.question.strip():
+                return f"test {i} has no question."
+            if len([o for o in t.options if str(o).strip()]) < 2:
+                return f"test {i} has fewer than two options. Give two to six answer options."
+            q = ct._norm(t.question)
+            if q in seen:
+                return f"test {i} asks the same question as an earlier test. Make each test a different question."
+            seen.add(q)
+        if not out.tests:
+            return "the form has no tests."
+        return None
+    return need
 
 
 def _words(t: Any) -> set[str]:
@@ -506,6 +550,12 @@ def tests_step(run: Any) -> Any:
                shared_leaders=_shared_leaders_line(found) if found else "",
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False,
                **_row_numbers(run))
+    if free(run):
+        ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 5)), free=True,
+                   pieces=ctx["pieces"], tests=ctx["tests"], observations=ctx["observations"],
+                   test_log=logged, log=log)
+        return Step("tests", ctx, FreeTestsOut, SUBMIT_TESTS_FREE, "tests",
+                    steps=int(run.param("claims_probe_calls", 4)), require=_need_free(run))
     if found:
         run.ctx.trace.log("atomic_tests.shared_leaders", round=run.round,
                           leaders=[{"template": t, "value": v, "items": gs} for t, v, gs in found])
@@ -526,6 +576,17 @@ def apply_tests(run: Any, out: AtomicTestsOut | None) -> list[str]:
     for t in s.atests.values():
         if t.status == "proposed":  # an earlier round's unpicked test: its rules may be stale
             t.status = "dropped"
+    if free(run):
+        for d in (out.tests if out else []):
+            rules = option_rules(d.options)
+            if not d.question.strip() or len(rules) < 3:
+                continue
+            t = s.add_atest(d.question, d.method.strip(), "multiple choice", rules, run.round,
+                            measures=str(d.measures or ""))
+            made.append(t.id)
+        run.ctx.trace.log("atomic_tests.written", round=run.round, tests=made, free=True,
+                          options={tid: len(s.atests[tid].rules) - 1 for tid in made})
+        return made
     for d in (out.tests if out else []):
         if not d.question.strip() or not d.method.strip():
             continue
@@ -682,6 +743,12 @@ def pick(run: Any, k: int) -> list[Any]:
             or (_similar(_words(t), _words(x)) and not (distinct_entities(run) and differ_by_name(t, x))))
             for x in ch)
 
+    if free(run):  # every written test runs
+        chosen = [t for t in s.atests.values() if t.status == "proposed"][:k]
+        for t in chosen:
+            t.status = "picked"
+        run.ctx.trace.log("contenders.pick", round=run.round, picked=[t.id for t in chosen], score="all")
+        return chosen
     if info(run) or edges(run):
         return _pick_info(run, k, pool, skipped, sh, clash)
     rem = {t.id: removal(run, t, sh) for t in pool}
@@ -865,6 +932,13 @@ def _plain_run_step(run: Any, t: Any) -> Any:
                         steps=steps, require=score_tests.need_scores)
         return Step("test_run", ctx, AtomicScoreResultOut, SUBMIT_TEST_SCORES, f"test_run.{t.id}",
                     steps=steps, require=score_tests.need_scores)
+    if free(run):
+        ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
+                   answer_type="one option, by letter", which=False, free=True, options=options_text(t),
+                   kinds=kinds(run), all_kinds=which_on(run), rules="", candidates="", better="",
+                   steps=steps if run.param("test_turn_notice", False) else 0)
+        return Step("test_run", ctx, FreeResultOut, SUBMIT_TEST_RESULT_FREE, f"test_run.{t.id}",
+                    steps=steps, require=_need_answer)
     ctx = dict(situation=run.situation(), id=t.id, question=t.question, method=t.method,
                answer_type=t.answer_type, which=bool(t.blank), kinds=kinds(run), all_kinds=which_on(run),
                rules=f"**Rules**\n\n{rules}" if rules else "", candidates="", better="",
@@ -895,6 +969,9 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
         return t.observation
     t.answer = out.answer.strip()
     said = ct._norm(out.rule)
+    if free(run) and said not in ("", "unclear"):  # "b", "b) ...", "option b", "none of the above"
+        words = [w for w in said.split() if w != "option"]
+        said = "none" if words and words[0] == "none" else (words[0] if words else "")
     fired = None
     if said != "unclear" and (t.answer or said not in ("", "none")):
         if t.blank:

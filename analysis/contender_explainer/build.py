@@ -64,8 +64,10 @@ def claim(c: dict, H: dict, O: dict) -> dict:
 
 GOLD = {"hb048": "diphenhydramine", "hb028": "type 2 diabetes (diabetic cardiomyopathy)",
         "recx4bsaa5zoxy3nv": "MBNL1 knockdown", "hb041": "tomato", "recsvhviava5okg19": "SBS3",
-        "hb003": "ITGAV"}
-SHORT = {"recx4bsaa5zoxy3nv": "recx4", "recsvhviava5okg19": "recsvh"}
+        "hb003": "ITGAV", "rectaxd8eganpl4lw": "77%", "reccslfjnjcfdpgak": "10",
+        "hb047": "Sample_1, 2, 3, 7, 8, 9", "hb050": "aquaculture nutrients (N, P)"}
+SHORT = {"recx4bsaa5zoxy3nv": "recx4", "recsvhviava5okg19": "recsvh", "reccslfjnjcfdpgak": "reccsl",
+         "rectaxd8eganpl4lw": "rectax"}
 
 
 def tag_runs(label: str, tag: str) -> list[dict]:
@@ -101,7 +103,10 @@ BAYES_ARMS = (("60a prune", "bmb-e-atests-bayes-prune"), ("60b rank only", "bmb-
               ("71 70b until ≤10 live (CLI)", "bmb-e-guide-until10-cli"))
 GOLD_MATCH = {"hb048": lambda s: s == "diphenhydramine", "hb028": lambda s: "diabet" in s,
               "recx4bsaa5zoxy3nv": lambda s: "mbnl1" in s, "hb041": lambda s: s == "tomato",
-              "recsvhviava5okg19": lambda s: s == "sbs3", "hb003": lambda s: s in ("itgav", "f3")}
+              "recsvhviava5okg19": lambda s: s == "sbs3", "hb003": lambda s: s in ("itgav", "f3"),
+              "rectaxd8eganpl4lw": lambda s: s.strip() in ("77%", "77"), "reccslfjnjcfdpgak": lambda s: s.strip() == "10",
+              "hb047": lambda s: s == "sample_1, sample_2, sample_3, sample_7, sample_8, sample_9",
+              "hb050": lambda s: any(k in s for k in ("nutrient", "nitrogen", "nitrate", "ammon", "phosph", "aquacult"))}
 
 
 def results3() -> list[dict]:
@@ -157,6 +162,87 @@ def results5() -> dict:
     base = json.loads((Path(__file__).parent / "mete_baseline.json").read_text())["tasks"]
     return {"runs": runs, "tasks": [SHORT.get(t, t) for t in RESULTS5_TASKS],
             "baseline": {SHORT.get(t, t): base.get(t) for t in RESULTS5_TASKS}}
+
+
+#: Results 6: config 75 (multiple-choice tests, all run; fixed list) on 10 tasks, with 74 on the same 10
+RESULTS6_RUNS = (("75 multiple choice, fixed list (CLI)", "bmb-e-mcq-cli__24237a1d5e"),
+                 ("75 multiple choice, fixed list (CLI)", "bmb-e-mcq-cli__8098a429e9"),
+                 ("74 73 + names are not copies (CLI)", "bmb-e-entities-cli__3d907264ca"))
+RESULTS6_TASKS = ("hb048", "hb028", "recx4bsaa5zoxy3nv", "hb041", "recsvhviava5okg19", "hb003",
+                  "rectaxd8eganpl4lw", "hb050", "reccslfjnjcfdpgak", "hb047")
+
+
+def issues(d: Path, task: str, correct) -> dict:
+    """What went on in one run-75 task: where the leader and the right answer ended, how much the
+    judge and the checks moved things, and every test that pushed the right answer down."""
+    ev = [json.loads(x) for x in (d / "traces" / f"{task}.jsonl").open()]
+    fin = next(e for e in ev if e["kind"] == "sheldon.final")
+    H = {h["id"]: h["subject"] for h in fin["hypotheses"] if h.get("group")}
+    match = GOLD_MATCH.get(task, lambda s: False)
+    gold = {pid for pid, n in H.items() if match((n or "").lower())}
+    ups = [e for e in ev if e["kind"] == "bayes.update"]
+    end = {pid: v for g in ups[-1]["chances"].values() for pid, v in g.items()} if ups else {}
+    groups = ups[-1]["chances"] if ups else {}
+    gg = next((g for g, c in groups.items() if gold & set(c)), next(iter(groups), ""))
+    c = groups.get(gg, {})
+    order = sorted(c, key=lambda x: -c[x])
+    lead = order[0] if order else ""
+    gbest = max((p for p in gold if p in c), key=lambda p: c[p], default="")
+    tied = [H[p] for p in order if c[p] == c[lead]] if lead else []
+    rel = [e for e in ev if e["kind"] == "bayes.reliability"]
+    jv = [e for e in ev if e["kind"] == "rule_judge.verdict"]
+    runs = [e for e in ev if e["kind"] == "atomic_tests.run"]
+    T = {t["id"]: t for t in fin.get("atests", [])}
+    pred = next((json.loads(x) for x in (d / "predictions.jsonl").open() if json.loads(x)["task_id"] == task), {})
+    ans = str(pred.get("answer") or "")
+    down = []
+    for t in T.values():
+        row = t.get("judged_row") or {}
+        r = t.get("reliability", 0) or 0
+        w = min((row.get(p, 1) for p in gold), default=1)
+        if gold and w < 1 and r > 0:
+            down.append(dict(id=t["id"], round=t.get("round"), question=t.get("question", ""),
+                             measures=t.get("measures", ""), picked=(t.get("answer") or "")[:220],
+                             w=w, r=round(r, 3), factor=round(r * w + 1 - r, 3),
+                             because=((t.get("judge") or {}).get("because") or "")[:260]))
+    trail = [dict(round=u.get("round"), lead=round(max(u["chances"].get(gg, {0: 0}).values()), 4),
+                  gold=round(max((u["chances"].get(gg, {}).get(p, 0) for p in gold), default=0), 4))
+             for u in ups]
+    return dict(task=SHORT.get(task, task), correct=correct, n=len(c), gold=GOLD.get(task, ""),
+                lead=H.get(lead, ""), lead_ch=round(c.get(lead, 0), 4), tied=len(tied),
+                gold_name=H.get(gbest, "") if gbest else "", gold_ch=round(c.get(gbest, 0), 4) if gbest else None,
+                gold_rank=order.index(gbest) + 1 if gbest else None,
+                gold_listed=bool(gold), gold_gone=bool(gold) and not gbest,
+                flat=round(1 / len(c), 4) if c else 0,
+                judged=len(jv), kept=sum(1 for e in jv if not e.get("applied")),
+                mean_r=round(sum(e["reliability"] for e in rel) / max(1, len(rel)), 2),
+                artifact=sum(1 for e in rel if e["tier"] == "artifact"),
+                robust=sum(1 for e in rel if e["tier"] == "robust"),
+                unclear=sum(1 for e in runs if e["status"] == "unclear" or not e["rule"]), tests=len(runs),
+                follows=bool(lead) and H[lead].strip().lower() in ans.lower(), answer=ans[:120],
+                trail=trail, down=sorted(down, key=lambda x: x["factor"]))
+
+
+def results6() -> dict:
+    """Run 75 (two run folders) and run 74 on the same 10 tasks, plus what went wrong in 75."""
+    runs, iss = [], []
+    for label, run in RESULTS6_RUNS:
+        d = Path(f"{P}{run}")
+        if not d.exists():
+            continue
+        done = [f.stem for f in (d / "traces").glob("*.jsonl")
+                if "." not in f.stem and '"round.done"' in f.read_text() and f.stem in RESULTS6_TASKS]
+        got = one_run(label, d, done)
+        runs += got
+        if label.startswith("75"):
+            iss += [issues(d, r["task_id"], r["correct"]) for r in got]
+    order = list(dict.fromkeys(a for a, _ in RESULTS6_RUNS))
+    runs.sort(key=lambda r: (order.index(r["arm"]), RESULTS6_TASKS.index(r["task_id"])))
+    tasks = [SHORT.get(t, t) for t in RESULTS6_TASKS]
+    iss.sort(key=lambda x: tasks.index(x["task"]))
+    base = json.loads((Path(__file__).parent / "mete_baseline.json").read_text())["tasks"]
+    return {"runs": runs, "tasks": tasks, "issues": iss,
+            "baseline": {SHORT.get(t, t): base.get(t) for t in RESULTS6_TASKS}}
 
 
 def bayes_trail(d: Path, ev: list[dict], fin: dict) -> dict:
@@ -603,7 +689,7 @@ def narrowing() -> dict:
 
 
 def main() -> None:
-    out: dict = {"results": atest_results(), "results2": results2(), "results3": results3(), "results4": results4(), "results5": results5(),
+    out: dict = {"results": atest_results(), "results2": results2(), "results3": results3(), "results4": results4(), "results5": results5(), "results6": results6(),
                  "narrowing": narrowing(), "now": current_example()}
     guide = ROOT / "analysis" / "data_guide" / "compare.json"
     out["guide"] = json.loads(guide.read_text())["rows"] if guide.exists() else []

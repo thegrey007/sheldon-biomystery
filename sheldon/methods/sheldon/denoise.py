@@ -251,10 +251,11 @@ def link(run: Any, h: Any, items: list[Any] | None) -> list[str]:
 
 def pending(run: Any) -> list[Any]:
     """Observations not yet checked that some verdict relies on (supports or
-    refutes), those relied on by more hypotheses first, at most
+    refutes; under `free_tests`, every answered test), those relied on by more hypotheses first, at most
     `denoise_max_findings`."""
+    tested = set(_tests_of(run)) if run.param("free_tests", False) else set()  # free answers carry no verdicts
     decisive = [o for o in run.state.visible() if not o.tier
-                and any(v.get("relation") in ("supports", "refutes") for v in o.verdicts.values())]
+                and (o.id in tested or any(v.get("relation") in ("supports", "refutes") for v in o.verdicts.values()))]
     decisive.sort(key=lambda o: (-sum(v.get("relation") in ("supports", "refutes")
                                       for v in o.verdicts.values()), -o.round))
     return decisive[: int(run.param("denoise_max_findings", 8))]
@@ -279,7 +280,8 @@ def check_step(run: Any, obs: list[Any]) -> Any:
                          "rule": t.fired or "none",
                          "conditions": "; ".join(f"{r['id']}: {r['when']}" for r in t.rules)}
     k = int(run.param("bayes_reruns", 10))
-    ctx = dict(situation=run.situation(), steps=steps, findings=findings, bayes=True, reruns=k)
+    ctx = dict(situation=run.situation(), steps=steps, findings=findings, bayes=True, reruns=k,
+               **({"free": True} if run.param("free_tests", False) else {}))
     return Step("denoise", ctx, DenoiseBayesOut, SUBMIT_DENOISE_BAYES, "denoise", steps=steps,
                 require=_filed(ids, [i for i in ids if i in tests], k))
 
@@ -396,7 +398,8 @@ def apply_check(run: Any, out: DenoiseOut | None, retrievals: list[Any]) -> dict
 
 def _reliability(run: Any, o: Any, f: Any, tier: str, outputs: str, ran: bool) -> None:
     """`contender_update: bayes`: the test behind `o` gets r from its reruns: the share of
-    `bayes_reruns` that met the fired rule with a value this check printed, rescaled so chance
+    `bayes_reruns` that met the fired rule with a value this check printed (under `free_tests`, that picked
+    the same option), rescaled so chance
     agreement is 0; an artifact tier, or a check that ran nothing, is 0; under `bayes_robust_only` any
     tier but robust is 0."""
     from sheldon.methods.sheldon import bayes  # noqa: PLC0415
@@ -407,8 +410,9 @@ def _reliability(run: Any, o: Any, f: Any, tier: str, outputs: str, ran: bool) -
     k = max(1, int(run.param("bayes_reruns", 10)))
     reruns = [x.model_dump() for x in (getattr(f, "reruns", None) or [])]
     want = re.sub(r"\s+", "", t.fired.lower())
+    free = bool(run.param("free_tests", False))  # a multiple-choice rerun counts by its letter alone
     agree = sum(1 for x in reruns[:k] if want and re.sub(r"\s+", "", x["rule"].lower()) == want
-                and traced(x["value"], outputs))
+                and (free or traced(x["value"], outputs)))
     r = 0.0 if tier == "artifact" or not ran or not t.fired else bayes.reliability_of(agree / k, len(t.rules))
     robust_only = bool(run.param("bayes_robust_only", False))
     if robust_only and tier != "robust":  # only a robust result moves the chances (and reaches the judge)

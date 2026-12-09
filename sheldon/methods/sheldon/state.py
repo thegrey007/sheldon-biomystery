@@ -92,6 +92,9 @@ class Hypothesis:
     #: `contender_soft`: the piece's log weight from robust results; it is dormant (shelved, revivable)
     #: while it is far enough under its group's leader
     log_weight: float = 0.0
+    #: `judge_add`: a log offset on the piece's chance, set when the judge adds it so its chance starts at the
+    #: judge's number (0 for every other piece)
+    prior_log: float = 0.0
     #: `net_strikes`: robust answers that kept this piece where another outcome of the same test
     #: would have counted against it (test id -> 1 if that outcome rules it out, 1/2 if it weakens
     #: it), and the measurements that already struck or supported it (key -> test id)
@@ -345,6 +348,8 @@ class State:
         self.first_solve: str = ""
         #: `data_guide`: the guide written before the first list (summary, text, lookups, files, round)
         self.data_guide: dict = {}
+        #: `list_explore`: the methods the round-1 list step answered the question with (method, answer)
+        self.list_methods: list[dict] = []
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -1180,6 +1185,7 @@ class State:
             "restart": dict(self.restart),
             "first_solve": self.first_solve,
             **({"data_guide": dict(self.data_guide)} if self.data_guide else {}),
+            **({"list_methods": [dict(m) for m in self.list_methods]} if self.list_methods else {}),
         }
 
     @classmethod
@@ -1225,4 +1231,5 @@ class State:
         s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
         s.first_solve = str(snap.get("first_solve") or "")
         s.data_guide = dict(snap.get("data_guide") or {})
+        s.list_methods = [dict(m) for m in (snap.get("list_methods") or [])]
         return s

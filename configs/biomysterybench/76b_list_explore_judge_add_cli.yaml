@@ -1,0 +1,10 @@
+# 76a with a judge that may add candidates.
+# judge_add: the row judge also reads the blanks and the log of every test so far, and may add up to 2 values
+# a test measured or named (quote needed, not already listed), each starting at the chance it names
+# (0.1 possible / 0.3 likely / 0.6 very likely; Hypothesis.prior_log).
+extends: 76a_list_explore_cli.yaml
+tag: bmb-e-explore-add-cli
+notes: "76a + judge_add (up to 2 a call, at 0.1 / 0.3 / 0.6); 5 rounds, $1.5 cap."
+params:
+  judge_add: true
+  judge_add_max: 2

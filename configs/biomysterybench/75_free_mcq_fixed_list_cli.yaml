@@ -1,0 +1,17 @@
+# 74 with free multiple-choice tests and a fixed candidate list.
+# free_tests: each test is any question with 2-6 options (a, b, ... plus none of the above), answered with
+# commands, field knowledge or both; all 5 written tests run (no picker); reruns count by letter; the rule
+# judge writes each answer's row (1 / 0.7 / 0.3) from scratch. contender_fixed_list: round 1 lists named
+# values only (no ranges or sets) and no list step runs after it (reccsl grew 24 -> 168 pieces, rectax
+# 19 -> 329 in run 74 from range narrowing).
+extends: 74_distinct_entities_cli.yaml
+tag: bmb-e-mcq-cli
+notes: "74 + free_tests + contender_fixed_list, 5 tests a round all run, judge 1/0.7/0.3 uncapped; 5 rounds, $1.5 cap."
+params:
+  free_tests: true
+  contender_fixed_list: true
+  n_tests: 5
+  contender_k: 5
+  bayes_robust_only: false
+  judge_cap: null
+  judge_values: [1, 0.7, 0.3]

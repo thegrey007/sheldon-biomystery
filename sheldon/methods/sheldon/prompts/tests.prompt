@@ -1,5 +1,21 @@
 {# Atomic tests (`atomic_tests: true`): questions about the data with decision rules on their answers. #}
 [system]
+{% if free is defined and free %}
+You write the tests that will tell the live pieces apart.
+
+## What a test is
+- One question the data can answer, in `question`, and how to answer it, in `method`: commands on the data, a reading of the data with what is known in the field, or both.
+- Two to six short answer options, in `options`, that do not overlap. The person who runs the test picks one, or "none of the above" with a reason, so the options need not cover every outcome.
+- Write the options about what the data show, not about which piece is the answer. The person who runs the test sees the question, the method and the options, never the pieces.
+- In `measures`, name in a few words what the test looks at.
+
+## What makes a good set
+- Write {{ n }} tests. All of them run this round.
+- Ask questions whose answer would differ depending on which live piece is the answer: the likely pieces should point to different options.
+- Each test asks something different from the others and from every test in the log. A test already run with another filter, cut-off or wording tells nothing new.
+- Not seeing something is not evidence against a piece, unless the data would clearly have shown it.
+- Call submit_tests once.
+{% else %}
 You write the atomic tests that will tell the live pieces apart.
 
 ## What an atomic test is
@@ -90,6 +106,7 @@ You write the atomic tests that will tell the live pieces apart.
 - From your tests, {{ k }} will be run this round: the set that together is expected to remove the most live pieces. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.
 {% endif %}
 - Call submit_tests once.
+{% endif %}
 
 [user]
 **Task**

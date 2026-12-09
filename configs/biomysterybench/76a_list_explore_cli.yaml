@@ -1,0 +1,13 @@
+# 75 with a first list built from analysis.
+# list_explore: the round-1 list step reads the data guide, answers the question with at least 3 different
+# reasonable methods (each with its answer, in `methods`, shown to finalize) and lists at most 20 best guesses
+# per group (sent back once if over, then cut). Run 75 measured rectax's 77% in round 1, but its blind list
+# stopped at 70% and could not grow.
+extends: 75_free_mcq_fixed_list_cli.yaml
+tag: bmb-e-explore-cli
+notes: "75 + list_explore (3 methods, at most 20 guesses, 30 list-step calls); 5 rounds, $1.5 cap."
+params:
+  list_explore: true
+  list_max: 20
+  list_methods: 3
+  contenders_probe_calls: 30

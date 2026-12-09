@@ -86,13 +86,13 @@ mean that the setup is broken.
 macOS and Linux:
 
 ```bash
-docker/biomystery/run.sh run -c configs/biomysterybench/63_contenders_claude_cli.yaml --task hb030 --tag first
+docker/biomystery/run.sh run -c configs/report/cl.yaml --task hb030 --tag first
 ```
 
 Windows:
 
 ```powershell
-.\docker\biomystery\run.ps1 run -c configs/biomysterybench/63_contenders_claude_cli.yaml --task hb030 --tag first
+.\docker\biomystery\run.ps1 run -c configs/report/cl.yaml --task hb030 --tag first
 ```
 
 The first run builds two Docker images. This downloads several GB and can take a long time; later runs
@@ -111,11 +111,13 @@ step, and the proxy's log of every URL.
 
 ### The config
 
-`configs/biomysterybench/63_contenders_claude_cli.yaml`: CL on Claude Haiku 5.5, 2 rounds of tests, graded
-by Claude Opus 5.5 through the same login; your plan must include the models. Change the model with
-`--model claude-sonnet-5-5`, and other settings with `-p name=value`. The CL settings and their defaults are
-read in `sheldon/methods/sheldon/contenders.py`, `atomic_tests.py`, `score_tests.py` and `bayes.py`
-(`run.param(...)`).
+`configs/report/cl.yaml`: CL as run for the report (config 76a), on Claude Haiku 5.5, at most 5 rounds, \$1.5
+and 4 hours per problem, graded by Claude Opus 5.5 through the same login; your plan must include the models.
+Plain SHELDON and the direct agent with the same settings are `configs/report/sheldon.yaml` and
+`configs/report/direct.yaml` (`make run ARM=sheldon` / `ARM=direct`, see [README.md](README.md)). Change the
+model with `--model claude-sonnet-5-5`, and other settings with `-p name=value`. The CL settings and their
+defaults are read in `sheldon/methods/sheldon/contenders.py`, `atomic_tests.py`, `bayes.py` and
+`rule_judge.py` (`run.param(...)`).
 
 ### When something goes wrong
 
@@ -129,7 +131,7 @@ read in `sheldon/methods/sheldon/contenders.py`, `atomic_tests.py`, `score_tests
   packages have no ARM build. Build the x86 images under emulation (slower):
   ```bash
   export DOCKER_DEFAULT_PLATFORM=linux/amd64
-  REBUILD=1 docker/biomystery/run.sh run -c configs/biomysterybench/63_contenders_claude_cli.yaml --task hb030 --tag first
+  REBUILD=1 docker/biomystery/run.sh run -c configs/report/cl.yaml --task hb030 --tag first
   ```
 - The grader stops with a message that the model is not available on your plan: add
   `-p benchmark_opts.judge_model=claude-sonnet-5-5`. Grades from different grader models are not

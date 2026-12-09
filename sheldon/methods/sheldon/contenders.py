@@ -50,6 +50,7 @@ from sheldon.methods.sheldon.schemas import (
     ContendersOutKind,
     ContendersOutKindBack,
     ExpectsCheckOut,
+    with_methods,
     with_sets,
 )
 from sheldon.methods.sheldon.state import SHELVED
@@ -155,6 +156,26 @@ def check_final(run: Any, last_round_next: bool = False) -> list[str]:
     if opened:
         run.ctx.trace.log("contenders.final_check", round=run.round, reopened=opened)
     return opened
+
+
+def fixed_list(run: Any) -> bool:
+    """`contender_fixed_list`: the round-1 list is final. It holds only named values (a range or set is sent
+    back once), no list step runs after round 1, and pieces only leave."""
+    return bool(run.param("contender_fixed_list", False))
+
+
+def explore_on(run: Any) -> bool:
+    """`list_explore`: the round-1 list step analyses the data first (at least `list_methods` methods, each with
+    its answer in `methods`) and lists at most `list_max` best guesses per group."""
+    return bool(run.param("list_explore", False))
+
+
+def list_max(run: Any) -> int:
+    return int(run.param("list_max", 20))
+
+
+def list_methods(run: Any) -> int:
+    return int(run.param("list_methods", 3))
 
 
 def _open_piece(h: Any) -> bool:
@@ -329,7 +350,7 @@ def needed(run: Any) -> tuple[list[str], list[str]]:
                                                          and run.round - s.reopened.get(g, -9) > 2)):
             groups.append(g)
         for h in live:
-            if _open_piece(h):
+            if _open_piece(h) and not fixed_list(run):
                 ranges.append(h.id)
                 if g not in groups:
                     groups.append(g)
@@ -416,6 +437,26 @@ def _need_contenders(run: Any, later: bool) -> Any:
                         "one of the groups you wrote.")
         if later:
             return _need_back(run, out, sent) or _need_relist(run, out, sent)
+        if fixed_list(run) and "fixed" not in sent:
+            for i, p in enumerate(out.pieces, 1):
+                if (p.form == "range" and not p.precise) or p.form == "set":
+                    sent.add("fixed")
+                    run.ctx.trace.log("contenders.fixed_list_sent_back", round=run.round, piece=i)
+                    return f"piece {i} is a range or a set. Write each value it covers as its own piece."
+        if explore_on(run):
+            done = [m for m in (getattr(out, "methods", None) or []) if m.method.strip() and m.answer.strip()]
+            if len(done) < list_methods(run) and "few_methods" not in sent:
+                sent.add("few_methods")
+                run.ctx.trace.log("contenders.few_methods", round=run.round, methods=len(done))
+                return (f"`methods` holds {len(done)} method(s) with an answer. Answer the question with at least "
+                        f"{list_methods(run)} different reasonable methods (tools, settings, definitions or readings "
+                        "of the question), record each with the answer it gave, and list those answers as pieces.")
+            over = _over_max(run, out)
+            if over and "too_many" not in sent:
+                sent.add("too_many")
+                run.ctx.trace.log("contenders.too_many", round=run.round, groups=over)
+                return (f"group(s) {', '.join(f'{g!r} ({n} pieces)' for g, n in over.items())} hold more than "
+                        f"{list_max(run)} pieces. Keep at most {list_max(run)} best guesses in each group.")
         first = run.state.first_solve
         if first and "first_solve" not in sent and _check_on(run, "first_solve"):
             have = " | ".join(_norm(p.value) for p in out.pieces)
@@ -540,7 +581,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
     groups, ranges = needed(run) if later else ([], [])
     ctx = dict(situation=run.situation(), later=later, pieces=render_pieces(run),
                observations=s.render_observations(), groups=", ".join(groups) or "none",
-               ranges=", ".join(ranges) or "none", kinds=kinds(run), sets=sets(run),
+               ranges=", ".join(ranges) or "none", kinds=kinds(run), sets=sets(run) and not fixed_list(run),
                unsupported=", ".join(g for g in groups if g in s.final_reopened and g in s.reopen_now),
                widen={"": False, "small": True}.get(widen_mode(run), widen_mode(run)),
                widen_k=widen_k(run), tests=s.render_atests() if later else "",
@@ -548,7 +589,10 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                standard_reading=bool(run.param("standard_reading", False)),
                first_solve=s.first_solve if not later else "", many=many_on(run),
                item_templates=item_templates_on(run),
-               relist=later and relist_due(run), relist_k=relist_k(run))
+               relist=later and relist_due(run), relist_k=relist_k(run),
+               **({"fixed_list": True} if fixed_list(run) else {}),
+               **({"explore": True, "list_max": list_max(run), "list_methods": list_methods(run),
+                   "judge_add": bool(run.param("judge_add", False))} if explore_on(run) and not later else {}))
     if widen_mode(run) == "bayes":
         schema, tool = (ContendersOutKindBack, SUBMIT_CONTENDERS_KIND_BACK) if kinds(run) else \
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
@@ -556,6 +600,8 @@ def contenders_step(run: Any, later: bool = False) -> Any:
         schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
     if sets(run):
         schema, tool = with_sets(schema)
+    if explore_on(run) and not later:
+        schema, tool = with_methods(schema)
     return Step("contenders", ctx, schema, tool, "contenders",
                 steps=int(run.param("contenders_probe_calls", 15)), require=_need_contenders(run, later))
 
@@ -579,9 +625,42 @@ def _piece(run: Any, group: str, statement: str, value: str, form: str, precise:
     return h
 
 
+def _over_max(run: Any, out: Any) -> dict[str, int]:
+    """`list_explore`: the plain groups holding more than `list_max` pieces (a question that lists its own options
+    keeps them all)."""
+    if offered(run.task.question):
+        return {}
+    count: dict[str, int] = {}
+    for p in out.pieces:
+        if p.value.strip():
+            count[p.group.strip()] = count.get(p.group.strip(), 0) + 1
+    return {g: n for g, n in count.items() if n > list_max(run)}
+
+
+def _cut(run: Any, out: Any) -> Any:
+    """`list_explore`: keep the first `list_max` pieces of each group that is still over after the send-back."""
+    over = _over_max(run, out)
+    if not over:
+        return out
+    seen: dict[str, int] = {}
+    keep = []
+    for p in out.pieces:
+        g = p.group.strip()
+        seen[g] = seen.get(g, 0) + (1 if p.value.strip() else 0)
+        if g not in over or seen[g] <= list_max(run):
+            keep.append(p)
+    run.ctx.trace.log("contenders.cut", round=run.round, groups=over, kept=list_max(run))
+    return out.model_copy(update={"pieces": keep})
+
+
 def apply_contenders(run: Any, out: ContendersOut | None) -> dict[str, Any]:
     s, r = run.state, run.round
     out = out or ContendersOut()
+    if explore_on(run) and not s.groups:
+        out = _cut(run, out)
+        s.list_methods = [{"method": m.method.strip(), "answer": m.answer.strip()}
+                          for m in (getattr(out, "methods", None) or []) if m.method.strip()]
+        run.ctx.trace.log("contenders.methods", round=r, methods=s.list_methods)
     added, narrowed, back = [], {}, []
     reopened = needed(run)[0] if widen_mode(run) == "bayes" and s.groups else []
     budget = widen_k(run) if reopened else None
@@ -1122,7 +1201,7 @@ def settled(run: Any) -> bool:
         live = _live(run, g)
         if (widen_mode(run) == "evidence" or final_check(run)) and g in s.reopen_now:  # the list is reopened
             return False
-        if len(live) != 1 or live[0].form == NONE_FORM or _open_piece(live[0]):
+        if len(live) != 1 or live[0].form == NONE_FORM or (_open_piece(live[0]) and not fixed_list(run)):
             return False
     return True
 
@@ -1140,7 +1219,7 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
         usage += await data_guide.write(run)
     if first and first_solve_on(run) and not s.first_solve and run.ctx.budget.ok():
         usage += await first_solve(run)
-    if first or groups or ranges:
+    if first or ((groups or ranges) and not fixed_list(run)):
         asked = await staged(run, contenders_step(run, later=not first))
         usage += asked.usage
         apply_contenders(run, asked.parsed)

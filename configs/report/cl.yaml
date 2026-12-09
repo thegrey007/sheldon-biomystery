@@ -1,0 +1,9 @@
+# The contender loop (CL) exactly as run for the report (config 76a): Haiku 5.5 through the Claude Code CLI,
+# Opus 5.5 judge, $1.5 and 4 h per task, at most 5 rounds, the report's 20 BMB tasks. Default arm of `make run`.
+extends: ../biomysterybench/76a_list_explore_cli.yaml
+tag: report-cl
+notes: "Contender loop (76a) as in the report; 5 rounds max, $1.5 / 4 h per task."
+tasks: "hb041,hb003,recx4bsaa5zoxy3nv,rec35farlwqz6kmy7,recav6jt6q0aa9sjs,hb023,hb052,hb038,reci6iglwiertmyyk,recbkqinqhpfdn9bq,hb029,recc3vmqjrsefqw57,recmiryoehog9bvce,hb009,rec6xeqyddiz6desi,recvnlq3i6id6qqge,hb035,hb015,rechnr2wkqiqxjwlv,hb044"
+max_rounds: 5
+concurrency: 3
+cache: false

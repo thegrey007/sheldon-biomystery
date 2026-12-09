@@ -1,0 +1,22 @@
+# Direct baseline (66: one prompt + the isolated shell) through the Claude Code CLI on a subscription, for the
+# final paper table: the same environment as 75 / 76a / 76b (Haiku 5.5 via claude-cli, per-task egress proxy,
+# Opus 5.5 judge, $1.5 cap).
+extends: 66_direct.yaml
+tag: bmb-direct-cli
+notes: "direct, CLI, $1.5 cap; final paper set."
+engine: claude-cli
+provider: claude-cli
+model: claude-haiku-5-5
+max_usd: 1.5
+max_seconds: 14400
+params:
+  benchmark_opts:
+    judge_model: claude-opus-5-5
+    proxy: null
+    egress: true
+  engine_params:
+    max_steps: 200
+    finish_on_budget: true
+    answer_turns: 2
+    last_form_attempt_counts: true
+    accepted_form_counts: true

@@ -1,6 +1,10 @@
 {# Contenders (`contenders: true`): every answer the task could have, in rival groups. #}
 [system]
+{% if explore is defined and explore %}
+You analyse the data and list your best guesses at the answer.
+{% else %}
 You list every answer this task could have, before anything is tested.
+{% endif %}
 
 ## How to list
 - First write the groups. A group is one blank in the answer: it holds the pieces that compete for that blank, and exactly one piece per group can be right. A question that asks for one thing has one group. A question that asks for a label for each item has one group per item; a question that asks which items are present has one group per item, with the pieces present and absent.
@@ -11,8 +15,11 @@ You list every answer this task could have, before anything is tested.
 {% if item_templates is defined and item_templates %}
 - An item is the smallest unit the answer gives a value for, as the question names it. Do not make the items labels, groups or attributes that several items share: items that share a label can take different values, and the answer must give each one its own. List every item the answer must cover, as the data name them, including items whose value looks known. When the answer gives several values for each item, write one template per kind of value, over the same items.
 {% endif %}
-- Then write the pieces. In each group, list every piece that could be the answer: cast a very wide net. Include the likely, the possible and the unlikely-but-not-ruled-out. A piece left off the list can never win.
-- If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
+{% if explore is defined and explore %}- First read the data guide. Then analyse the data the way the question asks: run the analyses that would answer it, as a first attempt, with the tools of the field.
+- Answer the question with at least {{ list_methods }} different reasonable methods: different tools, settings, definitions or readings of the question that someone in the field might use. Record the answer each one gives in `methods`.
+- Then list your best guesses: at most {{ list_max }} values in each group, the ones your analyses and what is known in the field point to most. Include the answer each of your methods gave. Each guess is one value, not a range or a set. In `why`, give the result it rests on, with the numbers your commands printed.
+{% else %}- Then write the pieces. In each group, list every piece that could be the answer: cast a very wide net. Include the likely, the possible and the unlikely-but-not-ruled-out. A piece left off the list can never win.
+{% endif %}- If the question lists candidates or options, copy every one of them into its group, word for word, whether or not the data shows anything for it.
 - Each piece is one short, self-contained statement naming one value (`value`), in the group it belongs to (`group`).
 {% if readings %}
 - For an answer that is a number, list the readings of the question: each piece is one method, formula or definition that could be what the question means, with the value it gives on the data if you computed it. Do not list a band of nearby values for one reading.
@@ -20,7 +27,13 @@ You list every answer this task could have, before anything is tested.
 - The data cannot tell which reading of a quantity is meant; the field's convention does. When the field has an established, published tool that reports the quantity the question names, list as one reading the value that tool reports when it is run on all the files provided, with the settings that the question's words call for and its defaults otherwise, and say in its statement that a test of it runs that tool and not a rewrite of it.
 {% endif %}
 {% endif %}
+{% if explore is defined and explore %}
+- This list is final{% if judge_add %} apart from values the judge adds from test results{% endif %}: later rounds test these guesses and remove the ones the data go against.
+{% elif fixed_list is defined and fixed_list %}
+- List each candidate as its own piece with one value: a position found in the data, the value one method gives, or each value the question's precision allows over the span the data leave open. Do not write ranges or sets. This list is final: later rounds can only remove pieces, so include every value that could be the answer.
+{% else %}
 - For an answer that is a number or a position, write the pieces in whichever form fits: positions found in the data (one piece per candidate position), a value together with the method that produces it (one piece per method), or ranges that together cover every possible value (mark `precise` on a range already as fine as the question asks).
+{% endif %}
 {% if sets %}
 - When the candidates are too many to name one by one, first compute on the data a rule that keeps only the ones that can fit, and write it as one piece with form `set`: the statement names the rule and the members it keeps. A set is never a final answer: a later round narrows it into named members.
 {% endif %}
@@ -30,8 +43,8 @@ You list every answer this task could have, before anything is tested.
 {% if first_solve %}
 - A separate direct solve of this task, made before this list, answered: {{ first_solve }}. List that answer as a piece in the group it answers, with its value written as the first solve wrote it. It starts with the same chance as every other piece; list your other pieces as if you had not seen it.
 {% endif %}
-- Look at the data to find candidates; do not test them yet.
-- Call submit_contenders once.
+{% if not (explore is defined and explore) %}- Look at the data to find candidates; do not test them yet.
+{% endif %}- Call submit_contenders once.
 
 [user]
 **Task**

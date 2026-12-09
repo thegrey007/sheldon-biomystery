@@ -13,11 +13,25 @@ New chat: read this file first, then `CLAUDE.md` (every switch and config, throu
 - **Git:** this folder is a git repo (branch `candidate-analysis-batch`, remote `cs224v` = github.com/thegrey007/sheldon-biomystery). Commit/push only when asked. Don't merge Mete's commit (`dcd42c1` / `5ca6e53` on `cs224v/main`, unrelated history, Claude-CLI engine); the user said leave it.
 - Models: Haiku 5.5 for every stage (the user declined Opus for the judge/writer on cost). Judge on the benchmark side: Opus 5.5.
 
+## Latest (2026-12-08): configs 76a / 76b built (not run): list from analysis, judge may add
+
+- Why: on rectax, run 75's test t1 measured 77.06% in round 1, but the blind round-1 list stopped at 70% and the fixed list could not grow; only finalize, reading t1's number, answered 77%. The list step had the data guide and tool calls but used 2-11 of them (its prompt said not to test).
+- Common issues in 75 (Results 6 tab of the contender loop page): the right answer was on the list in all 7 wrong tasks; chances barely moved (leader x1.2-1.8 the even share on 5 of 7), near-copy tests compounded one misleading measurement (recsvh: SBS3 pruned), some runners handed in placeholders (reccsl 5 of 15), finalize followed a flat leader.
+- 76a = 75 + `list_explore` (3 methods, at most 20 guesses); 76b = 76a + `judge_add` (up to 2 a call at 0.1 / 0.3 / 0.6). Tests: `tests/test_list_explore.py` (11, incl. an offline loop per arm); frozen 61/62a/62b unchanged; 779 passed, smoke passes. Not run: one run per arm waits for the user's go.
+
+## Latest (2026-12-07, latest): config 75 built (not run): free multiple-choice tests + fixed list
+
+- Why: run 74 (4/16) only counts tests answered by printed numbers (yes/no or a band), so interpretive tasks (hb050: plain SHELDON 2/3, 74 wrong) never get evidence; and range narrowing blew reccsl's list up to 168 pieces and rectax's to 329.
+- Offline replay of 47 recorded task-runs (`/private` scratch, not kept): trusting every answer (no denoise) drops top-1 from 15 to 10 and loses the right answer in 6; counting fragile by rerun agreement gives 12 top-1, 2 lost. So the check stays, the robust-only gate goes.
+- `free_tests` + `contender_fixed_list` (CLAUDE.md has the detail); config `75_free_mcq_fixed_list_cli.yaml`: 5 tests a round, all run, judge rows 1 / 0.7 / 0.3 uncapped. Tests: `tests/test_free_tests.py` (8, incl. an offline loop with both switches); frozen 61/62a/62b unchanged; 768 passed.
+- Run 75 on the original 6 (`bmb-e-mcq-cli__24237a1d5e`): 2/6, $2.99 list. Right: hb048 (diphenhydramine, first time in 70b-75; it was first on the round-1 list), hb041. Wrong: hb028 (Friedreich ataxia; T2D was listed), recsvh (SBS5; 74 had SBS3), recx4 (ACTB; MBNL1 listed), hb003 (PCSK9). Same total as 74 (2/6), different tasks.
+- Run 75 on reccsl, rectax, hb050, hb047 (`bmb-e-mcq-cli__8098a429e9`): rectax right (77%, by finalize running CRISPResso -w 0 itself; 77% was not on the list, which stopped at 70%), hb047 wrong (the judge's rows moved Samples 1-6 to 47%, the right set 2nd at 13%), hb050 wrong (chances flat; pesticides), reccsl wrong (answered 11, right is 10, same as run 74); 4-task total 1/4, $1.83 list (slow reruns).
+
 ## Latest (2026-12-07, later): run 73 (1/6), config 74 built (not run)
 
 - Run 73 (`bmb-e-favoured-cli__b90d949849`): 1/6 (hb041 tomato), $3.22 list. The right answer was never pruned; recsvh's picker stall fixed (6, 8, 6, 3, 7 tests), SBS3 #2 of 50 but finalize said SBS5; hb048 lost at the list step (diphenhydramine never listed). Row on Results 4 of the contender loop page.
 - Its picker kept fewer than 8 tests in 15 of 28 rounds: of the skips, 74 same measure, 52 near-copy, 18 already run, almost all tests that differ only by a gene / scan / mass (`measure_key` strips numbers; 80% word overlap).
-- Config 74 = 73 + `distinct_entities` (new) + `atest_repeat_entities`. Replay of 73's pools: 26 / 28 rounds fill 8 (the off replay matches the real picks exactly); `replay_narrowing.py` with the switch: right answer lost in 0 of 38 runs. Not run yet; expect about $4–5 list on the CLI.
+- Config 74 = 73 + `distinct_entities` (new) + `atest_repeat_entities`. Replay of 73's pools: 26 / 28 rounds fill 8 (the off replay matches the real picks exactly); `replay_narrowing.py` with the switch: right answer lost in 0 of 38 runs. Run 74 (`bmb-e-entities-cli__3d907264ca`, 16 tasks: our 6 + 10 from Mete's audit where plain SHELDON is unreliable): 4/16, $13.70 list ($0.86 a task); 74 of 80 rounds ran 8 tests. Right: hb041 tomato, recsvh SBS3 (first time in 70b-74), hb017, rece8y. On our 6: 2/6 (73: 1/6). Wrong on the new 10 where Mete's plain SHELDON was often right: hb050 (2/3), reccsl (2/3), hb047 (1/3); rectax answered 79% (direct 64%). hb048 lost at the list step again (hydrocodone); hb028 named diabetic cardiomyopathy (judge: heart, samples are muscle). Results 5 tab of the contender loop page.
 
 ## 2026-12-07: run 72, the narrowing replay, config 73 built
 - **Run 72** (`bmb-e-testlog-cli__08646ddac4`, 70b + test log + robust only + 8 of 12): 2/6 (hb041 tomato, hb048 diphenhydramine, its first ever), $3.62 list price (70b: 1/6, $4.17). The writer cost fell only $2.73 → $2.03, not to ~$0.6 as planned.

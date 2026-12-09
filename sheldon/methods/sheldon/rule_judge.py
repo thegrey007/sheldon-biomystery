@@ -31,11 +31,15 @@ from sheldon.methods.sheldon.schemas import (
     SUBMIT_RULE_JUDGE_REWRITE_R,
     SUBMIT_RULE_JUDGE_ROW,
     SUBMIT_RULE_JUDGE_ROW_CAPPED,
+    SUBMIT_RULE_JUDGE_ROW_FREE,
+    SUBMIT_RULE_JUDGE_ROW_FREE_ADD,
     RuleJudgeDialsOut,
     RuleJudgeDialsOutR,
     RuleJudgeRewriteOut,
     RuleJudgeRewriteOutR,
     RuleJudgeRowCappedOut,
+    RuleJudgeRowFreeAddOut,
+    RuleJudgeRowFreeOut,
     RuleJudgeRowOut,
 )
 
@@ -85,6 +89,50 @@ def _two_down(run: Any, scale: str) -> dict[str, str]:
     return {"two_down": f"0.7 or {float(wo):g}", "w_out": f"{float(wo):g}"}
 
 
+def add_on(run: Any) -> bool:
+    """`judge_add` (with `free_tests` and `rule_judge: row`): the judge may add up to `judge_add_max` candidates
+    the tests point to, each at a chance it names (0.1 / 0.3 / 0.6)."""
+    return bool(run.param("judge_add", False)) and mode(run) == "row" and bool(run.param("free_tests", False))
+
+
+def add_max(run: Any) -> int:
+    return int(run.param("judge_add_max", 2))
+
+
+ADD_CHANCES = (0.1, 0.3, 0.6)
+
+
+def _apply_adds(run: Any, adds: list[Any]) -> list[str]:
+    """`judge_add`: make each valid add a piece whose chance in its group, right now, is the judge's number."""
+    import math  # noqa: PLC0415
+
+    from sheldon.methods.sheldon import bayes  # noqa: PLC0415
+    from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
+
+    s, made = run.state, []
+    done = [t for t in s.atests.values() if t.status in ("done", "unclear")]
+    for a in adds[:add_max(run)]:
+        group, value = a.group.strip(), a.value.strip()
+        skip = ("no such group" if group not in s.groups else "no value" if not value else
+                "already listed" if any(ct._norm(h.subject) == ct._norm(value) for h in s.pieces(group)) else
+                "quote not found" if not any(quoted(run, t, a.quote) for t in done) else "")
+        if skip:
+            run.ctx.trace.log("rule_judge.add_skipped", round=run.round, group=group, value=value[:80], why=skip,
+                              quote=a.quote[:200])
+            continue
+        want = min(ADD_CHANCES, key=lambda v: abs(v - float(a.chance or 0)))
+        h = ct._piece(run, group, f"{group}: {value}", value, "value", True, a.because.strip())
+        if h is None:
+            continue
+        now = bayes.chances(run).get(h.id, 0.0)
+        if 0 < now < 1:
+            h.prior_log = math.log(want / (1 - want)) - math.log(now / (1 - now))
+        made.append(h.id)
+        run.ctx.trace.log("rule_judge.added", round=run.round, piece=h.id, group=group, value=value[:80],
+                          chance=want, was=round(now, 4), quote=a.quote[:200], because=a.because[:300])
+    return made
+
+
 def quoted(run: Any, t: Any, quote: str) -> bool:
     q = _flat(quote).strip(" .\"'")
     return len(q) >= 8 and q in _flat(notes(run, t))
@@ -103,7 +151,8 @@ def _view(run: Any, t: Any) -> dict[str, Any]:
                                                   (o.weak_point or {}).get("result", "")) if x) if o is not None else "",
             "checks": [f"{c.get('check', '')}: {c.get('result', '')}" for c in t.checks],
             "agree": t.agree, "reruns": len(t.reruns), "reliability": t.reliability,
-            "row": _row_view(run, t)}
+            "row": _row_view(run, t),
+            "options": "; ".join(f"{r['id']}: {r['when']}" for r in t.rules)}
 
 
 def _row_view(run: Any, t: Any) -> str:
@@ -137,6 +186,17 @@ def judge_step(run: Any, tests: list[Any]) -> Any:
     ctx = dict(situation=run.situation(), mode=m, tests=[_view(run, t) for t in tests], pieces=pieces, reasoning=why,
                scale=scale, cap=(f"{float(cap) * 100:g}%" if cap is not None else ""),
                table=_b.share_row_mode(run), **_two_down(run, scale))
+    if m == "row" and run.param("free_tests", False):  # multiple-choice tests: the judge writes the row
+        ctx["free"] = True
+        if add_on(run):
+            from sheldon.methods.sheldon import test_log  # noqa: PLC0415
+
+            ctx |= {"add_max": add_max(run), "test_log": test_log.text(run),
+                    "blanks": "\n".join(f"- {g}: {d}" for g, d in run.state.groups.items())}
+            return Step("rule_judge", ctx, RuleJudgeRowFreeAddOut, SUBMIT_RULE_JUDGE_ROW_FREE_ADD, "rule_judge",
+                        steps=0, tools=False, require=_need(run, tests))
+        return Step("rule_judge", ctx, RuleJudgeRowFreeOut, SUBMIT_RULE_JUDGE_ROW_FREE, "rule_judge", steps=0,
+                    tools=False, require=_need(run, tests))
     if m == "row":
         schema, tool = (RuleJudgeRowCappedOut, SUBMIT_RULE_JUDGE_ROW_CAPPED) if cap is not None else \
             (RuleJudgeRowOut, SUBMIT_RULE_JUDGE_ROW)
@@ -243,6 +303,8 @@ def apply_judge(run: Any, out: Any, tests: list[Any]) -> list[str]:
             verdict |= {"for_side": x.for_side, "against_side": x.against_side}
         t.judge = verdict
         run.ctx.trace.log("rule_judge.verdict", round=run.round, test=t.id, **verdict)
+    if add_on(run) and getattr(out, "add", None):
+        _apply_adds(run, list(out.add))
     return changed
 
 

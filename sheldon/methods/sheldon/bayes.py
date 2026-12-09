@@ -277,7 +277,7 @@ def chances(run: Any) -> dict[str, float]:
         if not live:
             continue
         since = s.restart.get(g, 0)
-        logp = dict.fromkeys(live, 0.0)
+        logp = {p: float(getattr(s.hypotheses[p], "prior_log", 0.0) or 0.0) for p in live}
         for members in clusters:
             ts = [t for t in members if int(t.round) >= since]
             if not ts:
@@ -412,7 +412,7 @@ def settled(run: Any) -> bool:
         lead = _leader(run, g, ch)
         if lead is None or lead.form == ct.NONE_FORM or ch.get(lead.id, 0.0) < at or g in s.reopen_now:
             return False
-        if lead.form == "range" and not lead.precise:
+        if lead.form == "range" and not lead.precise and not ct.fixed_list(run):
             return False
     return bool(s.groups)
 

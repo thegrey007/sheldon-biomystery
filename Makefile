@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
 PY := .venv/bin/python
 CLI := .venv/bin/sheldon
+ARM ?= cl
 
 help:  ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -32,6 +33,9 @@ check:  ## report which benchmark data is missing
 pilot:  ## 10 tasks, all methods, one benchmark: BENCH=arc-agi-1
 	$(CLI) run -b $(or $(BENCH),arc-agi-1) -m direct,best-of-n,sheldon -n 10 --tag pilot
 
+run:  ## the report's runs, in Docker: ARM=cl (default, contender loop) | sheldon | direct; ARGS='--task hb041 --dry-run'
+	docker/biomystery/run.sh run -c configs/report/$(ARM).yaml $(ARGS)
+
 report:  ## the table
 	$(CLI) report
 
@@ -41,4 +45,4 @@ clean-runs:  ## delete all run artifacts (keeps the LLM cache)
 clean-cache:  ## delete the LLM cache (next run pays full price)
 	rm -rf .cache
 
-.PHONY: help setup smoke test lint fmt ls check pilot report clean-runs clean-cache
+.PHONY: help setup smoke test lint fmt ls check pilot run report clean-runs clean-cache

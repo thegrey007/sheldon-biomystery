@@ -621,6 +621,8 @@ def final_contenders_step(run: Run) -> Step:
         judge=str(run.param("rule_judge", "") or "").lower(),
         judge_scale=_judge_scale(run),
         retrievals=(render_retrievals(record) if has_retrievals(record) and finalize_retrievals(run) else ""),
+        **({"list_methods": "\n".join(f"- {m['method']}: {m['answer']}" for m in run.state.list_methods)}
+           if run.state.list_methods else {}),
     )
     return Step("finalize_contenders", ctx, FinalContendersOut, SUBMIT_FINAL_CONTENDERS, "finalize",
                 steps=int(run.param("finalize_probe_calls", 6)), required=True)

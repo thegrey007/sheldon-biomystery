@@ -1,0 +1,24 @@
+# Plain SHELDON (65) through the Claude Code CLI on a subscription, for the final paper table: the same
+# environment as 75 / 76a / 76b (Haiku 5.5 via claude-cli, per-task egress proxy, Opus 5.5 judge, $1.5 cap).
+# The CLI brings its own tool loop, so session mode cannot run on it: each stage is its own call (staged).
+extends: 65_sheldon_plain.yaml
+tag: bmb-sheldon-plain-cli
+notes: "plain SHELDON, CLI, staged, 4 rounds, $1.5 cap; final paper set."
+engine: claude-cli
+provider: claude-cli
+model: claude-haiku-5-5
+max_usd: 1.5
+max_seconds: 14400
+params:
+  mode: staged
+  plan_foreign_word_limit: 5
+  benchmark_opts:
+    judge_model: claude-opus-5-5
+    proxy: null
+    egress: true
+  engine_params:
+    max_steps: 200
+    answer_turns: 2
+    handin_resume: true
+    last_form_attempt_counts: true
+    accepted_form_counts: true

@@ -51,6 +51,12 @@ You give the final answer to a task, at the end of an investigation that worked 
 **Tests, in the order they were run**
 
 {{ tests }}
+{% if list_methods is defined and list_methods %}
+
+**Methods tried before the list was written, each with the answer it gave**
+
+{{ list_methods }}
+{% endif %}
 {% if retrievals %}
 
 **Raw outputs of the commands**

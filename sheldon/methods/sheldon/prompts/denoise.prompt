@@ -18,6 +18,9 @@ You are checking measurements, not answering the question. You will not be told 
 {% if bayes %}
 7. **Reruns** (only for an observation from a test, shown with its question, method and rule conditions): rerun the test's method {{ reruns }} times. Mix resampled data (draw the samples, replicates or items again at random, with replacement) and other defensible analysis choices (normalization, pseudocount, cut-off, aggregation). Use one script that prints each rerun's value on its own line. For each rerun, say which rule's condition its value meets.
 
+{% if free is defined and free %}
+- An answer that rests on what is known in the field rather than on a number is checked by asking the question again of the data. It is not unconfirmed only because no command printed a number for it. For a multiple-choice test, each rerun's `rule` is the letter of the option its result fits.
+{% endif %}
 {% endif %}
 Not every check applies to every observation; say which ones you ran. A check you could not run does not change the tier; name it in `not_established`. You have about {{ steps }} commands for all of them together: check the observations in the order listed, the first ones matter most, and share a command between observations when one serves several.
 

@@ -129,7 +129,7 @@ input[type=range]{accent-color:var(--acc);width:180px}
   <header>
     <h1>Contender Loop Design</h1>
     <p class="sub" id="sub">How the loop finds an answer (config 61): list every candidate, test yes/no and category questions about the data, re-check each answer, let a judge read what it really implies, and move each candidate's chance. Click a step; one made-up example runs through every step.</p>
-    <nav class="ptabs" role="tablist"><button class="ptab" role="tab" id="tHow">How it works</button><button class="ptab" role="tab" id="tRes">Results</button><button class="ptab" role="tab" id="tRes2">Results 2</button><button class="ptab" role="tab" id="tRes3">Results 3</button><button class="ptab" role="tab" id="tRes4">Results 4</button><button class="ptab" role="tab" id="tRes5">Results 5</button><button class="ptab" role="tab" id="tNar">Narrowing</button></nav>
+    <nav class="ptabs" role="tablist"><button class="ptab" role="tab" id="tHow">How it works</button><button class="ptab" role="tab" id="tRes">Results</button><button class="ptab" role="tab" id="tRes2">Results 2</button><button class="ptab" role="tab" id="tRes3">Results 3</button><button class="ptab" role="tab" id="tRes4">Results 4</button><button class="ptab" role="tab" id="tRes5">Results 5</button><button class="ptab" role="tab" id="tRes6">Results 6</button><button class="ptab" role="tab" id="tNar">Narrowing</button></nav>
   </header>
 
   <section class="panel" style="gap:6px" id="howbar">
@@ -165,7 +165,7 @@ const THREADS=[
   {id:"rel",label:"Reliability from reruns",uses:["denoise","update"]},
   {id:"settings",label:"Settings (config 61)",uses:[]},
 ];
-const HOW=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)], IDS=[...HOW,"results","results2","results3","results4","results5","narrowing"];
+const HOW=[...STEPS.map(s=>s.id),...THREADS.map(t=>t.id)], IDS=[...HOW,"results","results2","results3","results4","results5","results6","narrowing"];
 let lastHow="list";
 let cur="list";
 
@@ -505,6 +505,49 @@ function pNarrow(){
 }
 function pResults3(){return resPanel(D.results3||[],3)}
 function pResults4(){return resPanel(D.results4||[],4)+guideTable()}
+let ISS={sort:"task",dir:1,task:null};
+function issuesBlock(I){
+  if(!I||!I.length)return "";
+  const pc=v=>v==null?"–":(100*v).toFixed(1)+"%";
+  const heat=(v,lo,hi,good)=>{const x=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));const g=good?x:1-x;return `background:color-mix(in srgb, var(${g>=0.5?"--ok":"--bad"}) ${Math.round(Math.abs(g-0.5)*80)}%, var(--panel))`};
+  const cols=[["task","Task"],["correct","Right?"],["n","Live"],["lead_x","Leader × even"],["gold_x","Right answer × even"],["gold_rank","Right answer's rank"],["kept","Judge kept row"],["mean_r","Mean r"],["artifact","Artifact"],["unclear","Not run / unclear"],["follows","Final = leader"]];
+  const rows=I.map(x=>({...x,lead_x:x.flat?x.lead_ch/x.flat:0,gold_x:x.gold_ch!=null&&x.flat?x.gold_ch/x.flat:-1}));
+  const k=ISS.sort; rows.sort((a,b)=>((a[k]>b[k])-(a[k]<b[k]))*ISS.dir);
+  if(!ISS.task||!I.find(x=>x.task===ISS.task))ISS.task=(I.find(x=>!(x.correct===1||x.correct===true))||I[0]).task;
+  const body=rows.map(x=>{const okk=x.correct===1||x.correct===true;
+    return `<tr class="click${x.task===ISS.task?" sel":""}" data-iss="${esc(x.task)}"><td class="mono">${esc(x.task)}</td><td><span class="${okk?"ok":"no"}">${okk?"✓":"✗"}</span></td><td class="n">${x.n}</td>
+    <td class="n" style="${heat(x.lead_x,1,5,true)}" title="${esc(x.lead)} at ${pc(x.lead_ch)}; even share ${pc(x.flat)}${x.tied>1?"; tied with "+(x.tied-1)+" more":""}">×${x.lead_x.toFixed(1)}${x.tied>1?` <span class="cap">tie of ${x.tied}</span>`:""}</td>
+    <td class="n" style="${x.gold_x<0?"":heat(x.gold_x,0.3,3,true)}" title="${esc(x.gold_name||x.gold)} at ${pc(x.gold_ch)}">${x.gold_x<0?(x.gold_gone?"pruned":"not listed"):"×"+x.gold_x.toFixed(2)}</td>
+    <td class="n" style="${x.gold_rank?heat(x.gold_rank,1,10,false):""}">${x.gold_rank||"–"}</td>
+    <td class="n" style="${heat(x.kept/Math.max(1,x.judged),0,0.6,false)}">${x.kept} of ${x.judged}</td>
+    <td class="n" style="${heat(x.mean_r,0.4,0.9,true)}">${x.mean_r.toFixed(2)}</td>
+    <td class="n" style="${heat(x.artifact,0,10,false)}">${x.artifact} of ${x.tests}</td>
+    <td class="n" style="${heat(x.unclear,0,5,false)}">${x.unclear}</td>
+    <td title="${esc(x.answer)}">${x.follows?"yes":"no"}</td></tr>`}).join("");
+  const cur=I.find(x=>x.task===ISS.task);
+  const W=640,Hh=190,L=40,B=24, n=Math.max(...I.map(x=>x.trail.length),1);
+  const ys=I.flatMap(x=>x.trail.map(t=>t.gold/x.flat)).concat([1]), maxY=Math.ceil(Math.min(Math.max(...ys,2),12));
+  const X=i=>L+(W-L-20)*i/Math.max(1,n-1), Y=v=>10+(Hh-B-10)*(1-Math.min(v,maxY)/maxY);
+  const lines=I.filter(x=>x.gold_listed).map(x=>{const sel=x.task===ISS.task, okk=x.correct===1||x.correct===true, c=okk?"var(--ok)":"var(--bad)";
+    const pts=x.trail.map((t,i)=>[i,t.gold/x.flat]);
+    return `<polyline fill="none" stroke="${c}" stroke-width="${sel?3:1.3}" opacity="${sel?1:0.45}" points="${pts.map(([i,v])=>X(i)+","+Y(v)).join(" ")}"><title>${esc(x.task)}</title></polyline>`+pts.map(([i,v])=>`<circle cx="${X(i)}" cy="${Y(v)}" r="${sel?4:2.5}" fill="${c}" opacity="${sel?1:0.5}" data-iss="${esc(x.task)}" style="cursor:pointer"><title>${esc(x.task)} · update ${i+1} (round ${x.trail[i].round}): right answer ${pc(x.trail[i].gold)} = ×${v.toFixed(2)} even, leader ${pc(x.trail[i].lead)}</title></circle>`).join("")}).join("");
+  const axis=[0,1,Math.round(maxY/2),maxY].map(v=>`<line x1="${L}" x2="${W-20}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v===1?'stroke-dasharray="4 3"':""}/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">×${v}</text>`).join("")
+    +Array.from({length:n},(_,i)=>`<text x="${X(i)}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="var(--mut)">u${i+1}</text>`).join("");
+  const down=cur.down.map(t=>`<tr><td class="mono">${t.id}</td><td class="n">${t.round}</td><td>${esc(cut(t.question,120))}<div class="cap">measures: ${esc(t.measures||"–")}</div></td><td>${esc(cut(t.picked,90))}</td><td class="n">${t.w}</td><td class="n">${t.r}</td><td class="n" style="${heat(t.factor,0.3,1,true)}">×${t.factor}</td><td class="cap">${esc(cut(t.because,160))}</td></tr>`).join("")||'<tr><td colspan="8" class="cap">No counted test pushed the right answer down.</td></tr>';
+  return `<h2 style="margin-top:28px">Common issues in 75</h2>
+  <ul class="cap" style="line-height:1.6">
+   <li><b>The chances barely move:</b> the leader ends at only ×1.2–1.8 the even share on 5 of the 7 wrong tasks, so the answer is the top of a near-tie.</li>
+   <li><b>Small, shrunk updates:</b> the judge often keeps the row; low r (artifact = 0) shrinks a 0.7 to about 0.85.</li>
+   <li><b>One misleading measurement counted many times:</b> near-copy tests each push the same way (recsvh: SBS3 pruned).</li>
+   <li><b>Some tests never ran,</b> and finalize follows the leader even when the chances are flat.</li></ul>
+  <div class="tbl"><table><thead><tr>${cols.map(([k,l])=>`<th class="click" data-isort="${k}">${l}${ISS.sort===k?(ISS.dir>0?" ▴":" ▾"):""}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+  <p class="cap">× even = chance ÷ (1 / live candidates). Green = helps the right answer. Click a header to sort, a row to pick a task.</p>
+  <div class="box"><h3>Right answer's chance after each update (× even share)</h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${Hh}" width="100%" style="min-width:420px">${axis}${lines}</svg></div>
+   <p class="cap">One line per task (green = finally right, red = wrong); dashed = even share. Bold = ${esc(cur.task)}. Hover a point.</p></div>
+  <div class="box"><h3>${esc(cur.task)}: tests that pushed the right answer (${esc(cur.gold_name||cur.gold)}) down</h3>
+   <div class="tbl"><table><thead><tr><th>Test</th><th>Round</th><th>Question</th><th>Picked</th><th title="judge's number for the right answer">Judge</th><th>r</th><th title="r × judge + (1 − r)">Chance ×</th><th>Judge's reason</th></tr></thead><tbody>${down}</tbody></table></div></div>`;
+}
+function pResults6(){const X=D.results6||{runs:[]};if(!X.runs.length)return `<h2>Results 6: 75</h2><p class="lead">Run 75 has not finished yet.</p>`;return resPanel(X.runs,6,X)+issuesBlock(X.issues)}
 function pResults5(){const X=D.results5||{runs:[]};if(!X.runs.length)return `<h2>Results 5: 74 on 16 tasks</h2><p class="lead">Run 74 has not finished a round yet.</p>`;return resPanel(X.runs,5,X)}
 function finalRow(cur,lead,goldCh){
   const f=cur.finalize, n=Object.keys(f.chances).length, x={bayes:{end:f.chances}};
@@ -556,7 +599,7 @@ function resPanel(R,page,opt){
   const W=640,Hh=200,L=40,B=26,maxR=Math.max(...R.map(r=>r.rounds.length),1);
   const maxL=Math.max(...RT.flatMap(r=>[(r.rounds[0]||{}).live_start||0,...r.rounds.map(x=>x.live_end)]),1);
   const X=i=>L+(W-L-20)*i/maxR, Y=v=>10+(Hh-B-10)*(1-v/maxL);
-  const col={"equal odds":"var(--acc)","evidence odds":"var(--new)","first version (claims)":"var(--model)","yes/no + category":"var(--acc)","+ number":"var(--new)","60a prune":"var(--acc)","60b rank only":"var(--new)","60c none + widen":"var(--model)","60d judge rewrites":"var(--warn)","60e judge dials":"var(--bad)","61 row judge + new finalize":"var(--fg)","62a conservative, capped":"var(--acc)","62b whole table, capped":"var(--new)","70b 62a + data guide (CLI)":"var(--warn)","71 70b until ≤10 live (CLI)":"var(--bad)","72 70b + test log, robust only, 8 of 12 (CLI)":"var(--ok)","73 72 + fixed-trust picker, rule out 0.3, favoured x1.25 (CLI)":"var(--model)","74 73 + names are not copies (CLI)":"var(--acc)"}, dash={};
+  const col={"equal odds":"var(--acc)","evidence odds":"var(--new)","first version (claims)":"var(--model)","yes/no + category":"var(--acc)","+ number":"var(--new)","60a prune":"var(--acc)","60b rank only":"var(--new)","60c none + widen":"var(--model)","60d judge rewrites":"var(--warn)","60e judge dials":"var(--bad)","61 row judge + new finalize":"var(--fg)","62a conservative, capped":"var(--acc)","62b whole table, capped":"var(--new)","70b 62a + data guide (CLI)":"var(--warn)","71 70b until ≤10 live (CLI)":"var(--bad)","72 70b + test log, robust only, 8 of 12 (CLI)":"var(--ok)","73 72 + fixed-trust picker, rule out 0.3, favoured x1.25 (CLI)":"var(--model)","74 73 + names are not copies (CLI)":"var(--acc)","75 multiple choice, fixed list (CLI)":"var(--warn)"}, dash={};
   const lines=RT.map(r=>{
     const pts=[[0,(r.rounds[0]||{}).live_start||0],...r.rounds.map((x,i)=>[i+1,x.live_end])];
     const c=col[r.arm]||"var(--mut)", wd=(r===cur)?3:1.6;
@@ -586,7 +629,8 @@ function resPanel(R,page,opt){
   const testRows=rr.tests.map(t=>`<tr><td><b class="mono">${t.id}</b>${t.which?' <span class="tag real">which</span>':(page===2&&t.kind?` <span class="tag">${esc(t.kind)}</span>`:"")} ${esc(cut(t.question,120))}</td><td>${esc(cut(t.answer,60))||"–"}</td><td>${esc(cut(t.rule,60))||(t.status==="unclear"?"unclear":"none")}</td><td class="${t.tier==="robust"?"ok":""}">${t.tier||"–"}</td><td class="n">${(+t.expected).toFixed(1)}</td><td>${t.out.map(x=>`<span class="chip f">${esc(cut(x,24))}</span>`).join(" ")} ${t.weak.map(x=>`<span class="chip f lean">${esc(cut(x,24))}</span>`).join(" ")}</td></tr>`).join("")||'<tr><td colspan="6" class="cap">No tests run this round.</td></tr>';
   const sum=arms.map(a=>{const rs=R.filter(r=>r.arm===a), c=rs.filter(r=>r.correct===1||r.correct===true).length;
     return `<div class="box" style="flex:1;min-width:200px"><h3 style="color:${col[a]}">${esc(a)}${a==="equal odds"||a==="yes/no + category"?" (default)":""}</h3><p style="font:600 28px var(--f-head);margin:0">${c} / ${rs.length}</p><p class="cap">right · $${rs.reduce((x,r)=>x+r.cost,0).toFixed(2)} model cost · ${rs.filter(r=>r.stop==="settled").length} settled early</p></div>`}).join("");
-  const head=page===5?`<h2>Results 5: 74 on 16 tasks</h2>
+  const head=page===6?`<h2>Results 6: 75 multiple choice, fixed list</h2>
+  <p class="cap">75 = 74 with any question asked as a multiple choice (a, b, c … or none of the above), all 5 written tests run each round, the judge setting every update (1 / 0.7 / 0.3), and the round-1 list never added to. Our 6 tasks plus 4 of Mete's, against 74 on the same 10. One run; CLI, 5 rounds, $1.5 cap. Click a run, a round, then a test.</p>`:page===5?`<h2>Results 5: 74 on 16 tasks</h2>
   <p class="cap">74 = 73 + tests that differ by a gene, sample or mass are no longer copies, so up to 8 different tests run a round. Our 6 tasks plus 10 from Mete's audit where plain SHELDON is unreliable. One run; CLI, 5 rounds, $1.5 cap. Click a run, a round, then a test.</p>`:page===4?`<h2>Results 4: data guide</h2>
   <p class="cap">${tasks.join(", ")}; one run per arm. 62a: Haiku 5.5 on the API, 5 rounds, $1 cap. 70b: 62a + a data guide written once before the first list (no answer words allowed), through the Claude Code CLI. 71: 70b run on until 10 or fewer candidates are live (at least 5 rounds, up to 20, $5 cap). 72: 70b with the writer reading only a test log (question, method, answer, what was found, recheck yes/no), only robust results moving chances, and 8 of 12 tests run a round ($1.5 cap). 73: 72 with the picker scoring every test at trust 0.8, rule-outs ×0.3 instead of ×0.05, and ×1.25 for a candidate the answer favours (chosen on the Narrowing tab). Run 70 (guide without the no-answer check) was stopped in round 1 and has no answers. Click a run, a round, then a test.</p>`:page===3?`<h2>Results 3: Bayesian chances</h2>
   <p class="cap">${tasks.join(", ")}; Haiku 5.5, one run per arm, 5 rounds, up to 5 of 9 yes/no or category tests a round, picked by expected information gain. Each checked answer moves every candidate's chance; reliability r comes from 10 reruns (artifact = 0). 60a removes a candidate at 20× below the leader; 60b removes nothing; 60c adds "none of these" with a widen at 50%; 60d / 60e add a rule judge. Click a run, a round, then a test.</p>`:page===2?`<h2>Results 2: answer kinds</h2>
@@ -594,7 +638,7 @@ function resPanel(R,page,opt){
   <p class="cap">${tasks.join(", ")}; Haiku 5.5, one run per arm. First version: yes/no claims, 3 tested a round, picked by the most even split, 8 rounds (configs 49/50). Atomic tests: 8 of 12 tests a round, picked by most expected removal, 5 rounds; equal vs evidence odds (55/56). Click a run, then a round.</p>`;
   return `${head}
   <div style="display:flex;gap:12px;flex-wrap:wrap">${sum}</div>
-  ${page>=4?runGrid(R,arms,tasks,cur,page===5?opt.baseline:null):`<div class="tbl"><table><thead><tr><th>Arm</th><th>Task</th><th>Answer</th><th>Right answer</th><th></th><th>Stop</th><th>Rounds</th><th>Live at end</th><th>Cost</th></tr></thead><tbody>${runRows}</tbody></table></div>`}
+  ${page>=4?runGrid(R,arms,tasks,cur,page>=5?opt.baseline:null):`<div class="tbl"><table><thead><tr><th>Arm</th><th>Task</th><th>Answer</th><th>Right answer</th><th></th><th>Stop</th><th>Rounds</th><th>Live at end</th><th>Cost</th></tr></thead><tbody>${runRows}</tbody></table></div>`}
   <div class="box"><h3>Live candidates per round: ${cur.task}</h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${Hh}" width="100%" style="min-width:420px">${ticks}${lines}</svg></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut)">${arms.map(a=>`<span><b style="color:${col[a]||"var(--mut)"}">—</b> ${esc(a)}</span>`).join("")}<span>click a task in the table to switch</span></div></div>
   <div class="box real">${realTag}<h3>${esc(cur.arm)} · ${cur.task}: round by round</h3>
@@ -606,22 +650,22 @@ function resPanel(R,page,opt){
     ${cur.final_reason?`<h3>Finalize's reason${cur.final_confidence!=null?` (confidence ${cur.final_confidence})`:""}</h3><div class="box" style="white-space:pre-wrap;font-size:13px">${esc(cur.final_reason)}</div>`:""}</div>`;
 }
 
-const PANELS={list:pList,write:pWrite,pick:pPick,test:pTest,denoise:pDenoise,judge:pJudge,update:pUpdate,stop:pStop,final:pFinal,row:pRow,rel:pRel,settings:pSettings,results:pResults,results2:pResults2,results3:pResults3,results4:pResults4,results5:pResults5,narrowing:pNarrow};
+const PANELS={list:pList,write:pWrite,pick:pPick,test:pTest,denoise:pDenoise,judge:pJudge,update:pUpdate,stop:pStop,final:pFinal,row:pRow,rel:pRel,settings:pSettings,results:pResults,results2:pResults2,results3:pResults3,results4:pResults4,results5:pResults5,results6:pResults6,narrowing:pNarrow};
 function render(){
-  const res=cur==="results"||cur==="results2"||cur==="results3"||cur==="results4"||cur==="results5"||cur==="narrowing"; if(!res)lastHow=cur;
+  const res=cur==="results"||cur==="results2"||cur==="results3"||cur==="results4"||cur==="results5"||cur==="results6"||cur==="narrowing"; if(!res)lastHow=cur;
   $("#howbar").hidden=res; $("#hownav").hidden=res; $("#sub").hidden=res;
   $("#tHow").classList.toggle("on",!res); $("#tRes").classList.toggle("on",cur==="results"); $("#tRes2").classList.toggle("on",cur==="results2"); $("#tRes3").classList.toggle("on",cur==="results3");
-  $("#tRes3").setAttribute("aria-selected",cur==="results3"); $("#tRes4").classList.toggle("on",cur==="results4"); $("#tRes4").setAttribute("aria-selected",cur==="results4"); $("#tRes5").classList.toggle("on",cur==="results5"); $("#tRes5").setAttribute("aria-selected",cur==="results5"); $("#tNar").classList.toggle("on",cur==="narrowing"); $("#tNar").setAttribute("aria-selected",cur==="narrowing");
+  $("#tRes3").setAttribute("aria-selected",cur==="results3"); $("#tRes4").classList.toggle("on",cur==="results4"); $("#tRes4").setAttribute("aria-selected",cur==="results4"); $("#tRes5").classList.toggle("on",cur==="results5"); $("#tRes5").setAttribute("aria-selected",cur==="results5"); $("#tRes6").classList.toggle("on",cur==="results6"); $("#tRes6").setAttribute("aria-selected",cur==="results6"); $("#tNar").classList.toggle("on",cur==="narrowing"); $("#tNar").setAttribute("aria-selected",cur==="narrowing");
   $("#tHow").setAttribute("aria-selected",!res); $("#tRes").setAttribute("aria-selected",cur==="results"); $("#tRes2").setAttribute("aria-selected",cur==="results2");
   drawBar();$("#panel").innerHTML=PANELS[cur]();
   const on=(attr,fn)=>document.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>{fn(b.dataset[attr]);render()});
   on("ws",v=>wSel=v); on("ds",v=>dSel=v); on("js",v=>jSel=v); on("us",v=>uStep=+v);
-  on("rs",v=>{[resArm,resTask]=v.split("|");resRound=1;resStep="end"}); on("rp",v=>resStep=v); on("rr",v=>{resRound=v==="F"?"F":+v;resStep="end"}); on("mp",v=>markPat=v); on("nf",v=>{const [k,x]=v.split("|");NF[k]=x;NF.sel=-1}); on("nsel",v=>NF.sel=+v); on("nsort",v=>NF.sort=v);
+  on("rs",v=>{[resArm,resTask]=v.split("|");resRound=1;resStep="end"}); on("rp",v=>resStep=v); on("rr",v=>{resRound=v==="F"?"F":+v;resStep="end"}); on("mp",v=>markPat=v); on("nf",v=>{const [k,x]=v.split("|");NF[k]=x;NF.sel=-1}); on("nsel",v=>NF.sel=+v); on("nsort",v=>NF.sort=v); on("iss",v=>ISS.task=v); on("isort",v=>{if(ISS.sort===v)ISS.dir=-ISS.dir;else{ISS.sort=v;ISS.dir=1}});
 }
 function go(id){cur=id;try{history.replaceState(null,"","#"+id)}catch(e){location.hash=id}render()}
 $("#prev").onclick=()=>go(HOW[Math.max(0,HOW.indexOf(cur)-1)]);
 $("#next").onclick=()=>go(HOW[Math.min(HOW.length-1,HOW.indexOf(cur)+1)]);
-$("#tHow").onclick=()=>go(lastHow); $("#tRes").onclick=()=>go("results"); $("#tRes2").onclick=()=>go("results2"); $("#tRes3").onclick=()=>go("results3"); $("#tRes4").onclick=()=>go("results4"); $("#tRes5").onclick=()=>go("results5"); $("#tNar").onclick=()=>go("narrowing");
+$("#tHow").onclick=()=>go(lastHow); $("#tRes").onclick=()=>go("results"); $("#tRes2").onclick=()=>go("results2"); $("#tRes3").onclick=()=>go("results3"); $("#tRes4").onclick=()=>go("results4"); $("#tRes5").onclick=()=>go("results5"); $("#tRes6").onclick=()=>go("results6"); $("#tNar").onclick=()=>go("narrowing");
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(IDS.includes(h)&&h!==cur){cur=h;render()}});
 {const h=location.hash.slice(1);if(IDS.includes(h))cur=h}
 render();

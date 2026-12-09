@@ -1,6 +1,31 @@
 {# `rule_judge` (with `contender_update: bayes`): what each checked answer should do to the candidates' chances. The judge sees the rules and the check's notes, not the current chances. No worked examples from any domain: they leak into answers. #}
 [system]
 You decide how much each test result should count for and against the candidates.
+{% if free is defined and free %}
+
+## What you are given
+- Each test was asked as a multiple choice and has run. You see its question, its options, the option picked (or none of the above, with the reason), an independent check of that answer, and how many reruns picked the same option.
+- You are not told which candidate is leading. Judge each test on its own.
+
+## How to judge
+- For each candidate, ask: if this candidate were the answer, is this result what you would expect?
+  - 1: the result fits it as well as any candidate.
+  - 0.7: the result fits it less well than others.
+  - 0.3: the result would surprise you if it were the answer.
+- Most tests bear on only some candidates. Leave the others at 1. A result that fits every candidate equally changes nothing: give an empty row.
+- If the check says the answer is unreliable, or that it shows something other than the option picked, move less or give an empty row.
+- Copy into `quote`, exactly, the words of the answer or the check that your row rests on, and say why in `because`. A row without such a quote is ignored.
+- In `row`, list every candidate whose number is not 1. Every candidate you do not list gets 1.
+{% if reasoning %}
+- In `reasoning`, write for each test, in a few sentences, what its result implies for the candidates.
+{% endif %}
+{% if add_max is defined and add_max %}
+
+## Adding a candidate
+- If the results of the tests point to a value that no candidate holds, you may add it in `add`: its blank (`group`), the value, how likely it is the answer (0.1 possible, 0.3 likely, 0.6 very likely), a quote of the words of a test's answer, finding or check it rests on, and why.
+- Add only a value a test measured or named. Add at most {{ add_max }}. Never add a value already listed. Leave `add` empty when the candidates already cover what the tests found.
+{% endif %}
+{% else %}
 
 ## What you are given
 {% if mode == "row" %}
@@ -53,6 +78,7 @@ You decide how much each test result should count for and against the candidates
 {% if reasoning and mode != "row" %}
 - In `reasoning`, write for each test, in a few sentences, what its answer as checked implies for the candidates and why you kept or changed the rules.
 {% endif %}
+{% endif %}
 - Give every test listed an entry, by its id. Call submit_rule_judgement once.
 
 [user]
@@ -65,14 +91,26 @@ You decide how much each test result should count for and against the candidates
 {% for p in pieces %}
 - [{{ p.id }}] {{ p.statement }} (blank: {{ p.group }})
 {% endfor %}
+{% if add_max is defined and add_max %}
+
+**Blanks**
+
+{{ blanks }}
+{% endif %}
 
 **Tests to judge**
 {% for t in tests %}
 
 ### {{ t.id }}: {{ t.question }}
 - Method: {{ t.method }}
+{% if free is defined and free %}
+- Options: {{ t.options }}
+- Picked: {{ t.fired }}. Answer: {{ t.answer }}
+{% else %}
 - Answer: {{ t.answer }} (rule {{ t.fired }} fired)
-{% if mode == "row" %}
+{% endif %}
+{% if free is defined and free %}
+{% elif mode == "row" %}
 - Row for this answer (number: candidates): {{ t.row }}
 {% if table %}
 - The table it was computed from:
@@ -95,3 +133,9 @@ You decide how much each test result should count for and against the candidates
 {% endfor %}
 - Reruns giving the same answer: {{ t.agree }} of {{ t.reruns }} (reliability {{ "%.2f" | format(t.reliability) }})
 {% endfor %}
+{% if add_max is defined and add_max %}
+
+**All tests so far**
+
+{{ test_log }}
+{% endif %}

@@ -765,3 +765,97 @@ SUBMIT_TEST_SCORE_ROWS = submit_tool("submit_test_result", "Submit the test's sc
                                      AtomicScoreRowsResultOut)
 SUBMIT_TEST_ITEM_SCORES = submit_tool("submit_test_result", "Submit the test's item scores. Call once, at the end.",
                                       AtomicItemScoreResultOut)
+
+
+# -- `free_tests`: multiple-choice tests, all run, the judge sets the row --------------------------------
+
+class FreeTestDraft(BaseModel):
+    question: str = Field(default="", description="One question the data can answer")
+    method: str = Field(default="", description="How to answer it: commands on the data, a reading of the data "
+                        "with what is known in the field, or both")
+    options: list[str] = Field(default_factory=list, description="Two to six short answer options that do not "
+                               "overlap, about what the data show; none of the above is added for you")
+    measures: str = Field(default="", description="What the test looks at, in a few words")
+
+
+class FreeTestsOut(BaseModel):
+    tests: list[FreeTestDraft] = Field(default_factory=list)
+
+
+SUBMIT_TESTS_FREE = submit_tool("submit_tests", "Submit the tests. Call once, at the end.", FreeTestsOut)
+
+
+class FreeResultOut(AtomicResultOut):
+    answer: str = Field(default="", description="The option your answer fits and, in one or two sentences, why; "
+                        "for none, what you found instead")
+    rule: str = Field(default="unclear", description="The letter of the option your answer fits (a, b, ...); none "
+                      "if no option fits; unclear if what you ran does not answer the question")
+
+
+SUBMIT_TEST_RESULT_FREE = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
+                                      FreeResultOut)
+
+
+class RowEntryFree(RowEntry):
+    weight: float = Field(default=1.0, description="1 = the result fits it as well as any candidate; 0.7 = it fits "
+                          "it less well than others; 0.3 = it would surprise you if it were the answer")
+
+
+class RuleJudgeRowFree(RuleJudgeRow):
+    verdict: Literal["keep", "edit"] = Field(default="edit", description="edit: `row` holds the numbers; keep: the "
+                                             "test changes nothing")
+    row: list[RowEntryFree] = Field(default_factory=list, description="Every candidate whose number is not 1, each "
+                                    "with its number; every candidate not listed gets 1. Empty = the test changes "
+                                    "nothing")
+    because: str = Field(default="", description="Why, in one sentence")
+
+
+class RuleJudgeRowFreeOut(BaseModel):
+    tests: list[RuleJudgeRowFree] = Field(default_factory=list)
+
+
+SUBMIT_RULE_JUDGE_ROW_FREE = submit_tool("submit_rule_judgement", "Submit a row for every test. Call once.",
+                                         RuleJudgeRowFreeOut)
+
+
+# -- `list_explore` (config 76a): the first list is built from analysis -------------------------------
+
+class MethodDraft(BaseModel):
+    method: str = Field(default="", description="One reasonable method: the tool, settings, definition or reading "
+                        "of the question it uses")
+    answer: str = Field(default="", description="The answer this method gave, with the numbers the commands printed")
+
+
+_WITH_METHODS: dict[type, tuple[type, dict[str, Any]]] = {}
+
+
+def with_methods(schema: type[BaseModel]) -> tuple[type[BaseModel], dict[str, Any]]:
+    """`list_explore`: the list step's form `schema` with the methods the list step tried, and its submit tool."""
+    if schema not in _WITH_METHODS:
+        out = create_model(schema.__name__ + "Explore", __base__=schema,
+                           methods=(list[MethodDraft], Field(default_factory=list, description=(
+                               "Every method you used to answer the question, each with the answer it gave"))))
+        tool = submit_tool("submit_contenders", "Submit the methods, groups and pieces. Call once, at the end.", out)
+        _WITH_METHODS[schema] = (out, tool)
+    return _WITH_METHODS[schema]
+
+
+# -- `judge_add` (config 76b): the judge may add a candidate ---------------------------------------------
+
+class JudgeAdd(BaseModel):
+    group: str = Field(default="", description="The blank the value answers")
+    value: str = Field(default="", description="The value to add, one value")
+    chance: float = Field(default=0.1, description="How likely it is the answer: 0.1 possible, 0.3 likely, "
+                          "0.6 very likely")
+    quote: str = Field(default="", description="The words of a test's answer, finding or check it rests on, copied "
+                       "exactly")
+    because: str = Field(default="", description="Why, in one sentence")
+
+
+class RuleJudgeRowFreeAddOut(RuleJudgeRowFreeOut):
+    add: list[JudgeAdd] = Field(default_factory=list, description="Values the tests point to that no candidate "
+                                "holds; empty when the candidates cover what the tests found")
+
+
+SUBMIT_RULE_JUDGE_ROW_FREE_ADD = submit_tool("submit_rule_judgement", "Submit a row for every test, and any "
+                                             "candidates to add. Call once.", RuleJudgeRowFreeAddOut)
