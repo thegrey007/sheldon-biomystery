@@ -1,0 +1,16 @@
+# Config 114 with two switches of sheldon/methods/multi_angle.py for the check: `check_report_evidence` (before a
+# candidate is set aside, the check runs the computation its report gives for it and says what it printed; a
+# candidate goes only on a result against it) and `same_arguments_for_all` (an argument used against one candidate
+# is also checked on every other candidate, the chosen answer included).
+extends: 114_multi_angle_items_rules_haiku_cli.yaml
+
+tag: exp315
+notes: >-
+  config 114 + check_report_evidence (test each candidate's own evidence before setting it aside) +
+  same_arguments_for_all (every argument against one candidate is checked on all, the answer included).
+
+params:
+  check_report_evidence: true
+  same_arguments_for_all: true
+  benchmark_opts:
+    download_cache: /var/cache/sheldon/downloads

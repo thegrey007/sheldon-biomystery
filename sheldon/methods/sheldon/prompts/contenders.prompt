@@ -27,6 +27,11 @@ You list every answer this task could have, before anything is tested.
 {% if kinds %}
 - Spread the net across kinds of answer, not only across members of one kind. In each group, list pieces of at least {{ kinds }} different kinds, with no kind holding more than half the pieces, and give each piece its kind in `kind`. The first strong signal in the data is one lead among several: also list kinds of answer that would explain the data another way.
 {% endif %}
+{% if analyses is defined and analyses %}
+- Three independent analyses of these data, made before this list, gave these answers:
+{{ analyses }}
+  List each leading answer and each strongest rival as a piece in the group it answers (a many-part answer goes to the groups of its parts), with its value written as the analysis wrote it. They start with the same chance as every other piece; list your other pieces as if you had not seen them. Their scripts and outputs are in their folders of the workspace.
+{% endif %}
 {% if first_solve %}
 - A separate direct solve of this task, made before this list, answered: {{ first_solve }}. List that answer as a piece in the group it answers, with its value written as the first solve wrote it. It starts with the same chance as every other piece; list your other pieces as if you had not seen it.
 {% endif %}

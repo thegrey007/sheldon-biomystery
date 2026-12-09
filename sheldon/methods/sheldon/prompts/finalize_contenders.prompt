@@ -33,7 +33,8 @@ You give the final answer to a task, at the end of an investigation that worked 
 - In `reason`: go down the list in order. For each candidate you considered, give its chance and say why you kept or passed over it, naming the tests (by id) that pushed it and what each showed, and any command you ran. End with why the one you chose holds up. Several lines are fine.
 {% endif %}
 - Give your confidence, from 0 to 1, in `confidence`.
-- Call submit_final once.
+{% if work_folder is defined and work_folder %}- Write any file that you create under `{{ work_folder }}/` in the workspace; other answers to this task run at the same time in other folders.
+{% endif %}- Call submit_final once.
 
 ## Format
 
@@ -56,4 +57,12 @@ You give the final answer to a task, at the end of an investigation that worked 
 **Raw outputs of the commands**
 
 {{ retrievals }}
+{% endif %}{% if check_report is defined and check_report %}
+
+
+**Check before the final step**
+
+{{ check_intro }}
+
+{{ check_report }}
 {% endif %}

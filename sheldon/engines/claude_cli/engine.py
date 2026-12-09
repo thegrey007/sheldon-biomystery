@@ -66,10 +66,10 @@ from typing import Any
 from sheldon.core import claude_cli
 from sheldon.core.io import REPO_ROOT
 from sheldon.core.llm import ToolCall, cli_effort
-from sheldon.core.probes import ShellProbe
+from sheldon.core.probes import ProbeResult, Retrieval, ShellProbe
 from sheldon.core.registry import engines
 from sheldon.core.spend import record_spend
-from sheldon.core.types import RunContext
+from sheldon.core.types import RunContext, Usage
 from sheldon.engines.base import Engine, EngineResult
 from sheldon.engines.codex.engine import _terminal_schema
 from sheldon.engines.codex.probe_server import ProbeBridge
@@ -205,6 +205,48 @@ class ClaudeCliEngine(Engine):
         tag: str = "",
         handin: dict[str, Any] | None = None,
     ) -> EngineResult:
+        """One step. With the task's call journal (`sheldon.core.journal`), a step that a stopped process had
+        finished gives its saved result, and one it had in progress goes on in its saved CLI session."""
+        journal = getattr(ctx.trace, "journal", None)
+        if journal is None:
+            return await self._run_live(ctx, prompt, system=system, extra_tools=extra_tools, stop_on=stop_on,
+                                        max_steps=max_steps, model=model, tag=tag, handin=handin)
+        key = journal.key({
+            "engine": self.name, "tag": tag, "system": system, "prompt": prompt, "model": model,
+            "max_steps": max_steps, "stop_on": sorted(stop_on or []), "handin": handin is not None,
+            "tools": [t.get("name") for t in extra_tools or []],
+            "schema": _terminal_schema(extra_tools, stop_on)[0],
+        })
+        saved = journal.get(key)
+        if saved is not None:
+            return replay_result(ctx, saved, tag)
+        session = journal.session_of(key)
+        resume = session if session and claude_cli.session_exists(claude_cli.environment(), session) else None
+        if resume:
+            journal.resumed += 1
+            ctx.trace.log("engine.resumed_session", engine=self.name, tag=tag, session=resume)
+        start = len(ctx.tools.history) if ctx.tools is not None else 0
+        out = await self._run_live(ctx, prompt, system=system, extra_tools=extra_tools, stop_on=stop_on,
+                                   max_steps=max_steps, model=model, tag=tag, handin=handin,
+                                   on_session=lambda sid: journal.start_session(key, sid), resume_session=resume)
+        journal.put(key, result_body(out, own_entries(ctx, start)))
+        return out
+
+    async def _run_live(
+        self,
+        ctx: RunContext,
+        prompt: str,
+        *,
+        system: str | None = None,
+        extra_tools: list[dict[str, Any]] | None = None,
+        stop_on: set[str] | None = None,
+        max_steps: int | None = None,
+        model: str | None = None,
+        tag: str = "",
+        handin: dict[str, Any] | None = None,
+        on_session: Any = None,
+        resume_session: str | None = None,
+    ) -> EngineResult:
         problems = self.check()
         if problems:
             ctx.trace.log("engine.unavailable", engine=self.name, problems=problems)
@@ -231,10 +273,14 @@ class ClaudeCliEngine(Engine):
                 if followup is not None else {})
         if self.param("accepted_form_counts", False):
             more["keep_accepted_form"] = True
+        if on_session is not None:
+            more["on_session"] = on_session
         try:
             for attempt in range(1, MCP_CONNECT_ATTEMPTS + 1):
+                # Only the first attempt goes on in a saved session; a repeat for the probe server starts afresh.
+                saved = {"resume_session": resume_session} if resume_session and attempt == 1 else {}
                 res = await claude_cli.run(argv, prompt, cwd=cwd, env=env,
-                                           timeout_seconds=self.timeout_seconds(ctx), **more)
+                                           timeout_seconds=self.timeout_seconds(ctx), **more, **saved)
                 self._charge(ctx, res, model, tag)
                 status = res.mcp_status.get(SERVER)
                 if bridge is None or status in (None, "connected"):
@@ -306,6 +352,53 @@ class ClaudeCliEngine(Engine):
         text = json.dumps(res.structured) if calls else res.text
         return EngineResult(text=text, usage=res.usage, tool_calls=calls, stopped_by=stopped_by,
                             iterations=res.num_turns, notes=work_log(res.stream), handin=events)
+
+
+def own_entries(ctx: RunContext, start: int) -> list[dict[str, Any]]:
+    """The retrievals that this step made (its view's history from `start`, matched to the record), each as
+    `ProbeSet._write_to` writes it."""
+    tools = ctx.tools
+    if tools is None:
+        return []
+    mine = {id(res) for _probe, res in tools.history[start:]}
+    return [{"tool": r.probe.name, "arguments": r.arguments, "summary": r.result.summary, "ok": r.result.ok,
+             "evidence": r.result.evidence} for r in tools.record if id(r.result) in mine]
+
+
+def result_body(out: EngineResult, entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the call journal keeps of one step."""
+    return {"text": out.text, "usage": out.usage.to_dict(), "stopped_by": out.stopped_by,
+            "iterations": out.iterations, "handin": list(out.handin), "notes": out.notes,
+            "tool_calls": [{"name": c.name, "input": c.input} for c in out.tool_calls],
+            "retrievals": json.loads(json.dumps(entries, default=str))}
+
+
+def replay_result(ctx: RunContext, body: dict[str, Any], tag: str) -> EngineResult:
+    """The saved result of a step that a stopped process had finished. Its retrievals go back into the record
+    (new ids, files written) and the view's history, and its usage is charged to the budget again, so the task
+    counts it once. No spend row: nothing was spent now."""
+    tools = ctx.tools
+    restored = 0
+    if tools is not None:
+        for e in body.get("retrievals") or []:
+            probe = tools.probes.get(e.get("tool", "")) or next(iter(tools.probes.values()), None)
+            if probe is None:
+                break
+            result = ProbeResult(summary=e.get("summary", ""), ok=bool(e.get("ok", True)),
+                                 evidence=list(e.get("evidence") or []))
+            entry = Retrieval(f"r{len(tools.record) + 1}", probe, dict(e.get("arguments") or {}), result)
+            tools.record.append(entry)
+            tools._write(entry)
+            tools.history.append((probe, result))
+            restored += 1
+    usage = Usage(**(body.get("usage") or {}))
+    ctx.budget.charge(usage)
+    ctx.trace.log("engine.replayed", tag=tag, usd=round(usage.cost_usd, 4), retrievals=restored,
+                  stopped_by=body.get("stopped_by"))
+    return EngineResult(text=body.get("text") or "", usage=usage,
+                        tool_calls=[ToolCall(name=c["name"], input=c["input"]) for c in body.get("tool_calls") or []],
+                        stopped_by=body.get("stopped_by"), iterations=int(body.get("iterations") or 0),
+                        handin=list(body.get("handin") or []), notes=body.get("notes") or "")
 
 
 #: Size of the work log that a checking step gets: the newest part of the transcript, with each

@@ -1,10 +1,10 @@
-# Config 113 with three switches of sheldon/methods/panel.py: `check_items` (the check decides each part of a
+# Config 113 with three switches of sheldon/methods/multi_angle.py: `check_items` (the check decides each part of a
 # many-part answer on its own and assembles the answer from the best-supported value of each part),
 # `answer_rules` (never answer that it cannot be determined: take the field's indirect route; answer at the level
 # of detail asked, the more likely of two finer categories rather than their parent) and `reading_as_hypothesis`
 # (the reading written before the data is a hypothesis: compute under both readings where they differ, keep the one
 # the wording and the data support; it does not decide an undecided check).
-extends: 113_panel_reading_haiku_cli.yaml
+extends: 113_multi_angle_reading_haiku_cli.yaml
 
 tag: exp309
 notes: >-

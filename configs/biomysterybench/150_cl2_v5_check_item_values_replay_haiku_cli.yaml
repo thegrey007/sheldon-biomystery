@@ -1,0 +1,11 @@
+# Config 149 (the check chooses no answer and gives findings per candidate) where the check also derives each item's
+# value from the data when the question asks for a value per item, and gives them as a table with the printed number
+# behind each (`check_item_values`).
+# Replay of one source run: add `--task <task id> -p resume_from=<config 121 run id> --rounds 0`.
+extends: 149_cl2_v5_check_findings_replay_haiku_cli.yaml
+tag: exp328
+notes: >-
+  Config 149 on claude-haiku-5-5 with a per-item value table in the check report when the question asks per item.
+
+params:
+  check_item_values: true

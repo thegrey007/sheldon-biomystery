@@ -1,0 +1,12 @@
+# Config 151 (findings-only check with a per-item table over every item) where the check first writes the deciding
+# property, what the key words of the question require the data to show about the answer as against a candidate
+# that is only present, abundant or ranked first, computes it for every candidate and reports it first
+# (`check_deciding_property`). A new check call runs; the final step is unchanged.
+# Replay of one source run: add `--task <task id> -p resume_from=<config 121 run id> --rounds 0`.
+extends: 151_cl2_v5_check_all_items_replay_haiku_cli.yaml
+tag: exp332
+notes: >-
+  Config 151 on claude-haiku-5-5 with the check told to write and compute the deciding property first.
+
+params:
+  check_deciding_property: true

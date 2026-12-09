@@ -51,6 +51,7 @@ from sheldon.core.io import (
     workspaces_root,
     write_json,
 )
+from sheldon.core.journal import CallJournal
 from sheldon.core.isolation import Sandbox, redact_env
 from sheldon.core.llm import LLM
 from sheldon.core.netjail import remote_services
@@ -343,6 +344,9 @@ async def run_experiment(
                     out / "checkpoints" / _safe(task.id), cfg
                 ),
             )
+            journal_dir = out / "checkpoints" / _safe(task.id) / "journal"
+            if cfg.resume and cfg.params.get("resume_calls", True):
+                trace.journal = CallJournal(journal_dir)
             blind = task.blind()
             # Before the tools and the sandbox, which may be handed what this
             # brings up. An environment that fails to come up is this task's
@@ -487,6 +491,11 @@ async def run_experiment(
                 # signature in between having to carry a trace.
                 with trace:
                     pred = await method.run(blind, ctx)
+                if trace.journal is not None:
+                    trace.log("journal", replayed=trace.journal.replayed, resumed=trace.journal.resumed)
+                    if not pred.error:
+                        # A finished task starts afresh if its row is removed; the journal would repeat its answer.
+                        shutil.rmtree(journal_dir, ignore_errors=True)
             except Exception as e:
                 trace.log("error", error=f"{type(e).__name__}: {e}",
                           tb=traceback.format_exc()[-2000:])

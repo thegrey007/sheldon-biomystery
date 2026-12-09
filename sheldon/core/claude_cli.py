@@ -201,7 +201,8 @@ async def ensure_folder(folder: Path, attempts: int = 4, wait_seconds: float = 5
 
 async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, str],
               timeout_seconds: float, followup: Callable[[CliResult], str | None] | None = None,
-              followup_turns: int = 0, keep_accepted_form: bool = False) -> CliResult:
+              followup_turns: int = 0, keep_accepted_form: bool = False,
+              on_session: Callable[[str], None] | None = None, resume_session: str | None = None) -> CliResult:
     """Run one CLI process to completion and read its `result` event.
 
     With `followup`, the session is kept on disk, and each finished result is given to `followup`: a message it
@@ -218,15 +219,24 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
     the CLI keeps its session on disk. A call that reached the plan limit marks the limit until its reset time
     (from the CLI's reading, else its text, else a small probe call every `plan_gate.CHECK_SECONDS`), and after
     the reset the same session goes on with `--resume`, at most `PLAN_LIMIT_REPEATS` times. The returned result
-    joins the parts: the last part's answer, the sums of usage and turns, all streams. The session's files are
-    deleted at the end."""
+    joins the parts: the last part's answer, the sums of usage and turns, all streams.
+
+    With `on_session`, every session is kept on disk and its id is given to `on_session` before the process
+    starts (the call journal records it). With `resume_session`, the call goes on in that saved session of a
+    stopped process, with `RESTART_PROMPT`, in place of a fresh start.
+
+    The session's files are deleted at the end, but not when the coroutine is cancelled: a call stopped with
+    its process keeps its session for a later `resume_session`."""
     gated = plan_gate.is_enabled()
     sessions: list[str] = []
+    cancelled = [False]
 
     def fresh_argv() -> list[str]:
-        if not gated and followup is None:
+        if not gated and followup is None and on_session is None:
             return argv
         sessions.append(str(uuid.uuid4()))
+        if on_session is not None:
+            on_session(sessions[-1])
         return session_argv(argv, sessions[-1])
 
     async def call(args: list[str], text: str) -> CliResult:
@@ -234,7 +244,11 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
         return form_without_result(res) if keep_accepted_form else res
 
     try:
-        res = await call(fresh_argv(), prompt)
+        if resume_session:
+            sessions.append(resume_session)
+            res = await call(restart_argv(argv, resume_session), RESTART_PROMPT)
+        else:
+            res = await call(fresh_argv(), prompt)
         logins, connections = list(LOGIN_RETRY_SECONDS), list(CONNECTION_RETRY_SECONDS)
         plan_repeats = PLAN_LIMIT_REPEATS
         while True:
@@ -267,9 +281,14 @@ async def run(argv: list[str], prompt: str, *, cwd: str | Path, env: dict[str, s
             print(f"  claude CLI {why}; repeating the call in {delay:.0f}s", file=sys.stderr)
             await asyncio.sleep(delay)
             res = await call(fresh_argv(), prompt)
+    except BaseException as e:
+        # A cancelled call (its process stopped) keeps its sessions for a later `resume_session`.
+        cancelled[0] = not isinstance(e, Exception)
+        raise
     finally:
-        for session in sessions:
-            forget_session(env, session)
+        if not cancelled[0]:
+            for session in sessions:
+                forget_session(env, session)
 
 
 def form_without_result(res: CliResult) -> CliResult:
@@ -284,11 +303,26 @@ def form_without_result(res: CliResult) -> CliResult:
 
 #: The prompt of a session that goes on after the plan limit reset.
 CONTINUE_PROMPT = "Continue from where you stopped."
+#: The prompt of a saved session that goes on after the process that ran it stopped.
+RESTART_PROMPT = ("The process that ran this session stopped. Continue from where you stopped; the tools work "
+                  "again. Files that you wrote are still there.")
 
 
 def session_argv(argv: list[str], session: str) -> list[str]:
     """`argv` with its session kept on disk under the id `session`."""
     return [a for a in argv if a != "--no-session-persistence"] + ["--session-id", session]
+
+
+def restart_argv(argv: list[str], session: str) -> list[str]:
+    """`argv` that goes on with the saved session `session` of a stopped process. Its turn and dollar limits
+    stay as in `argv`: what the stopped part spent is not known."""
+    return [a for a in argv if a != "--no-session-persistence"] + ["--resume", session]
+
+
+def session_exists(env: dict[str, str], session: str) -> bool:
+    """Whether the CLI's file of the session `session` is in the login folder."""
+    config = Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return any(config.glob(f"projects/*/{session}.jsonl"))
 
 
 def resume_argv(argv: list[str], session: str, used: CliResult) -> list[str]:

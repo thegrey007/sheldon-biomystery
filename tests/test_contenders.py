@@ -694,6 +694,51 @@ def test_the_first_solve_answer_is_the_last_final_answer_line():
     assert ct.first_solve_answer("Answer: liver") == ""
 
 
+def test_the_analyses_answers_are_shown_and_sent_back_once_when_missing():
+    run = _run("Which organ is this from?", contender_analyses=True)
+    run.state.analysis_candidates = [{"analyst": 1, "lead": "liver", "rival": "kidney"},
+                                     {"analyst": 2, "lead": "heart (low confidence)", "rival": ""}]
+    step = ct.contenders_step(run)
+    system = render(step.template, **step.context).system
+    assert "analysis 1: leading answer liver; strongest rival kidney" in system
+    group = [{"name": "organ", "answers": "x"}]
+    others = [{"group": "organ", "statement": f"It is {o}", "value": o}
+              for o in ("lung", "brain", "skin", "gut", "spleen", "bone", "kidney", "heart")]
+    need = step.require
+    assert "'liver'" in need(ContendersOut(groups=group, pieces=others))
+    assert need(ContendersOut(groups=group, pieces=others)) is None
+    fresh = ct.contenders_step(run).require
+    assert fresh(ContendersOut(groups=group, pieces=others + [{"group": "organ", "statement": "It is liver",
+                                                               "value": "Liver"}])) is None
+
+
+def test_without_analyses_the_list_prompt_has_no_analyses_line():
+    step = ct.contenders_step(_run("Which organ is this from?"))
+    assert "independent analyses" not in render(step.template, **step.context).system
+
+
+def test_the_analyses_run_once_and_keep_their_leads_and_rivals(monkeypatch):
+    import asyncio
+
+    from sheldon.core.types import Usage
+    from sheldon.methods import multi_angle
+
+    calls = []
+
+    async def fake_run(task, ctx, **kw):
+        calls.append(kw)
+        return (["## Leading answer\nliver\n## Strongest rival\nkidney", "## Leading answer\nheart. x"], "",
+                Usage())
+
+    monkeypatch.setattr(multi_angle, "run_analyses", fake_run)
+    run = _run("Which organ is this from?", contender_analyses=True, analyses_contract=True, analyse_steps=12)
+    asyncio.run(ct.analyses(run))
+    assert calls[0]["contract"] is True and calls[0]["analyse_steps"] == 12 and len(calls) == 1
+    assert run.state.analysis_candidates == [{"analyst": 1, "lead": "liver", "rival": "kidney"},
+                                             {"analyst": 2, "lead": "heart", "rival": ""}]
+    assert State.restore(run.state.snapshot()).analysis_candidates == run.state.analysis_candidates
+
+
 # ---- contender_many ----
 
 @pytest.mark.parametrize("q, many", [("Which genes were knocked out in samples 1,2,3?", True),

@@ -1,0 +1,20 @@
+# Config 102 with the five partner changes together: 15 tests written and 8 run a round (config 104), the rule judge
+# uncapped on 1 / 0.7 / 0.05 (config 105), the raise level in the rule rows with bayes_raise 1.5 (config 116), and the
+# pool-size stop (2 live pieces within 0.25 of the leader in each group) with no fixed round count; max_rounds 20 is
+# only a safety cap, as in config 118.
+extends: 107_cl2_v5_partner_set_haiku_cli.yaml
+
+tag: exp314
+notes: >-
+  CL-2 version 5 (config 102 with n_tests 15, contender_k 8, judge_cap off, judge_values 1 / 0.7 / 0.05,
+  rule_raise with bayes_raise 1.5, bayes_settle_pool 2, bayes_pool_ratio 0.25, max_rounds 20 as a safety cap);
+  claude-haiku-5-5 via claude-cli.
+max_rounds: 20
+max_seconds: 28800
+
+params:
+  rule_raise: true
+  bayes_raise: 1.5
+  rounds: 20
+  benchmark_opts:
+    download_cache: /var/cache/sheldon/downloads

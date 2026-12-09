@@ -1,4 +1,4 @@
-"""`panel`: several independent analyses, each from a different angle, then one check that decides between them.
+"""`multi_angle`: several independent analyses, each from a different angle, then one check that decides between them.
 
 Each analysis call knows the question and works in its own folder of the shared workspace, without the other
 analyses' reports. Each takes one angle (`frames`): the field's standard method, a contrast against a background
@@ -34,6 +34,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import random
+import re
 from typing import Any
 
 from sheldon.core.registry import methods
@@ -44,8 +45,9 @@ from sheldon.methods.stage import stage_engine
 
 FRAMES = (
     "Use the standard method of the field for this kind of question, applied as directly as the data allow.",
-    "Judge each candidate by how much it stands out against a background or a control in these data (a contrast, "
-    "an enrichment, a specificity), not by its raw size: an item that is large everywhere is not evidence.",
+    "Judge each candidate that you find in the data by how much it stands out against a background or a control in "
+    "these data (a contrast, an enrichment, a specificity), not by its raw size: an item that is large everywhere is "
+    "not evidence.",
     "Start from the identifiers and the data quality: count how many of the names or IDs you rely on are found in "
     "the data, treat an item that is not found as missing (not as zero), then answer with a different method or "
     "subset than the most obvious one.",
@@ -181,6 +183,18 @@ assemble the answer from the best-supported value of each part, which can come f
 part the question asks for."""
 
 
+CHECK_REPORT_EVIDENCE = """
+
+Before you set a candidate aside, check the evidence that its report gives for it: run the computation that the
+report names (or read the file it saved) and say what it printed. Set a candidate aside only for a result that goes
+against it, not because it is not yet tested."""
+
+SAME_ARGUMENTS_FOR_ALL = """
+
+Treat every candidate the same way. An argument that you use against one candidate (a weaker signal, a missing
+supporting item, a property that could explain the result without it) must also be checked on every other
+candidate, including the one you give as the answer, and you must say what that check printed."""
+
 def with_engine(ctx: RunContext, engine: Any) -> RunContext:
     """A copy of the context whose calls run on `engine`; the tools and the workspace are the same."""
     if dataclasses.is_dataclass(ctx):
@@ -200,9 +214,66 @@ def without_tools(ctx: RunContext) -> RunContext:
     return bare
 
 
-@methods.register("panel")
-class Panel(Method):
-    name = "panel"
+_LEAD_HEAD = re.compile(r"(?im)^[#*\s\-]*leading answer\b")
+_RIVAL_HEAD = re.compile(r"(?im)^[#*\s\-]*strongest rival\b")
+_NEXT_HEAD = re.compile(r"(?im)^[#*\s\-]*(leading answer|strongest rival|deciding computation|caveat)\b")
+_FILLER = re.compile(r"^[\s:.*#\-()]*(\(?\s*(on its own line|in one line|one line|final line|final answer line)\s*\)?)?"
+                     r"[\s:.*#\-()]*", re.I)
+
+
+def section_line(report: str, head: re.Pattern[str]) -> str:
+    """The first sentence under the last heading that matches `head` and has text before the next heading
+    (at most 200 characters), or ""."""
+    text = report or ""
+    for start in reversed([m.end() for m in head.finditer(text)]):
+        rest = _FILLER.sub("", text[start:], count=1)
+        stop = _NEXT_HEAD.search(rest)
+        if stop:
+            rest = rest[:stop.start()]
+        line = next((x.strip(" *-") for x in rest.split("\n") if x.strip(" *:-")), "")
+        if line:
+            return re.split(r"(?<![0-9])\.(?![0-9])", line, maxsplit=1)[0][:200].strip("* ").rstrip(".")
+    return ""
+
+
+def lead_and_rival(report: str) -> tuple[str, str]:
+    """The first sentence of a report's "Leading answer" and of its "Strongest rival"."""
+    return section_line(report, _LEAD_HEAD), section_line(report, _RIVAL_HEAD)
+
+
+async def run_analyses(task: Task, ctx: RunContext, *, frames: list[str], analyse_steps: int, contract: bool,
+                       rules: str, reading_as_hypothesis: bool) -> tuple[list[str], str, Usage]:
+    """The reading call (with `contract`) and one analysis per frame, in series, each in its own folder
+    `angle_N` and blind to the other reports. Returns the reports, the reading block given to the analyses
+    ("" without a reading) and the usage."""
+    hint = answer_format_hint(ctx)
+    usage, reports, reading = Usage(), [], ""
+    folders = [f"angle_{i + 1}" for i in range(len(frames))]
+    if contract and ctx.budget.ok():
+        text, used = await ask(
+            without_tools(ctx), CONTRACT.format(question=task.question, format_hint=hint),
+            system=CONTRACT_SYSTEM, tag="contract", max_tool_calls=1)
+        usage += used
+        ctx.trace.log("multi_angle.contract", chars=len(text or ""), text=(text or "")[-4000:])
+        if (text or "").strip():
+            reading = (READING_HYPOTHESIS if reading_as_hypothesis else READING).format(contract=text.strip())
+    for i, frame in enumerate(frames):
+        if not ctx.budget.ok():
+            break
+        text, used = await ask(
+            ctx, ANALYSE.format(question=task.question, format_hint=hint, frame=frame, folder=folders[i],
+                                steps=analyse_steps, reading=reading + rules),
+            system=ANALYSE_SYSTEM, tag=f"analyse_{i + 1}", max_tool_calls=analyse_steps)
+        usage += used
+        reports.append(text or "")
+        ctx.trace.log("multi_angle.report", analyst=i + 1, chars=len(text or ""), text=(text or "")[-6000:])
+    return reports, reading, usage
+
+
+# "panel" is the method name in the stored configs of runs exp307 to exp310.
+@methods.register("multi_angle", "panel")
+class MultiAngle(Method):
+    name = "multi_angle"
     blurb = "independent analyses from different angles, then one check that decides"
 
     async def run(self, task: Task, ctx: RunContext) -> Prediction:
@@ -214,30 +285,16 @@ class Panel(Method):
         rules = ANSWER_RULES if self.param("answer_rules", False) else ""
         as_hypothesis = bool(self.param("reading_as_hypothesis", False))
         items = CHECK_ITEMS if self.param("check_items", False) else ""
+        evidence = CHECK_REPORT_EVIDENCE if self.param("check_report_evidence", False) else ""
+        evidence += SAME_ARGUMENTS_FOR_ALL if self.param("same_arguments_for_all", False) else ""
         hint = answer_format_hint(ctx)
         usage = Usage()
-        reports: list[str] = []
-        folders = [f"panel_{i + 1}" for i in range(len(frames))]
-        reading = ""
+        folders = [f"angle_{i + 1}" for i in range(len(frames))]
         with timer() as t:
-            if use_contract and ctx.budget.ok():
-                contract, used = await ask(
-                    without_tools(ctx), CONTRACT.format(question=task.question, format_hint=hint),
-                    system=CONTRACT_SYSTEM, tag="contract", max_tool_calls=1)
-                usage += used
-                ctx.trace.log("panel.contract", chars=len(contract or ""), text=(contract or "")[-4000:])
-                if (contract or "").strip():
-                    reading = (READING_HYPOTHESIS if as_hypothesis else READING).format(contract=contract.strip())
-            for i, frame in enumerate(frames):
-                if not ctx.budget.ok():
-                    break
-                text, used = await ask(
-                    ctx, ANALYSE.format(question=task.question, format_hint=hint, frame=frame, folder=folders[i],
-                                        steps=analyse_steps, reading=reading + rules),
-                    system=ANALYSE_SYSTEM, tag=f"analyse_{i + 1}", max_tool_calls=analyse_steps)
-                usage += used
-                reports.append(text or "")
-                ctx.trace.log("panel.report", analyst=i + 1, chars=len(text or ""), text=(text or "")[-6000:])
+            reports, reading, used = await run_analyses(
+                task, ctx, frames=frames, analyse_steps=analyse_steps, contract=use_contract, rules=rules,
+                reading_as_hypothesis=as_hypothesis)
+            usage += used
             order = list(range(len(reports)))
             if check_rivals:
                 random.Random(task.id).shuffle(order)
@@ -257,10 +314,10 @@ class Panel(Method):
                 if self.param("check_engine", None):
                     check_ctx = with_engine(ctx, stage_engine(ctx, self.param, "check"))
                 checked, used = await ask(
-                    check_ctx, template.format(**fields) + items + rules, system=CHECK_SYSTEM, tag="check",
+                    check_ctx, template.format(**fields) + items + evidence + rules, system=CHECK_SYSTEM, tag="check",
                     max_tool_calls=check_steps)
                 usage += used
-                ctx.trace.log("panel.check", chars=len(checked or ""), text=(checked or "")[-6000:])
+                ctx.trace.log("multi_angle.check", chars=len(checked or ""), text=(checked or "")[-6000:])
                 final = checked or final
             if not final.strip() and ctx.budget.ok():
                 final, used = await ask(

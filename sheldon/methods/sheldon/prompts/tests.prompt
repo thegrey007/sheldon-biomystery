@@ -16,8 +16,8 @@ You write the atomic tests that will tell the live pieces apart.
 {% if rows %}
   - Each rule is read on its own, only when its answer comes up. Every piece then gets one of {% if raise_value is defined and raise_value %}four{% else %}three{% endif %} outcomes:
     - not named: this answer fits the piece well, so it could still be the answer. It stays as it is (1).
-    - weaken: this answer fits the piece only partly, so it is now less likely to be the answer (0.7).
-    - rule_out: this answer would surprise you if this piece were the answer, so it is now pretty much ruled out (0.05).{% if rows == "conservative" %} Use it sparingly: only where this answer would be impossible for the piece, not merely unusual.{% endif %}{{ '' }}
+    - weaken: this answer fits the piece only partly, so it is now less likely to be the answer ({{ w_weaken if w_weaken is defined else '0.7' }}).
+    - rule_out: this answer would surprise you if this piece were the answer, so it is now pretty much ruled out ({{ w_out if w_out is defined else '0.05' }}).{% if rows == "conservative" %} Use it sparingly: only where this answer would be impossible for the piece, not merely unusual.{% endif %}{{ '' }}
 {% if raise_value is defined and raise_value %}
     - raise: this answer fits the piece better than most of the other pieces: you would expect it if this piece were the answer, and it would be unusual for most others. It is now more likely to be the answer ({{ raise_value }}).
 {% endif %}

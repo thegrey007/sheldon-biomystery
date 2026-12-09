@@ -1,0 +1,13 @@
+# Final-step replay of a config 145 run (CL v5 + the multi-angle analyses + the check before the final step) that
+# takes the source run's check report (`reuse_check_report`) and runs no new check: only the final step runs again,
+# with the wording of config 145. The control for config 147, so the two differ in the final-step text alone and the
+# spread of a repeated final step can be read from 146 against 145.
+# Replay of one source run: add `--task <task id> -p resume_from=<config 145 run id> --rounds 0`.
+extends: 145_cl2_v5_analyses_check_replay_haiku_cli.yaml
+tag: exp324
+notes: >-
+  Final-step replay of a config 145 run on claude-haiku-5-5 (rounds 0) with the source run's check report reused;
+  the final-step wording of config 145.
+
+params:
+  reuse_check_report: true

@@ -441,6 +441,15 @@ def marker_problem(run: Any, i: int, group: str, draft: Any) -> str | None:
     return None
 
 
+def row_numbers(run: Any) -> dict[str, str]:
+    """`row_numbers_in_prompts: true`: the writer's weaken and rule-out numbers (`bayes_weaken`,
+    `bayes_rule_out`) for the test-writing prompt; off, the prompt names 0.7 and 0.05."""
+    if not run.param("row_numbers_in_prompts", False):
+        return {}
+    wk, wo = bayes._weights(run)
+    return {"w_weaken": f"{wk:g}", "w_out": f"{wo:g}"}
+
+
 def _template_line(run: Any, name: str, groups: list[str]) -> str:
     """A template as the writer sees it: its name and item count; under `shared_value_templates`, whose item
     groups need not start with the name, also the groups."""
@@ -552,7 +561,8 @@ def tests_step(run: Any) -> Any:
                shared_leaders=_shared_leaders_line(found) if found else "",
                contrast=_contrast_line(run, pairs) if pairs else "",
                rows=("conservative" if run.param("writer_conservative", False) else True) if bayes.row_mode(run) else False,
-               raise_value=f"{bayes.raise_weight(run):g}" if bayes.raise_on(run) else "")
+               raise_value=f"{bayes.raise_weight(run):g}" if bayes.raise_on(run) else "",
+               **row_numbers(run))
     if found:
         run.ctx.trace.log("atomic_tests.shared_leaders", round=run.round,
                           leaders=[{"template": t, "value": v, "items": gs} for t, v, gs in found])

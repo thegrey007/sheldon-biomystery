@@ -119,6 +119,17 @@ def row_text(s: Any, row: dict[str, float]) -> str:
     return "; ".join(f"{w:g}: {', '.join(ps)}" for w, ps in sorted(groups.items(), reverse=True)) or "(no candidates)"
 
 
+def _two_down(run: Any, scale: str) -> dict[str, str]:
+    """`row_numbers_in_prompts` on the two-value scale with a `bayes_rule_out` other than 0.05: the numbers a
+    row can hold below 1 (0.7 and the writer's rule-out), for the judge's prompt."""
+    if scale != "two" or not run.param("row_numbers_in_prompts", False):
+        return {}
+    wo = float(run.param("bayes_rule_out", 0.05))
+    if abs(wo - 0.05) < 1e-12:
+        return {}
+    return {"two_down": f"0.7 or {wo:g}", "w_out": f"{wo:g}"}
+
+
 def judge_step(run: Any, tests: list[Any]) -> Any:
     from sheldon.methods.sheldon import contenders as ct  # noqa: PLC0415
     from sheldon.methods.sheldon.run import Step  # noqa: PLC0415
@@ -134,7 +145,8 @@ def judge_step(run: Any, tests: list[Any]) -> Any:
     ctx = dict(situation=run.situation(), mode=m, tests=[_view(run, t) for t in tests], pieces=pieces, reasoning=why,
                scale=scale, mid=f"{mid:g}", low=f"{low:g}", cap=(f"{float(cap) * 100:g}%" if cap is not None else ""),
                table=_b.share_row_mode(run), raises=_b.raise_on(run),
-               raise_value=f"{_b.raise_weight(run):g}" if _b.raise_on(run) and _b.row_mode(run) else "")
+               raise_value=f"{_b.raise_weight(run):g}" if _b.raise_on(run) and _b.row_mode(run) else "",
+               **_two_down(run, scale))
     if m == "row":
         schema, tool = (RuleJudgeRowCappedOut, SUBMIT_RULE_JUDGE_ROW_CAPPED) if cap is not None else \
             (RuleJudgeRowOut, SUBMIT_RULE_JUDGE_ROW)

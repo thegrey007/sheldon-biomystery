@@ -56,6 +56,8 @@ class Trace:
         #: its rounds are over. What is kept per engine call (a transcript) is
         #: named by it, so one round's files do not replace another's.
         self.round: int | None = None
+        #: The task's call journal (`sheldon.core.journal`), set by the runner; None keeps no journal.
+        self.journal: Any = None
         self._t0 = time.monotonic()
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)

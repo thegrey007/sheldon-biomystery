@@ -32,7 +32,7 @@ if ($env:CLAUDE_CODE_LOGIN) {
         docker build -t $image -f (Join-Path $here "claude-code.Dockerfile") $here
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
-    $configDir = if ($env:CLAUDE_CODE_CONFIG_DIR) { $env:CLAUDE_CODE_CONFIG_DIR } else { Join-Path $repo "..\..\bmb_direct\claude-config" }
+    $configDir = if ($env:CLAUDE_CODE_CONFIG_DIR) { $env:CLAUDE_CODE_CONFIG_DIR } else { Join-Path $repo "claude-config" }
     $configDir = (Resolve-Path $configDir).Path
     if (-not (Test-Path (Join-Path $configDir ".credentials.json"))) { throw "No Claude Code login in $configDir." }
     $loginMount = @("-v", "${configDir}:/claude-config", "-e", "SHELDON_CLAUDE_CONFIG_DIR=/claude-config")

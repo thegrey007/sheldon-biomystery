@@ -56,6 +56,9 @@ from sheldon.methods.stage import Prompt
 
 NONE_FORM = "none"
 
+#: the characters kept of each analysis report
+REPORT_CHARS = 6000
+
 
 def enabled(run: Any) -> bool:
     return bool(run.param("contenders", False))
@@ -194,6 +197,52 @@ async def first_solve(run: Any) -> Usage:
     run.state.first_solve = first_solve_answer(text) or str(answer_from_text(run.ctx, run.task, text) or "")[:400].strip()
     run.ctx.trace.log("contenders.first_solve", answer=run.state.first_solve[:300], chars=len(text))
     return usage
+
+
+def analyses_on(run: Any) -> bool:
+    """`contender_analyses`: the multi-angle analyses run before the first list, and every leading answer and
+    strongest rival they give is a piece."""
+    return bool(run.param("contender_analyses", False))
+
+
+async def analyses(run: Any) -> Usage:
+    """Runs the multi-angle reading call and analyses (`sheldon.methods.multi_angle.run_analyses`) and keeps each
+    analysis's leading answer and strongest rival in `state.analysis_candidates`. Switches: `analyses_contract`,
+    `analyses_answer_rules`, `analyses_reading_as_hypothesis`, `analyse_steps` (30), `analyses_frames`."""
+    from sheldon.methods import multi_angle  # noqa: PLC0415
+
+    frames = list(run.param("analyses_frames", None) or multi_angle.FRAMES)
+    rules = multi_angle.ANSWER_RULES if run.param("analyses_answer_rules", False) else ""
+    reports, _, usage = await multi_angle.run_analyses(
+        run.task, run.ctx, frames=frames, analyse_steps=int(run.param("analyse_steps", 30)),
+        contract=bool(run.param("analyses_contract", False)), rules=rules,
+        reading_as_hypothesis=bool(run.param("analyses_reading_as_hypothesis", False)))
+    found = []
+    for i, report in enumerate(reports, 1):
+        lead, rival = multi_angle.lead_and_rival(report)
+        found.append({"analyst": i, "lead": lead, "rival": rival})
+    run.state.analysis_candidates = found
+    run.state.analysis_reports = [(r or "")[-REPORT_CHARS:] for r in reports]
+    run.ctx.trace.log("contenders.analyses", candidates=found)
+    return usage
+
+
+def render_analyses(found: list[dict[str, Any]]) -> str:
+    """One line per analysis: its leading answer and its strongest rival."""
+    return "\n".join(f"  - analysis {a['analyst']}: leading answer {a['lead'] or '(none)'}; strongest rival "
+                     f"{a['rival'] or '(none)'}" for a in found)
+
+
+def _unlisted_analyses(run: Any, pieces: list[Any]) -> list[str]:
+    """The analyses' leading answers and rivals that no piece holds (by normalised containment either way)."""
+    values = [_norm(p.value) for p in pieces if _norm(p.value)]
+    missing = []
+    for a in run.state.analysis_candidates:
+        for text in (a.get("lead"), a.get("rival")):
+            t = _norm(text or "")
+            if t and not any(v in t or t in v for v in values) and text not in missing:
+                missing.append(text)
+    return missing
 
 
 def grades(run: Any) -> bool:
@@ -392,7 +441,7 @@ def _need_back(run: Any, out: Any, sent: set[str]) -> str | None:
 
 #: The list-step checks that `contender_checks` can name (unset = all). A form with no groups, a piece with no
 #: value or a piece in a group not written is always sent back.
-LIST_CHECKS = ("first_solve", "per_item", "many", "listed", "size", "kinds")
+LIST_CHECKS = ("first_solve", "analyses", "per_item", "many", "listed", "size", "kinds")
 
 
 def _check_on(run: Any, name: str) -> bool:
@@ -425,6 +474,15 @@ def _need_contenders(run: Any, later: bool) -> Any:
                 sent.add("first_solve")
                 return (f"the first solve answered {first!r}, and no piece holds that answer. List it as a piece "
                         "in the group it answers, with its value written as the first solve wrote it.")
+        if run.state.analysis_candidates and "analyses" not in sent and _check_on(run, "analyses"):
+            missing = _unlisted_analyses(run, out.pieces)
+            if missing:
+                sent.add("analyses")
+                run.ctx.trace.log("contenders.analyses_sent_back", missing=missing)
+                return ("these answers of the analyses are not held by any piece: "
+                        + "; ".join(repr(m) for m in missing)
+                        + ". List each as a piece in the group it answers (a many-part answer goes to the groups of "
+                          "its parts), with its value written as the analysis wrote it.")
         if item_templates_on(run) and _check_on(run, "per_item") and "per_item" not in sent and not template \
                 and asks_per_item(" ".join([str(run.task.question or "")] + list(run.requirements()))):
             sent.add("per_item")
@@ -548,6 +606,7 @@ def contenders_step(run: Any, later: bool = False) -> Any:
                readings=bool(run.param("contender_number_readings", False)),
                standard_reading=bool(run.param("standard_reading", False)),
                first_solve=s.first_solve if not later else "", many=many_on(run),
+               analyses=render_analyses(s.analysis_candidates) if not later else "",
                item_templates=item_templates_on(run),
                relist=later and relist_due(run), relist_k=relist_k(run))
     if widen_mode(run) == "bayes":
@@ -1137,6 +1196,8 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
     groups, ranges = needed(run)
     if first and first_solve_on(run) and not s.first_solve and run.ctx.budget.ok():
         usage += await first_solve(run)
+    if first and analyses_on(run) and not s.analysis_candidates and run.ctx.budget.ok():
+        usage += await analyses(run)
     if first or groups or ranges:
         asked = await staged(run, contenders_step(run, later=not first))
         usage += asked.usage

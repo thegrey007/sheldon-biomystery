@@ -1,0 +1,20 @@
+# Final-step replay of a finished config 121 run (or any run with the multi-angle analyses) with a check before
+# the final step (`check_before_final`, sheldon/methods/sheldon/final_check.py): the run opens on the source run's
+# final state and runs no round. Before the final step, one call with the shell tools (`check_steps`, 30) compares
+# the candidates of every blank with their chances, runs the computations that tell them apart and writes a report;
+# the final step then reads that report beside the candidates, tests and raw outputs. The check changes no chance
+# and removes no piece. The analyses' reports it shows come from the source run's state, or, for a state saved
+# before the state kept them, from the `multi_angle.report` events of the source run's trace. The final step and
+# the check stay on Haiku 5.5, as in config 121.
+# Replay of one source run: add `--task <task id> -p resume_from=<run id or directory> --rounds 0` on the command line.
+extends: 121_cl2_v5_with_analyses_haiku_cli.yaml
+max_rounds: 0
+tag: exp323
+notes: >-
+  Final-step replay of a config 121 run on claude-haiku-5-5 (rounds 0) with check_before_final: one Haiku call with
+  tools compares the candidates and its report goes to the final step; chances and pieces unchanged.
+
+params:
+  rounds: 0
+  check_before_final: true
+  check_steps: 30

@@ -10,3 +10,5 @@ notes: >-
 params:
   rule_raise: true
   bayes_raise: 1.5
+  benchmark_opts:
+    download_cache: /var/cache/sheldon/downloads

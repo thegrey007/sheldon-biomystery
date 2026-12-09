@@ -28,8 +28,10 @@ reason, and `tests/test_no_label_leak.py` checks it.
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import re
+import threading
 import sqlite3
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
@@ -345,6 +347,25 @@ def _decode_like_text_mode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
+#: Threads for shell commands. A thread only waits on its command's pipes, so the pool is sized for every
+#: command of every task in one process at once; asyncio's default pool (cpu count + 4) let long downloads of
+#: some tasks hold every thread while other tasks' short commands queued behind them.
+SHELL_POOL_THREADS = 256
+_shell_pool = None
+_shell_pool_lock = threading.Lock()
+
+
+def shell_pool():
+    """The process-wide thread pool that runs shell commands (made on first use)."""
+    global _shell_pool
+    with _shell_pool_lock:
+        if _shell_pool is None:
+            from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+            _shell_pool = ThreadPoolExecutor(max_workers=SHELL_POOL_THREADS, thread_name_prefix="shell")
+        return _shell_pool
+
+
 def run_bounded(argv: list[str], *, cwd: str | None, env: dict[str, str] | None, timeout: float,
                 keep_bytes: int, running: set[Any] | None = None, tail_bytes: int = 0,
                 tails: dict[str, str] | None = None) -> tuple[int, str, str, int]:
@@ -599,10 +620,12 @@ class ShellProbe(Probe):
             # reach every process that the command started. A UTF-8 character has at most
             # 4 bytes, so `max_output` characters of a stream fit in the bytes kept.
             tails: dict[str, str] = {}
-            returncode, stdout, stderr, dropped = await asyncio.to_thread(
-                run_bounded, argv, cwd=cwd, env=environ, timeout=self.timeout,
-                keep_bytes=4 * self.max_output + 4096, running=self._running,
-                tail_bytes=4 * self.tail_output + 4096 if self.tail_output else 0, tails=tails,
+            returncode, stdout, stderr, dropped = await asyncio.get_running_loop().run_in_executor(
+                shell_pool(), functools.partial(
+                    run_bounded, argv, cwd=cwd, env=environ, timeout=self.timeout,
+                    keep_bytes=4 * self.max_output + 4096, running=self._running,
+                    tail_bytes=4 * self.tail_output + 4096 if self.tail_output else 0, tails=tails,
+                ),
             )
         except subprocess.TimeoutExpired:
             return ProbeResult(summary=f"timed out after {self.timeout:.0f}s", ok=False)

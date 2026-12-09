@@ -1265,6 +1265,11 @@ class LLM:
         )
 
         hit = self.cache.get(key)
+        journal = getattr(current_trace(), "journal", None)
+        journal_key = journal.key({"cache_key": key}) if journal is not None else None
+        if hit is None and journal is not None:
+            # A call that a stopped process of this task had finished: its saved result, as a cache hit.
+            hit = journal.get(journal_key)
         if hit is not None:
             # The tokens the call *cost*, replayed from the cache entry — not
             # zero. Two reasons, and the second is the serious one.
@@ -1303,19 +1308,18 @@ class LLM:
 
         self.total += result.usage
         self.billed += result.usage
-        self.cache.put(
-            key,
-            {
-                "text": result.text,
-                "parsed": result.parsed.model_dump() if result.parsed is not None else None,
-                "model": result.model,
-                "stop_reason": result.stop_reason,
-                "refusal": result.refusal,
-                "content": result.content,
-                "usage": result.usage.to_dict(),
-            },
-            tag=tag,
-        )
+        body = {
+            "text": result.text,
+            "parsed": result.parsed.model_dump() if result.parsed is not None else None,
+            "model": result.model,
+            "stop_reason": result.stop_reason,
+            "refusal": result.refusal,
+            "content": result.content,
+            "usage": result.usage.to_dict(),
+        }
+        self.cache.put(key, body, tag=tag)
+        if journal is not None:
+            journal.put(journal_key, body)
         return result
 
     def _record_spend(self, req: dict[str, Any], result: LLMResult, tag: str) -> None:

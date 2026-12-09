@@ -1,0 +1,17 @@
+{# `final_votes`: several independent final answers to one task; pick the one that agrees with the most others. No worked examples from any domain: they leak into answers. #}
+[system]
+Several independent runs of the same final step answered one task from the same evidence. You find the answer that most of them agree on.
+
+- Two answers agree when they claim the same thing, in meaning, even when the wording, the order or the format differs. For an answer with several parts or items, two answers agree on the parts where they give the same value.
+- Pick the answer that agrees with the most other answers. For answers with several parts, pick the one that agrees with the others on the most parts. When two groups are the same size, pick the group whose answers have the higher confidence.
+- Do not decide which answer is correct from your own knowledge or from the reasons. Count agreement only.
+- Call submit_vote once.
+
+[user]
+**Task**
+
+{{ task }}
+
+**Answers**
+
+{{ answers }}

@@ -342,6 +342,10 @@ class State:
         self.restart: dict[str, int] = {}
         #: `contender_first_solve`: the answer of one direct solve made before the first list
         self.first_solve: str = ""
+        #: `contender_analyses`: per multi-angle analysis, its leading answer and strongest rival
+        self.analysis_candidates: list[dict[str, Any]] = []
+        #: `contender_analyses`: each analysis's report (its last `REPORT_CHARS` characters)
+        self.analysis_reports: list[str] = []
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -1174,6 +1178,8 @@ class State:
             "templates": {k: list(v) for k, v in self.templates.items()},
             "restart": dict(self.restart),
             "first_solve": self.first_solve,
+            "analysis_candidates": list(self.analysis_candidates),
+            "analysis_reports": list(self.analysis_reports),
         }
 
     @classmethod
@@ -1218,4 +1224,6 @@ class State:
         s.templates = {str(k): [str(g) for g in v] for k, v in (snap.get("templates") or {}).items()}
         s.restart = {str(k): int(v) for k, v in (snap.get("restart") or {}).items()}
         s.first_solve = str(snap.get("first_solve") or "")
+        s.analysis_candidates = list(snap.get("analysis_candidates") or [])
+        s.analysis_reports = [str(r) for r in (snap.get("analysis_reports") or [])]
         return s

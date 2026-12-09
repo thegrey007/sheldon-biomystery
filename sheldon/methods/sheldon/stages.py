@@ -603,6 +603,7 @@ def final_contenders_step(run: Run) -> Step:
     """`finalize: contenders`: the task as the benchmark states it, the candidates by chance, the
     tests in order and the raw outputs (`final_contenders`). Under `final_weighs_findings` the step decides from
     the findings of all tests together and takes the chances as a first order only."""
+    from sheldon.methods.sheldon import final_check  # noqa: PLC0415
     from sheldon.methods.sheldon import final_contenders as fc  # noqa: PLC0415
     from sheldon.methods.sheldon.schemas import SUBMIT_FINAL_CONTENDERS, FinalContendersOut  # noqa: PLC0415
 
@@ -618,6 +619,7 @@ def final_contenders_step(run: Run) -> Step:
         judge=str(run.param("rule_judge", "") or "").lower(),
         judge_scale=_judge_scale(run),
         retrievals=(render_retrievals(record) if has_retrievals(record) and finalize_retrievals(run) else ""),
+        check_report=run.check_report, check_intro=final_check.section_intro(run),
     )
     return Step("finalize_contenders", ctx, FinalContendersOut, SUBMIT_FINAL_CONTENDERS, "finalize",
                 steps=int(run.param("finalize_probe_calls", 6)), required=True)

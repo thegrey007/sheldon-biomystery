@@ -1,0 +1,12 @@
+# Config 146 with `check_weigh_rules`: the final step is told to use the check report as one more piece of
+# evidence, not as the decision. Where the report contradicts a test, the judge or a raw output, it follows the
+# printed numbers; a new finding of the report counts like one test; a candidate or part of the answer that the
+# report could not test is decided as without the report.
+extends: 146_cl2_v5_check_report_replay_haiku_cli.yaml
+tag: exp325
+notes: >-
+  Config 146 + check_weigh_rules (the report is one piece of evidence: printed numbers decide a conflict, a new
+  finding counts like one test, untested parts decided as without the report).
+
+params:
+  check_weigh_rules: true

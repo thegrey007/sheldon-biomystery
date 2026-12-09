@@ -1,0 +1,10 @@
+# Config 150 (findings-only check with a per-item value table) where the table covers every item the question asks
+# about, including items whose value the data or the question already gives (`check_all_items`).
+# Replay of one source run: add `--task <task id> -p resume_from=<config 121 run id> --rounds 0`.
+extends: 150_cl2_v5_check_item_values_replay_haiku_cli.yaml
+tag: exp329
+notes: >-
+  Config 150 on claude-haiku-5-5 with the per-item table over every item, given values included.
+
+params:
+  check_all_items: true

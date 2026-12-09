@@ -1,0 +1,30 @@
+# Config 98c with the multi-angle analyses as a first source of candidates (sheldon/methods/sheldon/contenders.py,
+# `contender_analyses`): before the first list, the reading call and the three analyses of config 114 run (same
+# frames, 30 tool calls each, the reading as a hypothesis, the answer rules), and every leading answer and strongest
+# rival they give must be a piece of the list (the list form is sent back once otherwise). The contender loop then
+# narrows the list as in 98c. No multi-angle check call. Downloads go through the shared download cache
+# (`benchmark_opts.download_cache`), which changes the time of a run, not what the agents see.
+# The narrowing fixes of the partner's config 73 are on: the picker scores every test at trust bayes_expect_r
+# (`pick_fixed_r`), a writer's rule-out is 0.3 (`bayes_rule_out`, 0.05 in 98c), a piece that the answer fits
+# while another answer of the test would have weakened or removed it gains x1.25 (`row_favoured`), and the
+# writer and judge prompts name these numbers (`row_numbers_in_prompts`).
+extends: 98c_cl2_v5_item_blind_haiku_cli.yaml
+
+tag: exp316
+notes: >-
+  98c + contender_analyses (114's reading call and 3 analyses run first; each lead and rival is a piece; the CL
+  loop narrows). contender_checks adds analyses. Shared download cache on. Config 73 narrowing: pick_fixed_r, rule out 0.3, favoured x1.25.
+
+params:
+  contender_analyses: true
+  analyses_contract: true
+  analyses_answer_rules: true
+  analyses_reading_as_hypothesis: true
+  analyse_steps: 30
+  contender_checks: [per_item, listed, analyses]
+  pick_fixed_r: true
+  bayes_rule_out: 0.3
+  row_favoured: 1.25
+  row_numbers_in_prompts: true
+  benchmark_opts:
+    download_cache: /var/cache/sheldon/downloads

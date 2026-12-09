@@ -699,6 +699,17 @@ SUBMIT_RULE_JUDGE_REWRITE = submit_tool("submit_rule_judgement", "Submit the jud
                                         RuleJudgeRewriteOut)
 SUBMIT_RULE_JUDGE_DIALS = submit_tool("submit_rule_judgement", "Submit how much each test counts. Call once.",
                                       RuleJudgeDialsOut)
+class FinalVoteOut(BaseModel):
+    """`final_votes`: the answer that agrees with most of the others."""
+
+    agreeing: list[int] = Field(default_factory=list, description="The numbers of the answers that give the same "
+                                "answer as the one you pick, in meaning, the picked one included")
+    pick: int = Field(default=1, description="The number of the answer that agrees with the most other answers")
+    note: str = Field(default="", description="Which answers agree with which, in one or two lines")
+
+
+SUBMIT_FINAL_VOTE = submit_tool("submit_vote", "Submit the answer that agrees with the most others. Call once.",
+                                FinalVoteOut)
 SUBMIT_FINAL_CONTENDERS = submit_tool("submit_final", "Submit the final answer, its reason and your confidence. "
                                       "Call once.", FinalContendersOut)
 SETUP_DESCRIPTION = ("What you set up in the workspace that a later test on the same data can reuse: each file you "

@@ -255,6 +255,7 @@ def apply(run: Run) -> int:
     if not spec:
         return 0
     run_dir = _run_dir(spec)
+    run.resumed_dir = run_dir
     row = _prediction(run_dir, run.task.id)
     snapshot = row.get("belief") or {}
     if not snapshot.get("hypotheses"):

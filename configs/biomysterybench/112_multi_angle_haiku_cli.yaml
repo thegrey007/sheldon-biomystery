@@ -1,14 +1,14 @@
-# The panel method (sheldon/methods/panel.py) in the environment of the analyst runs (config 103): three
+# The multi-angle method (sheldon/methods/multi_angle.py) in the environment of the analyst runs (config 103): three
 # independent analyses, each from one angle (the field's standard method; a contrast against a background or
 # control; identifiers and missing data first), each in its own workspace folder with 30 tool calls, then one
 # check call (30 tool calls) that re-runs the computations where the analyses disagree and decides; when the data
 # do not decide, it keeps the answer most analyses gave.
 extends: 103_analyst_haiku_cli.yaml
 
-method: panel
+method: multi_angle
 tag: exp307
 notes: >-
-  panel (3 analyses x 30 tool calls from different angles, then one check with 30) on claude-haiku-5-5 via
+  multi-angle (3 analyses x 30 tool calls from different angles, then one check with 30) on claude-haiku-5-5 via
   claude-cli, same sandbox, egress and Opus 5.5 judge as the analyst runs (config 103).
 
 params:

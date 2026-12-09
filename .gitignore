@@ -38,3 +38,6 @@ logs/
 
 # spend ledger: this machine's record of what each provider key cost
 .spend/
+
+# Claude Code login folder used by docker/biomystery/run.ps1
+claude-config/

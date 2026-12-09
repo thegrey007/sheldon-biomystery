@@ -281,10 +281,20 @@ class BioMysteryBench(Benchmark):
     def egress(self, task: Task, directory: Path) -> TaskEgress | None:
         """Upstream limits network access to `allowed_domains`. With
         `benchmark_opts.egress`, the shell's network is locked to a proxy that
-        lets through those hosts only (`allowed_hosts`) and logs every URL."""
+        lets through those hosts only (`allowed_hosts`) and logs every URL.
+
+        `benchmark_opts.download_cache` (a directory; unset or empty is off) makes
+        the proxy keep downloads there and serve a repeat GET of the same URL from
+        disk; tasks and containers that use one directory share the files. In
+        `docker/biomystery/` that is `/var/cache/sheldon/downloads`, on the cache
+        volume. `benchmark_opts.download_cache_max_gb` (default 20) is the size at
+        which no more files are stored."""
         if not self.opts.get("egress"):
             return None
-        return TaskEgress(self.allowed_hosts(list(task.payload.get("allowed_domains") or [])), directory)
+        cache_dir = str(self.opts.get("download_cache") or "").strip() or None
+        max_gb = float(self.opts.get("download_cache_max_gb") or 20)
+        return TaskEgress(self.allowed_hosts(list(task.payload.get("allowed_domains") or [])), directory,
+                          cache_dir=cache_dir, cache_max_bytes=int(max_gb * 10**9))
 
     def sandbox(self, task: Task) -> Sandbox | None:
         """The problem's own data, read-only, and nothing else of the harness's.

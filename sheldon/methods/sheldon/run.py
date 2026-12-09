@@ -52,6 +52,12 @@ class Run:
     round: int = 0
     #: the round a `resume_from` state left off at, 0 for a run of its own
     resumed: int = 0
+    #: the run directory a `resume_from` state came from, None for a run of its own
+    resumed_dir: Path | None = None
+    #: `check_before_final`: the report of the check call, "" before it ran or when off
+    check_report: str = ""
+    #: `check_after_draft`: the final step's answer without the report, as the second final call reads it
+    check_draft: str = ""
     plan: PlanOut | None = None
     #: the hypotheses chosen for this round's local tests
     chosen: list[str] = field(default_factory=list)

@@ -1,0 +1,13 @@
+# Final-step replay of a config 145 run with the source run's check report reused (as config 146), where the final
+# step answers twice: first without the report (the draft), then with the draft and the report, told to start from
+# the draft and to change a part only for a reason about what the question asks (`check_after_draft`). One more
+# final call per task than config 146.
+# Replay of one source run: add `--task <task id> -p resume_from=<config 145 run id> --rounds 0`.
+extends: 146_cl2_v5_check_report_replay_haiku_cli.yaml
+tag: exp326
+notes: >-
+  Final-step replay of a config 145 run on claude-haiku-5-5 (rounds 0) with the source run's check report reused;
+  a draft final call without the report, then the final call with the draft and the report.
+
+params:
+  check_after_draft: true

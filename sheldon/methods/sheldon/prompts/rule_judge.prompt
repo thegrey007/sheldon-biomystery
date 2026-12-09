@@ -15,7 +15,7 @@ You decide how much each test result should count for and against the candidates
 {% if mode == "row" %}
 - Ask what the answer, as the independent check confirmed it after re-running the test, really implies about each candidate.
   - For each candidate the row leaves at 1: is this answer what you would expect if that candidate were the answer? A candidate at 1 should be one the result fits well.
-  - For each candidate the row pushes down ({% if scale == 'three' %}{{ mid }} or {{ low }}{% elif scale == 'two' %}0.7{% else %}below 1{% endif %}): if that candidate were the answer, would you be surprised that the test came out this way? Is this answer clearly less likely for it than for the candidates at 1? {% if scale == 'three' %}Push it down by how badly the result fits it: {{ mid }} where it fits only partly, {{ low }} where it does not fit at all.{% elif scale == 'two' %}Push it down to 0.7 only where the result clearly fits it less well.{% else %}Its number should be lower the worse the result fits it.{% endif %}{{ '' }}
+  - For each candidate the row pushes down ({% if scale == 'three' %}{{ mid }} or {{ low }}{% elif scale == 'two' %}{{ two_down if two_down is defined else '0.7' }}{% else %}below 1{% endif %}): if that candidate were the answer, would you be surprised that the test came out this way? Is this answer clearly less likely for it than for the candidates at 1? {% if scale == 'three' %}Push it down by how badly the result fits it: {{ mid }} where it fits only partly, {{ low }} where it does not fit at all.{% elif scale == 'two' %}Push it down to 0.7 only where the result clearly fits it less well.{% else %}Its number should be lower the worse the result fits it.{% endif %}{{ '' }}
 {% if raise_value is defined and raise_value %}
   - For each candidate the row raises ({{ raise_value }}): is this answer what you would expect if that candidate were the answer, and unusual for most of the others? If not, set it to 1 or lower.
 {% endif %}
@@ -34,7 +34,7 @@ You decide how much each test result should count for and against the candidates
 - For each test, keep the row (`verdict: keep`) if it fits the answer as checked, or edit it (`verdict: edit`) so it does. In an edited row, list in `row` every candidate whose number is not 1, with its number; every candidate you do not list gets 1.
 {% endif %}
 {% if scale == 'three' %}- What the numbers mean: 1 = leave this candidate's odds as they are; {{ mid }} = push its odds down; {{ low }} = push its odds down {{ 'severely' if low == '0.05' else 'more' }}.
-{% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values{% if raise_value is defined and raise_value %} except {{ raise_value }}, below{% endif %}.
+{% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values{% if raise_value is defined and raise_value %} except {{ raise_value }}, below{% endif %}.{% if two_down is defined %} A row may also hold {{ w_out }}, the writer's rule out; you can move it only within the edit limit.{% endif %}
 {% else %}- What the numbers mean: 1 = this answer fits the candidate as well as the best-fitting one; a lower number pushes its odds down in proportion (0.5 halves them against the candidates at 1).
 {% endif %}
 {% if raise_value is defined and raise_value %}

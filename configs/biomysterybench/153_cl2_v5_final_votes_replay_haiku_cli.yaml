@@ -1,0 +1,13 @@
+# Final-step replay of a config 151 run with the source run's findings-only check report reused (`reuse_check_report`,
+# no new check), where the final step runs 5 times at once from the same inputs and one call with no tools picks the
+# answer that agrees with the most others (`final_votes: 5`). Five final calls and one vote call per task.
+# Replay of one source run: add `--task <task id> -p resume_from=<config 151 run id> --rounds 0`.
+extends: 151_cl2_v5_check_all_items_replay_haiku_cli.yaml
+tag: exp331
+notes: >-
+  Final-step replay of a config 151 run on claude-haiku-5-5 (rounds 0) with the source run's findings-only check
+  report reused; 5 final-step samples and a vote for the answer most of them agree on.
+
+params:
+  reuse_check_report: true
+  final_votes: 5

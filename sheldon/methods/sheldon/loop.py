@@ -25,6 +25,9 @@ from sheldon.methods.sheldon import (
     codex_round,
     contenders,
     denoise,
+    final_check,
+    final_contenders,
+    final_votes,
     resume,
     stages,
 )
@@ -45,7 +48,8 @@ def _realize(run: Run, file_path: str) -> Any:
 
 
 async def finalize(run: Run) -> tuple[list[Any], Usage]:
-    asked = await staged(run, stages.final_step(run))
+    asked = (await final_votes.decide(run) if final_votes.on(run)
+             else await staged(run, stages.final_step(run)))
     out = asked.parsed
     value = _realize(run, out.file_path.strip()) if out else None
     source = "artifact" if value is not None else "answer"
@@ -70,6 +74,23 @@ async def finalize(run: Run) -> tuple[list[Any], Usage]:
                       file_path=(out.file_path if out else ""), stopped_by=asked.stopped_by,
                       **({"reason": out.reason, "confidence": out.confidence} if out is not None and hasattr(out, "reason") else {}))
     return attempts[:k], asked.usage
+
+
+async def draft_before_report(run: Run) -> Usage:
+    """`check_after_draft`: one final call without the check report; its answer, reason and confidence are kept
+    in `run.check_draft` for the final call that reads the report. Returns the usage."""
+    report, run.check_report = run.check_report, ""
+    try:
+        asked = await staged(run, stages.final_step(run))
+    finally:
+        run.check_report = report
+    out = asked.parsed
+    if out is not None:
+        run.check_draft = final_check.draft_text(out.answer, getattr(out, "reason", ""),
+                                                 float(getattr(out, "confidence", 0.5)))
+    run.ctx.trace.log("finalize.draft", answer=(out.answer if out else None),
+                      reason=(getattr(out, "reason", "") if out else ""), stopped_by=asked.stopped_by)
+    return asked.usage
 
 
 async def round_staged(run: Run) -> tuple[Usage, bool]:
@@ -204,6 +225,10 @@ class Sheldon(Method):
 
                 usage += await rule_judge.run_pass(run)
                 contenders.whittle(run)
+            if final_check.on(run) and final_contenders.on(run):
+                usage += await final_check.check(run)
+                if run.param("check_after_draft", False) and run.check_report:
+                    usage += await draft_before_report(run)
             attempts, u = await finalize(run)
             usage += u
         snapshot = {"round": run.round, "stop_reason": stop, **run.state.snapshot()}
