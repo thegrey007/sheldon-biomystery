@@ -1,0 +1,17 @@
+# Config 154 as one full run: config 121 (the multi-angle analyses as the first source of candidates, then the
+# contender loop) and, before the final step, the findings-only check of config 154 (a per-item table over every
+# item; the check first writes the deciding property, what the key words of the question require the data to show
+# about the answer as against a candidate that is only present, abundant or ranked first, and computes it for every
+# candidate). The behaviour is that of a config 121 run followed by a config 154 replay of it.
+extends: 121_cl2_v5_with_analyses_haiku_cli.yaml
+tag: exp333
+notes: >-
+  121 + the config 154 check before the final step, in one run (no replay).
+
+params:
+  check_before_final: true
+  check_steps: 30
+  check_findings_only: true
+  check_item_values: true
+  check_all_items: true
+  check_deciding_property: true
