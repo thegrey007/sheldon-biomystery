@@ -35,7 +35,7 @@ Open a new terminal after the installs. Start Docker Desktop; it is ready when `
 ### Step 2. Get the code
 
 ```bash
-git clone -b candidate-analysis-batch https://github.com/thegrey007/sheldon-biomystery.git
+git clone -b report-cl https://github.com/thegrey007/sheldon-biomystery.git
 cd sheldon-biomystery
 ```
 
