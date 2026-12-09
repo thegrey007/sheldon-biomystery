@@ -6,6 +6,9 @@
 # keeps the question word for word in `situation`, and a split that drops the question, the rules or the
 # network note is rejected, so the whole statement stands (the fix SHELDON has had since 2026-11-02).
 extends: 82_cl2_v5_two_rounds_haiku_cli.yaml
+# The plan keeps the question word for word (a switch since the merge with configs 61-62b; off by default).
+params:
+  plan_keeps_question: true
 
 tag: exp281
 notes: CL-2 version 5 (config 82 + the question kept in the plan situation); claude-haiku-5-5 via claude-cli.

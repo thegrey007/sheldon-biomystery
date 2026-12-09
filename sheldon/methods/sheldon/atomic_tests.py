@@ -28,13 +28,14 @@ import asyncio
 import builtins
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 from sheldon.core.types import Usage
-from sheldon.methods.sheldon import bayes
+from sheldon.methods.sheldon import bayes, score_tests, test_log
 from sheldon.methods.sheldon import contenders as ct
-from sheldon.methods.sheldon import score_tests
 from sheldon.methods.sheldon.schemas import (
+    SUBMIT_RUNNER_SETUP,
     SUBMIT_TEST_ITEM_SCORES,
     SUBMIT_TEST_NAME,
     SUBMIT_TEST_RESULT,
@@ -56,7 +57,6 @@ from sheldon.methods.sheldon.schemas import (
     AtomicTestsOut,
     AtomicTestsScoredOut,
     RunnerSetupOut,
-    SUBMIT_RUNNER_SETUP,
     raised_ids,
     with_raise,
     with_setup,
@@ -137,6 +137,36 @@ def _repeat(run: Any, t: Any, x: Any) -> bool:
     if not run.param("atest_repeat_entities", False):
         return True
     return not ((a ^ b) & (_entity_words(t) | _entity_words(x)))
+
+
+def _named_words(text: str) -> set[str]:
+    """The normalized words of one text's tokens that name a thing, by `_entity_words`' token rule."""
+    return _entity_words(SimpleNamespace(question=text, method=""))
+
+
+def distinct_entities(run: Any) -> bool:
+    """`distinct_entities: true`: two tests that differ in a word naming a thing (a gene, a sample, a mass) are
+    never a near copy or one measurement, in the picker or in the chance update's clusters."""
+    return bool(run.param("distinct_entities", False))
+
+
+def differ_by_name(t: Any, x: Any) -> bool:
+    """Whether a word that differs between two tests' question + method, or between their `measures`, names a
+    thing in either one (`_entity_words`)."""
+    a, b = _words(t), _words(x)
+    if (a ^ b) & (_entity_words(t) | _entity_words(x)):
+        return True
+    mt, mx = str(getattr(t, "measures", "") or ""), str(getattr(x, "measures", "") or "")
+    wa, wb = set(ct._norm(mt).split()), set(ct._norm(mx).split())
+    return bool((wa ^ wb) & (_named_words(mt) | _named_words(mx)))
+
+
+def same_measure_t(run: Any, t: Any, x: Any) -> bool:
+    """Whether tests `t` and `x` measure one quantity (`same_measure` on `measure_key`); under
+    `distinct_entities`, not when they differ by a name (`differ_by_name`)."""
+    if not same_measure(measure_key(t), measure_key(x)):
+        return False
+    return not (distinct_entities(run) and differ_by_name(t, x))
 
 
 def _ran(run: Any) -> list[Any]:
@@ -442,12 +472,18 @@ def marker_problem(run: Any, i: int, group: str, draft: Any) -> str | None:
 
 
 def row_numbers(run: Any) -> dict[str, str]:
-    """`row_numbers_in_prompts: true`: the writer's weaken and rule-out numbers (`bayes_weaken`,
-    `bayes_rule_out`) for the test-writing prompt; off, the prompt names 0.7 and 0.05."""
-    if not run.param("row_numbers_in_prompts", False):
-        return {}
-    wk, wo = bayes._weights(run)
-    return {"w_weaken": f"{wk:g}", "w_out": f"{wo:g}"}
+    """The writer's weaken and rule-out numbers for the test-writing prompt. Under `row_numbers_in_prompts`
+    both (`bayes_weaken`, `bayes_rule_out`); else only those the config sets. A number not given leaves the
+    prompt's own 0.7 / 0.05 text, as the frozen arms send."""
+    if run.param("row_numbers_in_prompts", False):
+        wk, wo = bayes._weights(run)
+        return {"w_weaken": f"{wk:g}", "w_out": f"{wo:g}"}
+    out = {}
+    for key, name in (("bayes_weaken", "w_weaken"), ("bayes_rule_out", "w_out")):
+        v = run.param(key, None)
+        if v is not None:
+            out[name] = f"{float(v):g}"
+    return out
 
 
 def _template_line(run: Any, name: str, groups: list[str]) -> str:
@@ -548,8 +584,14 @@ def tests_step(run: Any) -> Any:
         run.ctx.trace.log("atomic_tests.tied_leaders", round=run.round,
                           pairs=[{"group": g, "first": a, "second": b} for g, a, b in pairs])
     found = shared_leaders(run)
+    logged = test_log.on(run)
+    log = test_log.text(run) if logged else ""
+    if logged:
+        test_log.save(run, log)
     ctx = dict(situation=run.situation(), n=int(run.param("n_tests", 12)), k=int(run.param("contender_k", 8)),
-               pieces=ct.render_pieces(run), tests=s.render_atests(), observations=s.render_observations(),
+               pieces=s.render_pieces(compact=ct.item_templates_on(run), bare=True) if logged else ct.render_pieces(run),
+               tests="" if logged else s.render_atests(), observations="" if logged else s.render_observations(),
+               test_log=logged, log=log,
                survive=survive(run), guidance=guidance(run), kinds=kinds(run), all_kinds=which_on(run),
                net=measured(run), info=info(run) or edges(run), links=bayes.links_on(run),
                presence=presence_gate(run), scores=score_tests.enabled(run), markers=score_tests.markers_on(run),
@@ -742,7 +784,8 @@ def pick(run: Any, k: int) -> list[Any]:
     def clash(t: Any, ch: list[Any]) -> bool:
         return any(same_group(run, t, x) and (
             ct._norm(t.question) == ct._norm(x.question) or ct._norm(t.method) == ct._norm(x.method)
-            or _similar(_words(t), _words(x))) for x in ch)
+            or (_similar(_words(t), _words(x)) and not (distinct_entities(run) and differ_by_name(t, x))))
+            for x in ch)
 
     if info(run) or edges(run):
         return _pick_info(run, k, pool, skipped, sh, clash)
@@ -786,8 +829,7 @@ def _pick_info(run: Any, k: int, pool: list[Any], skipped: list[str], sh: dict[s
             break
         if gain[t.id] <= 1e-9 or clash(t, chosen):
             continue
-        key = measure_key(t)
-        if any(same_group(run, t, x) and same_measure(key, measure_key(x)) for x in chosen):
+        if any(same_group(run, t, x) and same_measure_t(run, t, x) for x in chosen):
             continue
         chosen.append(t)
     filled = []
@@ -994,6 +1036,8 @@ def apply_answer(run: Any, t: Any, out: AtomicResultOut | None, retrievals: list
     rule = f"Rule {fired['id']} ({fired['when']}) fired." if fired else \
         ("No rule fired." if t.status == "done" else "Unclear.")
     content = f"Test {t.id}: {t.question} Method: {t.method} Answer: {t.answer or '?'}. {rule} {out.finding.strip()}"
+    if test_log.on(run):
+        t.finding = out.finding.strip()
     sources = [x for x in out.sources if str(x).strip()] or [r.id for r in retrievals]
     found, _ = s.observe_all(content, "", sources, run.round, "test_run", verdicts)
     t.observation = found[0].id if found else ""

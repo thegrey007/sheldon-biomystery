@@ -1,0 +1,34 @@
+# 62a through the Claude Code CLI on a Claude subscription (engine and provider `claude-cli`, no API key):
+# the same method, prompts, tool schemas and $1 cap as 62a, but NOT the same pipeline, so its own arm:
+#   - each step is one `claude -p` process: Claude Code runs the turn loop (and its context compaction),
+#     the shell is the harness's own probe over MCP (`mcp__harness__run_shell`), built-in tools are off;
+#   - the CLI caches prompts by itself (1 h entries; engine_params.prompt_cache_5m: true for 5 min), so the
+#     $1 cap, read from the CLI's list-price cost, buys more work than 62a's uncached proxy calls did;
+#   - the shell's network goes through a per-task egress proxy (benchmark_opts.egress) in place of the
+#     container's 127.0.0.1:8888 proxy: the same allowed hosts, and every URL is logged for the judge;
+#   - the hand-in checks reach the CLI through `handin_resume` (a sent-back form goes to the same session).
+#   - a form is the CLI's structured output, whose schema lists every field as required
+#     (Mete's tested default, `form_requires_all_fields`);
+#   - the CLI adds its own environment lines to the system prompt; a plan whose situation holds more than
+#     5 words not in the task (`plan_foreign_word_limit`) is rejected and the whole statement stands.
+# Run with CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) set in the shell:
+#   docker/biomystery/run.sh run -c configs/biomysterybench/62a_row_conservative_capped_cli.yaml -j 2
+extends: 62a_row_conservative_capped.yaml
+tag: bmb-e-atests-final-a-cli
+notes: 62a through the Claude Code CLI on a subscription (claude-cli engine and provider, per-task egress proxy).
+
+engine: claude-cli
+provider: claude-cli
+model: claude-haiku-5-5
+params:
+  plan_foreign_word_limit: 5
+  benchmark_opts:
+    judge_model: claude-opus-5-5
+    proxy: null
+    egress: true
+  engine_params:
+    max_steps: 200
+    answer_turns: 2
+    handin_resume: true
+    last_form_attempt_counts: true
+    accepted_form_counts: true

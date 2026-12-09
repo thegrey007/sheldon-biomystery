@@ -1,0 +1,10 @@
+# Config 70 (CLI) with the stricter guide: the prompt says never give the answer or an opinion of it, and do not
+# compute or compare anything that bears on the question; `data_guide_no_answer` sends a guide that talks about the
+# answer or candidates back once, and removes such lines if they are still there. Run 70 was stopped after its
+# first guides stated a guess (hb041: "Answer implied by the data"; recx4: a knockdown finding about one option).
+extends: 70_data_guide_cli.yaml
+
+tag: bmb-e-guide-strict-cli
+notes: "62a CLI + strict data guide (never answer, check + clean) + plan keeps the question; 5 rounds, $1 cap at list prices."
+params:
+  data_guide_no_answer: true

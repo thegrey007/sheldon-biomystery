@@ -12,7 +12,7 @@ from sheldon import smoke
 from sheldon.methods.sheldon import contenders as ct
 from sheldon.methods.sheldon import denoise
 from sheldon.methods.sheldon.prompts import render
-from sheldon.methods.sheldon.schemas import ClaimResultOut, ClaimsOut, ContendersOut
+from sheldon.methods.sheldon.schemas import ClaimResultOut, ClaimsOut, ContendersOut, with_sets
 from sheldon.methods.sheldon.state import SHELVED, State
 from sheldon.methods.stage import Prompt
 from tests.test_handin_flow import FlowRun
@@ -236,7 +236,8 @@ def test_a_range_is_narrowed_into_finer_ranges():
 
 def _set_run(**params):
     run = _run("Who are the parents of subject Q?", **params)
-    ct.apply_contenders(run, ContendersOut(groups=[{"name": "mother", "answers": "the mother"}], pieces=[
+    # the form `contender_sets` offers; without the switch the list step's schema has no set at all
+    ct.apply_contenders(run, with_sets(ContendersOut)[0](groups=[{"name": "mother", "answers": "the mother"}], pieces=[
         {"group": "mother", "statement": "the individuals whose relatedness to Q is 0.4-0.6",
          "value": "relatedness 0.4-0.6", "form": "set"}]))
     return run
@@ -248,7 +249,7 @@ def test_a_set_is_never_final_and_is_narrowed_into_named_members():
     [rule] = [h for h in s.live_pieces("mother") if h.form == "set"]
     assert not ct.settled(run) and rule.id in ct.needed(run)[1]
     run.round = 2
-    ct.apply_contenders(run, ContendersOut(pieces=[
+    ct.apply_contenders(run, with_sets(ContendersOut)[0](pieces=[
         {"group": "mother", "statement": "I7", "value": "I7", "narrows": rule.id},
         {"group": "mother", "statement": "I9", "value": "I9", "narrows": rule.id}]))
     assert rule.status == SHELVED and rule.reason.startswith("narrowed into")
@@ -258,6 +259,11 @@ def test_a_set_is_never_final_and_is_narrowed_into_named_members():
 def test_without_the_switch_a_set_piece_is_a_value():
     run = _set_run()
     assert [h.form for h in run.state.live_pieces("mother") if h.form != "none"] == ["value"]
+
+
+def test_the_list_schema_offers_a_set_only_under_the_switch():
+    assert '"set"' not in json.dumps(ct.contenders_step(_run("Q?")).schema.model_json_schema())
+    assert '"set"' in json.dumps(ct.contenders_step(_run("Q?", contender_sets=True)).schema.model_json_schema())
 
 
 def test_the_set_text_renders_only_with_the_switch():

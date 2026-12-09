@@ -397,7 +397,8 @@ def apply_check(run: Any, out: DenoiseOut | None, retrievals: list[Any]) -> dict
 def _reliability(run: Any, o: Any, f: Any, tier: str, outputs: str, ran: bool) -> None:
     """`contender_update: bayes`: the test behind `o` gets r from its reruns: the share of
     `bayes_reruns` that met the fired rule with a value this check printed, rescaled so chance
-    agreement is 0; an artifact tier, or a check that ran nothing, is 0."""
+    agreement is 0; an artifact tier, or a check that ran nothing, is 0; under `bayes_robust_only` any
+    tier but robust is 0."""
     from sheldon.methods.sheldon import bayes  # noqa: PLC0415
 
     t = _tests_of(run).get(o.id)
@@ -409,10 +410,14 @@ def _reliability(run: Any, o: Any, f: Any, tier: str, outputs: str, ran: bool) -
     agree = sum(1 for x in reruns[:k] if want and re.sub(r"\s+", "", x["rule"].lower()) == want
                 and traced(x["value"], outputs))
     r = 0.0 if tier == "artifact" or not ran or not t.fired else bayes.reliability_of(agree / k, len(t.rules))
+    robust_only = bool(run.param("bayes_robust_only", False))
+    if robust_only and tier != "robust":  # only a robust result moves the chances (and reaches the judge)
+        r = 0.0
     t.reruns, t.agree, t.reliability = reruns, agree, round(r, 4)
     t.checks = [c.model_dump() for c in (getattr(f, "checks", None) or [])]
     run.ctx.trace.log("bayes.reliability", round=run.round, test=t.id, observation=o.id, tier=tier,
-                      reruns=len(reruns), agree=agree, k=k, outcomes=len(t.rules), reliability=t.reliability)
+                      reruns=len(reruns), agree=agree, k=k, outcomes=len(t.rules), reliability=t.reliability,
+                      **({"robust_only": True} if robust_only else {}))
 
 
 # -- the judge -----------------------------------------------------------------------

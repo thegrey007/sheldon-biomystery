@@ -34,7 +34,7 @@ You decide how much each test result should count for and against the candidates
 - For each test, keep the row (`verdict: keep`) if it fits the answer as checked, or edit it (`verdict: edit`) so it does. In an edited row, list in `row` every candidate whose number is not 1, with its number; every candidate you do not list gets 1.
 {% endif %}
 {% if scale == 'three' %}- What the numbers mean: 1 = leave this candidate's odds as they are; {{ mid }} = push its odds down; {{ low }} = push its odds down {{ 'severely' if low == '0.05' else 'more' }}.
-{% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values{% if raise_value is defined and raise_value %} except {{ raise_value }}, below{% endif %}.{% if two_down is defined %} A row may also hold {{ w_out }}, the writer's rule out; you can move it only within the edit limit.{% endif %}
+{% elif scale == 'two' %}- What the numbers mean: 1 = leave this candidate's odds as they are; 0.7 = push its odds down. No other values{% if raise_value is defined and raise_value %} except {{ raise_value }}, below{% endif %}.{% if two_down is defined %} A row may also hold {{ w_out }}, the writer's rule out; you can move it only within the edit limit.{% endif %}{{ '' }}
 {% else %}- What the numbers mean: 1 = this answer fits the candidate as well as the best-fitting one; a lower number pushes its odds down in proportion (0.5 halves them against the candidates at 1).
 {% endif %}
 {% if raise_value is defined and raise_value %}

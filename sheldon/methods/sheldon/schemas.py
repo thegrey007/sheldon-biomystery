@@ -339,13 +339,37 @@ class PieceDraft(BaseModel):
     group: str = Field(default="", description="The name of the group it belongs to")
     statement: str = Field(default="", description="One short, self-contained statement of this piece as the answer")
     value: str = Field(default="", description="The one value it names")
-    form: Literal["value", "position", "method", "range", "set"] = Field(
+    form: Literal["value", "position", "method", "range"] = Field(
         default="value", description="value, position (found in the data), method (a value with the method that "
-        "produces it), range, or set (a rule computed on the data that keeps many candidates at once)")
+        "produces it), or range")
     precise: bool = Field(default=False,
                           description="Ranges only: true if the range is already as fine as the question asks")
-    narrows: str = Field(default="", description="Later rounds: the id of the range or set this piece narrows")
+    narrows: str = Field(default="", description="Later rounds: the id of the range this piece narrows")
     why: str = Field(default="", description="Later rounds: the id of the observation that raised it")
+
+
+#: `contender_sets`: the piece fields that also offer a set (`with_sets`). Off, the list step's schema is the
+#: one configs 61-62b ran with (tests/test_frozen_pipelines.py).
+_SET_FIELDS: dict[str, Any] = {
+    "form": (Literal["value", "position", "method", "range", "set"], Field(
+        default="value", description="value, position (found in the data), method (a value with the method that "
+        "produces it), range, or set (a rule computed on the data that keeps many candidates at once)")),
+    "narrows": (str, Field(default="", description="Later rounds: the id of the range or set this piece narrows")),
+}
+_WITH_SETS: dict[type, tuple[type, dict[str, Any]]] = {}
+
+
+def with_sets(schema: type[BaseModel]) -> tuple[type[BaseModel], dict[str, Any]]:
+    """`contender_sets`: the list step's form `schema` with pieces that may be sets, and its submit tool. The
+    models keep their names, so the tool schema is the one the switch was built with."""
+    if schema not in _WITH_SETS:
+        piece = schema.model_fields["pieces"].annotation.__args__[0]
+        piece_set = create_model(piece.__name__, __base__=piece, **_SET_FIELDS)
+        out = create_model(schema.__name__, __base__=schema,
+                           pieces=(list[piece_set], Field(default_factory=list)))
+        tool = submit_tool("submit_contenders", "Submit the groups and pieces. Call once, at the end.", out)
+        _WITH_SETS[schema] = (out, tool)
+    return _WITH_SETS[schema]
 
 
 class ContendersOut(BaseModel):
@@ -731,6 +755,17 @@ class RunnerSetupOut(BaseModel):
 
 
 SUBMIT_RUNNER_SETUP = submit_tool("submit_setup", "Submit what you set up. Call once, at the end.", RunnerSetupOut)
+
+
+class DataGuideOut(BaseModel):
+    """`data_guide`: the guide to the task's data, written before the first list."""
+    summary: str = Field(default="", description="The guide's main points in a few lines: the files, how they "
+                         "relate, and which lookups were saved where")
+    files: list[str] = Field(default_factory=list, description="Every file you saved, by path")
+    sources: list[str] = Field(default_factory=list, description="Retrieval ids of the commands that built the guide")
+
+
+SUBMIT_DATA_GUIDE = submit_tool("submit_guide", "Submit the guide's summary. Call once, at the end.", DataGuideOut)
 SUBMIT_TEST_RESULT = submit_tool("submit_test_result", "Submit the test's answer. Call once, at the end.",
                                  AtomicResultOut)
 SUBMIT_TEST_NAME = submit_tool("submit_test_result", "Submit the test's answer and the top of its ranking. Call "

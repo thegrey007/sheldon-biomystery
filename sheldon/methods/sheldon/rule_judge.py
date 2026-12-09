@@ -78,6 +78,14 @@ def notes(run: Any, t: Any) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def _two_down(run: Any, scale: str) -> dict[str, str]:
+    """On the two-value scale, the numbers a row can push down to when `bayes_rule_out` is not 0.05."""
+    wo = run.param("bayes_rule_out", None)
+    if scale != "two" or wo is None or abs(float(wo) - 0.05) < 1e-12:
+        return {}
+    return {"two_down": f"0.7 or {float(wo):g}", "w_out": f"{float(wo):g}"}
+
+
 def quoted(run: Any, t: Any, quote: str) -> bool:
     q = _flat(quote).strip(" .\"'")
     return len(q) >= 8 and q in _flat(notes(run, t))
@@ -117,17 +125,6 @@ def row_text(s: Any, row: dict[str, float]) -> str:
     for p, w in row.items():
         groups.setdefault(w, []).append(f"{p} ({s.hypotheses[p].subject})" if p in s.hypotheses else p)
     return "; ".join(f"{w:g}: {', '.join(ps)}" for w, ps in sorted(groups.items(), reverse=True)) or "(no candidates)"
-
-
-def _two_down(run: Any, scale: str) -> dict[str, str]:
-    """`row_numbers_in_prompts` on the two-value scale with a `bayes_rule_out` other than 0.05: the numbers a
-    row can hold below 1 (0.7 and the writer's rule-out), for the judge's prompt."""
-    if scale != "two" or not run.param("row_numbers_in_prompts", False):
-        return {}
-    wo = float(run.param("bayes_rule_out", 0.05))
-    if abs(wo - 0.05) < 1e-12:
-        return {}
-    return {"two_down": f"0.7 or {wo:g}", "w_out": f"{wo:g}"}
 
 
 def judge_step(run: Any, tests: list[Any]) -> Any:

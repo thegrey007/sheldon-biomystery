@@ -60,21 +60,26 @@ def foreign_words(text: str, source: str, n: int = 6) -> int:
 
 async def plan(run: Run) -> Usage:
     """Split the statement into the problem and the form of the answer. A split
-    whose situation is empty, implausibly short, or missing a passage of the
-    benchmark's `kept_passages` is rejected and the whole statement stands. So is
-    one whose situation holds more than `plan_foreign_word_limit` words that are
-    not in the statement (the engine's own system text, copied as if it were the task)."""
+    whose situation is empty or implausibly short is rejected and the whole
+    statement stands. Under `plan_keeps_question` the prompt says the question
+    goes in `situation` word for word, and a split missing a passage of the
+    benchmark's `kept_passages` is rejected too (off: the plan step configs 61-62b
+    ran with). So is one whose situation holds more than `plan_foreign_word_limit`
+    words that are not in the statement (the engine's own system text, copied as if
+    it were the task)."""
     if not run.param("plan", True):
         return Usage()
     ctx = run.ctx
-    prompt = render("plan", question=run.task.question)
+    keeps = bool(run.param("plan_keeps_question", False))
+    prompt = render("plan", question=run.task.question, keeps_question=keeps)
     res = await ctx.llm.complete(prompt.user, system=prompt.system, schema=PlanOut, tag="plan")
     ctx.budget.charge(res.usage)
     out: PlanOut | None = res.parsed
     floor = min(int(run.param("plan_min_chars", 120)), len(run.task.question))
     # Compared with whitespace collapsed, so a rewrapped passage still counts as kept.
     situation = " ".join(out.situation.split()) if out else ""
-    dropped = [p for p in ctx.benchmark.kept_passages(run.task) if " ".join(p.split()) not in situation]
+    kept = ctx.benchmark.kept_passages(run.task) if keeps else []
+    dropped = [p for p in kept if " ".join(p.split()) not in situation]
     foreign = foreign_words(out.situation, run.task.question) if out else 0
     limit = run.param("plan_foreign_word_limit", None)
     ok = bool(out and len(out.situation.strip()) >= floor and not dropped

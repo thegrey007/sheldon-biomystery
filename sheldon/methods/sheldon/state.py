@@ -254,6 +254,8 @@ class AtomicTest:
     score_items: list[str] = field(default_factory=list)
     #: `score_markers`: piece id -> the features that piece predicts; the score is the share the data show
     markers: dict[str, list[str]] = field(default_factory=dict)
+    #: `test_log`: the runner's own report of what it found (set only under the switch)
+    finding: str = ""
 
 
 @dataclass
@@ -346,6 +348,8 @@ class State:
         self.analysis_candidates: list[dict[str, Any]] = []
         #: `contender_analyses`: each analysis's report (its last `REPORT_CHARS` characters)
         self.analysis_reports: list[str] = []
+        #: `data_guide`: the guide written before the first list (summary, text, lookups, files, round)
+        self.data_guide: dict = {}
         #: `denoise: true`: observations carry a tier and only robust ones count
         self.denoise_on: bool = False
         #: `reject: true`: exploit can reject a claim on the robust findings that refute it
@@ -661,17 +665,18 @@ class State:
         return [h for h in self.pieces(group) if h.status != SHELVED]
 
     def render_pieces(self, shares: dict[str, float] | None = None, label: str = "evidence share",
-                      compact: bool = False) -> str:
+                      compact: bool = False, bare: bool = False) -> str:
         """Every group and its pieces; with `shares` (contender_odds: evidence, or the Bayes chances
         under `contender_update: bayes`, labelled "chance"), each live piece's chance of being the
-        answer on the results so far. With `compact`, each item group of a template is one line."""
+        answer on the results so far. With `compact`, each item group of a template is one line. With `bare`
+        (`test_log`), the live pieces only: no counts, strikes, support or chance, and no removed pieces."""
         out = []
         items = {g for gs in self.templates.values() for g in gs} if compact else set()
         for g, blank in self.groups.items():
             if g in items:
                 live = ", ".join(f"[{h.id}] {h.subject}" + (f" {shares[h.id]:.2f}" if shares and h.id in shares else "")
                                  for h in self.live_pieces(g))
-                gone = len([h for h in self.pieces(g) if h.status == SHELVED])
+                gone = 0 if bare else len([h for h in self.pieces(g) if h.status == SHELVED])
                 out.append(f"- group `{g}`: {live or '(none live)'}" + (f"; {gone} removed" if gone else ""))
                 continue
             out.append(f"- group `{g}`: {blank}")
@@ -684,9 +689,12 @@ class State:
                 if h.support:
                     hit += f"; support {sum(h.support.values()):g}: {', '.join(h.support)}"
                 kind = f" (kind: {h.kind})" if h.kind else ""
+                if bare:
+                    out.append(f"  - [{h.id}] {h.statement}{kind}{rng}")
+                    continue
                 share = f"; {label} {shares[h.id]:.2f}" if shares and h.id in shares else ""
                 out.append(f"  - [{h.id}] {h.statement}{kind}{rng} -- robust for {sup}, against {ref}{hit}{share}")
-            gone = [h for h in self.pieces(g) if h.status == SHELVED]
+            gone = [] if bare else [h for h in self.pieces(g) if h.status == SHELVED]
             for h in gone:
                 out.append(f"  - removed [{h.id}] {h.statement} -- {h.reason}")
         return "\n".join(out) or "(no pieces yet)"
@@ -1180,6 +1188,7 @@ class State:
             "first_solve": self.first_solve,
             "analysis_candidates": list(self.analysis_candidates),
             "analysis_reports": list(self.analysis_reports),
+            **({"data_guide": dict(self.data_guide)} if self.data_guide else {}),
         }
 
     @classmethod
@@ -1226,4 +1235,5 @@ class State:
         s.first_solve = str(snap.get("first_solve") or "")
         s.analysis_candidates = list(snap.get("analysis_candidates") or [])
         s.analysis_reports = [str(r) for r in (snap.get("analysis_reports") or [])]
+        s.data_guide = dict(snap.get("data_guide") or {})
         return s

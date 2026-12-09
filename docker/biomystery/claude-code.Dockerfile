@@ -1,9 +1,11 @@
 # The BioMysteryBench image plus the Claude Code CLI, so that Claude Code runs
 # with the same tools, sandbox and network lock as the harness's own agents.
-# Built by docker/biomystery/run_claude_code.ps1; see scripts/run_claude_code.py.
+# Built by docker/biomystery/run.sh / run.ps1 when a Claude login is given.
 #
 # Node and the CLI go under /usr/local, which every sandbox sees read-only.
-FROM sheldon-biomystery
+# On top of the egress layer (egress.Dockerfile), which is on top of the base image.
+ARG BASE=sheldon-biomystery-batch-egress
+FROM ${BASE}
 
 ARG NODE_VERSION=24.22.2
 ARG CLAUDE_CODE_VERSION=2.1.312

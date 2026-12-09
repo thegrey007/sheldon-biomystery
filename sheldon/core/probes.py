@@ -624,7 +624,9 @@ class ShellProbe(Probe):
                 shell_pool(), functools.partial(
                     run_bounded, argv, cwd=cwd, env=environ, timeout=self.timeout,
                     keep_bytes=4 * self.max_output + 4096, running=self._running,
-                    tail_bytes=4 * self.tail_output + 4096 if self.tail_output else 0, tails=tails,
+                    # Without `tail_output` a short tail is still read: its trailing whitespace is what the
+                    # old full read stripped, so the count of characters cut stays the old one.
+                    tail_bytes=4 * self.tail_output + 4096 if self.tail_output else 4096, tails=tails,
                 ),
             )
         except subprocess.TimeoutExpired:
@@ -652,11 +654,14 @@ class ShellProbe(Probe):
                    f"{self.tail_output} characters follow]\n" + out[len(out) - self.tail_output:])
         elif clipped:
             # Say so, and say how much. A silent truncation is how an agent comes
-            # to believe it has seen everything there was.
-            more = f"{max(0, len(out) - self.max_output)} more characters"
-            if dropped:
-                more += f" and {dropped} more bytes that were not kept"
-            out = out[: self.max_output] + f"\n[... truncated, {more}]"
+            # to believe it has seen everything there was. The note is the one the
+            # shell always gave; bytes not kept count as characters (exact for
+            # ASCII output), less the trailing whitespace the full output would
+            # have lost to `strip`.
+            last = tails.get("stderr") if stderr else tails.get("stdout")
+            trailing = len(last) - len(last.rstrip()) if last else 0
+            more = max(0, len(out) - self.max_output + dropped - trailing)
+            out = out[: self.max_output] + f"\n[... truncated, {more} more characters]"
         summary = out or f"(no output, exit {returncode})"
         # Which files under the working directory this command wrote, so a
         # stage that collects an artifact by path can tell a call that ran the

@@ -10,7 +10,15 @@ from pydantic import BaseModel
 
 from sheldon.core.probes import ProbeSet, Retrieval
 from sheldon.core.types import RunContext, Task, Usage
-from sheldon.methods.sheldon import assumptions, contenders, denoise, predictions, prove, reject
+from sheldon.methods.sheldon import (
+    assumptions,
+    contenders,
+    data_guide,
+    denoise,
+    predictions,
+    prove,
+    reject,
+)
 from sheldon.methods.sheldon.prompts import render
 from sheldon.methods.sheldon.schemas import PlanOut
 from sheldon.methods.sheldon.state import State
@@ -209,7 +217,7 @@ async def staged(run: Run, step: Step, tools: Any = None) -> Asked:
     allow = False if step.tools is False else None
     searching = will_search(ctx, run.param, step.tag.split(".")[0], allow)
     prompt = render(step.template, **{**step.context, "tools": searching})
-    for mod in (assumptions, prove, predictions, denoise, reject, contenders):
+    for mod in (assumptions, prove, predictions, denoise, reject, contenders, data_guide):
         prompt = mod.extend(run, step.tag, prompt)
     got = await ask(
         sub, param=run.param, schema=step.schema, tool=step.tool, tag=step.tag,

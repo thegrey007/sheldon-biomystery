@@ -211,7 +211,7 @@ def favour(run: Any) -> float:
     return float(run.param("row_favoured", 1.0) or 1.0)
 
 
-def row_weight(t: Any, p: str, wk: float, wo: float, wr: float = 1.0, fav: float = 1.0) -> float:
+def row_weight(t: Any, p: str, wk: float, wo: float, fav: float = 1.0, wr: float = 1.0) -> float:
     """Candidate p's number in the row of the answer that came up: the judge's edited row if any
     (an unlisted candidate is 1), else the writer's rule (keep 1, weaken wk, rule out wo, raise wr).
     With `fav` != 1 (`row_favoured`), a `favoured` piece's number is times fav, unless the judge's row is
@@ -231,7 +231,7 @@ def row_weight(t: Any, p: str, wk: float, wo: float, wr: float = 1.0, fav: float
 def scored_row(run: Any, t: Any, live: list[str]) -> dict[str, float]:
     """The row the chances use for `t`'s answer: the judge's row or the writer's, with `row_favoured`."""
     wk, wo = _weights(run)
-    return {p: row_weight(t, p, wk, wo, test_raise(run, t), favour(run)) for p in live}
+    return {p: row_weight(t, p, wk, wo, favour(run), wr=test_raise(run, t)) for p in live}
 
 
 def writer_row(t: Any, live: list[str], wk: float, wo: float, wr: float = 1.0) -> dict[str, float]:
@@ -239,10 +239,10 @@ def writer_row(t: Any, live: list[str], wk: float, wo: float, wr: float = 1.0) -
     return {p: (_rule_weight(rule, p, wk, wo, wr) if rule else 1.0) for p in live}
 
 
-def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0, wr: float = 1.0, fav: float = 1.0) -> float:
+def row_log(t: Any, p: str, wk: float, wo: float, floor: float = 0.0, fav: float = 1.0, wr: float = 1.0) -> float:
     """log of r * w + (1 - r): the row number softened by the reruns' reliability; w is at least `floor`."""
     r = t.reliability
-    return math.log(r * max(row_weight(t, p, wk, wo, wr, fav), floor) + (1 - r))
+    return math.log(r * max(row_weight(t, p, wk, wo, fav, wr=wr), floor) + (1 - r))
 
 
 def covered(t: Any) -> set[str]:
@@ -256,7 +256,7 @@ def row_logs(run: Any, t: Any, live: list[str], wk: float, wo: float, floor: flo
     (written before it was listed, while it was dormant, or left out) gets the median number of the pieces
     the test names, so the test moves it as a typical named piece and not as one it fits best."""
     wr = test_raise(run, t)
-    out = {p: row_log(t, p, wk, wo, floor, wr, favour(run)) for p in live}
+    out = {p: row_log(t, p, wk, wo, floor, favour(run), wr=wr) for p in live}
     if str(run.param("row_uncovered", "keep")) != "median":
         return out
     named = covered(t)
@@ -282,14 +282,16 @@ def counted(run: Any) -> list[Any]:
 
 
 def _clusters(run: Any, tests: list[Any]) -> list[list[Any]]:
-    """Tests that measure one quantity (`same_measure`) about one answer group (`same_group`), one cluster each."""
+    """Tests that measure one quantity (`same_measure`) about one answer group (`same_group`), one cluster each;
+    under `distinct_entities` a test that differs by a name from the cluster's first test starts its own."""
     from sheldon.methods.sheldon import atomic_tests as at  # noqa: PLC0415
 
     out: list[tuple[str, list[Any]]] = []
     for t in tests:
         key = at.measure_key(t)
         for k, members in out:
-            if at.same_measure(k, key) and all(at.same_group(run, t, m) for m in members):
+            if at.same_measure(k, key) and all(at.same_group(run, t, m) for m in members) and not (
+                    at.distinct_entities(run) and at.differ_by_name(t, members[0])):
                 members.append(t)
                 break
         else:

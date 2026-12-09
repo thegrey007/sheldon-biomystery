@@ -98,7 +98,7 @@ def test_a_raised_piece_gains_in_row_mode():
         t = _raised_test(run, [{"when": "yes", "raise": [ids["tomato"]]}, {"when": "no", "rule_out": [ids["tomato"]]}],
                          r=r)
         assert t.rules[0]["raise"] == [ids["tomato"]] and t.rules[1]["raise"] == []
-        assert bayes.row_weight(t, ids["tomato"], 0.35, 0.05, wr) == wr
+        assert bayes.row_weight(t, ids["tomato"], 0.35, 0.05, wr=wr) == wr
         ch = bayes.chances(run)
         assert ch[ids["tomato"]] / ch[ids["C"]] == pytest.approx(r * wr + (1 - r))
         assert ch[ids["tomato"]] > ch[ids["C"]] == pytest.approx(ch[ids["A"]])

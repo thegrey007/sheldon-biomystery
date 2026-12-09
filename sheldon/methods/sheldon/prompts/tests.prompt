@@ -92,7 +92,7 @@ You write the atomic tests that will tell the live pieces apart.
 - Use the whole scale: rule_out where the answer follows from what the piece is, weaken where it is only usual.
 - Write {{ n }} tests, every one a different question or measurement. Do not write two tests that one run of the same command answers: make it one test whose rules cover all its answers. Do not repeat a test already run; its answer is below.
 {% if info %}
-- From your tests, {{ k }} will be run this round: the ones expected to tell the most about which piece is the answer, given each piece's chance. A test whose answers split the likely pieces about in half scores best; one whose every answer leaves the chances where they are, or that touches only unlikely pieces, scores low. Every live piece should be removed or weakened by at least one rule of some test, and different tests should measure different quantities.
+- From your tests, {{ k }} will be run this round: the ones expected to tell the most about which piece is the answer, given {% if test_log is defined and test_log %}the chances code keeps from the tests (not shown to you){% else %}each piece's chance{% endif %}. A test whose answers split the likely pieces about in half scores best; one whose every answer leaves the chances where they are, or that touches only unlikely pieces, scores low. Every live piece should be removed or weakened by at least one rule of some test, and different tests should measure different quantities.
 {% elif survive %}
 - From your tests, {{ k }} will be run this round: the set expected to cut the live pieces roughly in half without removing the answer. A test whose every answer removes or weakens about half the pieces scores best; one whose answer removes nearly all of them, or almost none, scores low. Every live piece should be removed or weakened by at least one rule of some test, and different tests should reach different pieces.
 {% else %}
@@ -109,6 +109,13 @@ You write the atomic tests that will tell the live pieces apart.
 
 {{ pieces }}
 
+{% if test_log is defined and test_log %}
+**Test log**
+
+Every test run so far: its question, method, answer, what the runner found, and whether an independent recheck held.
+
+{{ log }}
+{% else %}
 **Tests already run**
 
 {{ tests }}
@@ -116,3 +123,4 @@ You write the atomic tests that will tell the live pieces apart.
 **Observations**
 
 {{ observations }}
+{% endif %}

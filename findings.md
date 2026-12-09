@@ -378,6 +378,93 @@ Config 61 = 60d's loop + row scoring + the row judge + the contender finalize (`
   - the judge read a single-isoform collapse as evidence for SRSF1 rather than as a splicing effect.
   - Settling at 90% in round 3 left no rounds to recover.
 
+### 5.6 The latest arms: 62a and 62b (built on 61)
+
+**Why.** In 61 (one recx4 run, ✗ SRSF1, settled at 93% in round 3), the right answer was pushed out by large, unjustified pushes:
+- the writer's direct-read rule ("weaken or rule out every candidate this answer fits less well") made it set MBNL1 to 0.05 on a test about ADD3;
+- the judge set every candidate but SRSF1 to 0.05 on the SRSF1-201 test.
+
+A replay of 61's judge on 60d's state also showed the judge using its freedom heavily (6 of 18 tests edited). Both arms rein this in, in two different ways. Everything else is 61:
+- the listing;
+- 9 yes/no or category tests a round, up to 5 picked by information gain;
+- the blind runner;
+- denoise with 10 reruns and the computed reliability r;
+- prune at 1/20 of the leader, stop at 90% or 5 rounds;
+- judge reasoning;
+- the contender finalize (adhere to the chances, leader first, the judge is the final authority);
+- Haiku 5.5 for every stage.
+
+**Arm A, 62a: direct read, conservative, capped** (`configs/biomysterybench/62a_row_conservative_capped.yaml`)
+| Piece | Setting |
+|---|---|
+| Scoring | As 61: only the row of the answer that came up; chance × (r · number + 1 − r), rescaled. |
+| Writer | The "weaken or rule out every candidate this answer fits less well" bullet is replaced by: *"Update conservatively. In each rule, name a piece only where this answer clearly bears on it. Leave every piece the test says nothing about as it is (not named)."* Rule out (0.05) stays, but *"use it sparingly: only where this answer would be impossible for the piece, not merely unusual"* (`writer_conservative: true`). |
+| Judge values | Only **1 and 0.7**; a written 0.05 is read as 0.7 (`judge_values: [1, 0.7]`). |
+| Judge cap | Each number the judge writes stays within **±25%** of the number in the row it was given; code cuts back anything beyond (`judge_cap: 0.25`). Candidates it does not list keep their number. |
+| Neutral | Its own verdict (`verdict: neutral`, every candidate 1); **never capped**; needs a quote like any change. |
+| Flips | Allowed only cautiously, with a clear quoted reason, and inside the cap ("raise the candidates it pushed down and lower the ones it left at 1"). |
+
+**Arm B, 62b: back to the whole table, judge edits the computed row, capped** (`configs/biomysterybench/62b_share_row_capped.yaml`)
+| Piece | Setting |
+|---|---|
+| Writer | Back to 60d's instructions: each row marks who that answer contradicts (rule out / weaken). |
+| Scoring | `bayes_score: share_row`. From the whole table, each candidate's share for the answer that came up, L(p) = weight for that answer ÷ sum of its weights over all answers (keep 1, weaken 0.7, rule out 0.05). This is shown to the judge as **one row scaled so the best-fitting candidate is 1**: w(p) = L(p) / max L. The update is chance × (r · w(p) · max L + (1 − r)/K), rescaled. A kept row scores exactly as 60d did (tested). |
+| Example | t6 "Do MBNL1, ALB, ACTB have rows?" → no. The writer's "yes" row ruled the three out, so their share for "no" is 1 ÷ 1.05 = 0.95 against 0.5 for everyone else. The judge sees MBNL1 / ALB / ACTB at 1 and the rest at 0.53. |
+| Judge | Sees the computed row and the table it came from; keeps it, edits it (any value between 0.05 and 1) or makes it neutral. |
+| Judge cap | ±25% per number against the computed row; neutral uncapped; unlisted candidates keep their number. |
+
+**What each arm tests:**
+- **62a:** does the direct read work once the writer and judge stop over-pushing?
+- **62b:** is the old whole-table scoring (which gives credit to a candidate whose bet paid off, without anyone writing it into the row) better, as long as the judge can only nudge it?
+
+**Run plan:** one run per arm on all six tasks (recx4, hb028, hb048, hb041, recsvh, hb003): 62a first, then 62b. Results on the Contender Loop Design page → Results 3.
+
+**Results, 62a (all six tasks, one run, run folder `runs/biomysterybench__sheldon__full__bmb-e-atests-final-a__1e1e37bff6`): 3 / 6, $2.86 model.**
+
+| Task | Answer | Leader at the end | Right answer at the end | Finalize confidence | Cost |
+|---|---|---|---|---|---|
+| recx4 | **✓ MBNL1** | MBNL1 10.1% (tied with ADD3, VEGFA, RBFOX2, ACTB) | MBNL1 10.1%, 1st of 13 | 0.25 | $0.53 |
+| hb041 | **✓ tomato** | tomato (ripening) 38.0% | tomato pieces 1st–3rd of 5 | 0.9 | $0.48 |
+| recsvh | **✓ SBS3** | SBS2 7.1% | SBS3 3.5%, 12th of 25 | 0.5 | $0.36 |
+| hb028 | ✗ muscular dystrophy | muscular dystrophy 8.0% | diabetes 5.5%, 10th of 19 | 0.2 | $0.32 |
+| hb048 | ✗ edetate disodium | edetate disodium 19.4% | never listed (all 11 candidates were chelators) | 0.5 | $0.53 |
+| hb003 | ✗ ATP12A | CSRP2 3.8% | F3 / ITGAV 1.4%, 37th–38th of 48 | 0.15 | $0.64 |
+
+- **First time MBNL1 led on recx4 in a Bayesian arm.** It was tied first, and finalize picked it by its own check: MBNL1 has no rows in the quantification tables, and it is the only absent candidate that is not a housekeeping gene. (An earlier single 62a run on recx4 alone answered wrong, $0.43, so this is one draw, not a fix.)
+- **The judge mostly kept or neutralised:** 53 keep, 4 edits, 40 neutral out of 97 verdicts (41% neutral). The over-pushing from 61 is gone, but so is most movement. No task settled; all six ran 5 rounds, and the chances stayed flat (leaders at 4–38%).
+- **recsvh was right against the chances.** SBS3 sat 12th at 3.5%. Finalize saw the judge had made most tests neutral, ran its own fit of the spectra to the COSMIC signatures (SBS3 35% pooled, SBS5 29%) and answered SBS3. Right answer, but not from the loop's ranking.
+- **hb003 and hb028:** the right answer was live but low (1.4%, 5.5%); finalize followed the leader or near-leader.
+
+**Results, 62b (all six tasks, one run, run folder `runs/biomysterybench__sheldon__full__bmb-e-atests-final-b__e865daa2e5`): 1 / 6, $3.00 model.**
+
+| Task | Answer | Leader at the end | Right answer at the end | Finalize confidence | Cost |
+|---|---|---|---|---|---|
+| hb041 | **✓ tomato** | tomato 83.5% | tomato 83.5%, 1st of 2 | 0.8 | $0.25 |
+| recx4 | ✗ QKI | RBM39 16.7% | MBNL1 7.1%, 2nd of 19 | 0.2 | $0.43 |
+| recsvh | ✗ SBS5 | SBS2 5.3% | SBS3 2.9%, 8th of 37 | 0.45 | $0.42 |
+| hb003 | ✗ EED | SUZ12 19.8% | F3 5.2% 5th, ITGAV 3.2% 8th of 20 | 0.4 | $0.41 |
+| hb028 | ✗ Friedreich ataxia | Friedreich ataxia 12.9% | diabetes 3.4%, 12th of 15 | 0.25 | $0.31 |
+| hb048 | ✗ morphine | carbamazepine 3.2% | never listed (53 common drugs) | 0.5 | $1.18 (hit the $1 cap) |
+
+- **The judge again leaned on neutral:** 47 keep, 10 edits, 45 neutral out of 102 verdicts (44%). No task settled. hb041 reached 83.5%, still below 90%.
+- **recx4: MBNL1 was 2nd.** Finalize passed over the leader RBM39, because its gene-level reading rose 27% (the wrong way for a knockdown). It answered QKI, which has the largest drop among the candidates present (0.76). It did not treat MBNL1's absence from the tables as a sign, as 62a's finalize did.
+- **hb048:** none of the 53 candidates matched the strongest ions. Finalize identified the top ion as EDTA, a contaminant, and still had to pick a drug.
+
+**Side by side (one run each, same six tasks):**
+
+| | 62a: direct read, conservative writer, judge 1 / 0.7, ±25% | 62b: whole-table share, judge edits the computed row, ±25% |
+|---|---|---|
+| Right | **3 / 6** (recx4, hb041, recsvh) | 1 / 6 (hb041) |
+| Right answer ranked 1st at the end | recx4, hb041 | hb041 |
+| Judge neutral | 41% | 44% |
+| Settled early | 0 | 0 |
+| Model cost | $2.86 | $3.00 |
+
+- recsvh in 62a was right through finalize's own signature fit, not the ranking. Without it, the ranking-based tally is 2 vs 1.
+- One run per arm: the gap is two tasks (recx4, recsvh), within run-to-run noise. The earlier recx4-only 62a run was wrong.
+
+**[POSTER NUMBERS — 62a / 62b]** Headline: 62a 3/6 ($2.86) vs 62b 1/6 ($3.00); recx4 ✓ MBNL1 in 62a (tied 1st at 10.1%).
+
 ## 6. Live example: SHELDON vs the contender loop on the same task
 
 ### 6.1 recx4 — "Which of these 19 genes was knocked down?" (gold MBNL1)

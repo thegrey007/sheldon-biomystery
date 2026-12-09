@@ -50,6 +50,7 @@ from sheldon.methods.sheldon.schemas import (
     ContendersOutKind,
     ContendersOutKindBack,
     ExpectsCheckOut,
+    with_sets,
 )
 from sheldon.methods.sheldon.state import SHELVED
 from sheldon.methods.stage import Prompt
@@ -614,6 +615,8 @@ def contenders_step(run: Any, later: bool = False) -> Any:
             (ContendersOutBack, SUBMIT_CONTENDERS_BACK)
     else:
         schema, tool = (ContendersOutKind, SUBMIT_CONTENDERS_KIND) if kinds(run) else (ContendersOut, SUBMIT_CONTENDERS)
+    if sets(run):
+        schema, tool = with_sets(schema)
     return Step("contenders", ctx, schema, tool, "contenders",
                 steps=int(run.param("contenders_probe_calls", 15)), require=_need_contenders(run, later))
 
@@ -1188,12 +1191,14 @@ def settled(run: Any) -> bool:
 # -- the round -------------------------------------------------------------------------------------
 
 async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's round, by name
-    from sheldon.methods.sheldon import denoise  # noqa: PLC0415
+    from sheldon.methods.sheldon import data_guide, denoise  # noqa: PLC0415
     from sheldon.methods.sheldon.run import staged  # noqa: PLC0415
 
     s, usage = run.state, Usage()
     first = not s.groups
     groups, ranges = needed(run)
+    if first and data_guide.due(run) and run.ctx.budget.ok():
+        usage += await data_guide.write(run)
     if first and first_solve_on(run) and not s.first_solve and run.ctx.budget.ok():
         usage += await first_solve(run)
     if first and analyses_on(run) and not s.analysis_candidates and run.ctx.budget.ok():
@@ -1209,7 +1214,7 @@ async def round(run: Any) -> tuple[Usage, bool]:  # noqa: A001 - the method's ro
                 s.restart[g] = run.round
                 run.ctx.trace.log("bayes.restart", round=run.round, group=g,
                                   live=[h.id for h in _live(run, g)])
-    if settled(run) or not run.ctx.budget.ok():
+    if (settled(run) and not run.param("until_live", 0)) or not run.ctx.budget.ok():
         return usage, True
     if run.param("atomic_tests", False):
         from sheldon.methods.sheldon import atomic_tests  # noqa: PLC0415

@@ -1,0 +1,362 @@
+{
+ "source": "Mete's SHELDON traces audit (claude.ai artifact 1bXDgq2sAcyWDi9yShVd8t), INDEX table",
+ "tasks": {
+  "hb012": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.8235294117647058,
+   "direct_n": 17
+  },
+  "hb024": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.0,
+   "direct_n": 5
+  },
+  "hb025": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.0,
+   "direct_n": 5
+  },
+  "hb026": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.2,
+   "direct_n": 5
+  },
+  "hb028": {
+   "set": "exp179",
+   "sheldon": 0.3333333333333333,
+   "sheldon_n": 3,
+   "direct": 0.0,
+   "direct_n": 14
+  },
+  "hb030": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.11764705882352941,
+   "direct_n": 17
+  },
+  "hb045": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.42857142857142855,
+   "direct_n": 14
+  },
+  "hb047": {
+   "set": "exp179",
+   "sheldon": 0.3333333333333333,
+   "sheldon_n": 3,
+   "direct": 0.058823529411764705,
+   "direct_n": 17
+  },
+  "hb048": {
+   "set": "exp179",
+   "sheldon": 0.3333333333333333,
+   "sheldon_n": 3,
+   "direct": 0.125,
+   "direct_n": 8
+  },
+  "hb050": {
+   "set": "exp179",
+   "sheldon": 0.6666666666666666,
+   "sheldon_n": 3,
+   "direct": 0.4,
+   "direct_n": 5
+  },
+  "rec5xuqc70ithi19c": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.75,
+   "direct_n": 24
+  },
+  "rec6urlqzwqkhmhaj": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.0,
+   "direct_n": 5
+  },
+  "recaikavdwoimjy3b": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.0,
+   "direct_n": 5
+  },
+  "recartntbrx7kwzkv": {
+   "set": "exp179",
+   "sheldon": 0.3333333333333333,
+   "sheldon_n": 3,
+   "direct": 0.7,
+   "direct_n": 10
+  },
+  "reccslfjnjcfdpgak": {
+   "set": "exp179",
+   "sheldon": 0.6666666666666666,
+   "sheldon_n": 3,
+   "direct": 0.09090909090909091,
+   "direct_n": 11
+  },
+  "rece8yuamgclcpj9i": {
+   "set": "exp179",
+   "sheldon": 0.6666666666666666,
+   "sheldon_n": 3,
+   "direct": 0.75,
+   "direct_n": 8
+  },
+  "recjgwpbyodqoihqc": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.9,
+   "direct_n": 10
+  },
+  "recmp75e1chtpzx3c": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.0,
+   "direct_n": 5
+  },
+  "recn5sa8gwpqsx15g": {
+   "set": "exp179",
+   "sheldon": 1.0,
+   "sheldon_n": 3,
+   "direct": 0.8125,
+   "direct_n": 16
+  },
+  "recnayu0v8zttjlgf": {
+   "set": "exp179",
+   "sheldon": 0.6666666666666666,
+   "sheldon_n": 3,
+   "direct": 0.35714285714285715,
+   "direct_n": 14
+  },
+  "recsvhviava5okg19": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.2,
+   "direct_n": 5
+  },
+  "rectaxd8eganpl4lw": {
+   "set": "exp179",
+   "sheldon": 0.0,
+   "sheldon_n": 3,
+   "direct": 0.6363636363636364,
+   "direct_n": 11
+  },
+  "hb002": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb009": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 9
+  },
+  "hb013": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb015": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb017": {
+   "set": "exp180",
+   "sheldon": 0.0,
+   "sheldon_n": 1,
+   "direct": 0.8333333333333334,
+   "direct_n": 6
+  },
+  "hb019": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb020": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 0.8333333333333334,
+   "direct_n": 6
+  },
+  "hb023": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb029": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 0.8333333333333334,
+   "direct_n": 6
+  },
+  "hb031": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb032": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb033": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb035": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb039": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb041": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb043": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb044": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "hb049": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "rec4kcr3oroe3jc1j": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "rec5qx7nedrwk4zog": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "recav6jt6q0aa9sjs": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "recbkqinqhpfdn9bq": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "reci6iglwiertmyyk": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 11
+  },
+  "recqgsfxqqodhjens": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "recqjfzttushuxz4j": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "recug1uijclv7ni4q": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "recvgrwtebczhn3k8": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "recyolnajpygz2xeo": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  },
+  "reczkg8fvfp1fo3nn": {
+   "set": "exp180",
+   "sheldon": 1.0,
+   "sheldon_n": 1,
+   "direct": 1.0,
+   "direct_n": 6
+  }
+ }
+}

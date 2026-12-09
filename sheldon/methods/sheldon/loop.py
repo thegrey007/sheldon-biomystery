@@ -168,6 +168,11 @@ class Sheldon(Method):
                 usage += await stages.plan(run)
                 await candidate_analysis.measure_seed(run)
             cap = ctx.budget.max_rounds or int(self.param("rounds", 6))
+            # `until_live: N`: keep opening rounds (at least `min_rounds`) until N or fewer candidates are live,
+            # up to `until_max_rounds`; the budget's own caps still hold.
+            until = int(self.param("until_live", 0) or 0)
+            if until:
+                cap = int(self.param("until_max_rounds", 20))
             round_costs: list[float] = []
             for round_i in range(done + 1, done + cap + 1):
                 why = ctx.budget.reason()
@@ -211,7 +216,13 @@ class Sheldon(Method):
                     stop = "nothing_to_test"
                     break
                 contenders.check_final(run, last_round_next=round_i == done + cap - 1)
-                if contenders.settled(run):
+                if until:
+                    live = len(run.state.live_pieces())
+                    ctx.trace.log("until_live.check", round=round_i, live=live, target=until)
+                    if round_i >= int(self.param("min_rounds", 5)) and live <= until:
+                        stop = "until_live"
+                        break
+                elif contenders.settled(run):
                     stop = "settled"
                     break
                 if not ctx.budget.ok():
