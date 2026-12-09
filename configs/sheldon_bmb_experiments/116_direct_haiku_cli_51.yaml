@@ -1,0 +1,15 @@
+# direct on claude-haiku-5-5 through the Claude Code CLI (config 21) on the 51 counted development problems of
+# config 79: the direct baseline for the SHELDON configs 114 and 115 on the same problems, and the data for the
+# direct-first cascade bound. The 5 min prompt cache is on, as in configs 114, 117 and 118, so the costs compare.
+extends: 21_direct_haiku_cli.yaml
+
+tag: exp216
+notes: >-
+  direct on claude-haiku-5-5 via claude-cli on the 51 problems of config 79; same sandbox, egress and limits
+  as config 21; prompt_cache_5m on.
+
+tasks: hb002,hb009,hb012,hb013,hb015,hb017,hb019,hb020,hb023,hb024,hb025,hb026,hb028,hb029,hb030,hb031,hb032,hb033,hb035,hb039,hb041,hb043,hb044,hb045,hb047,hb048,hb049,hb050,rec4kcr3oroe3jc1j,rec5qx7nedrwk4zog,rec5xuqc70ithi19c,rec6urlqzwqkhmhaj,recaikavdwoimjy3b,recartntbrx7kwzkv,recav6jt6q0aa9sjs,recbkqinqhpfdn9bq,reccslfjnjcfdpgak,rece8yuamgclcpj9i,reci6iglwiertmyyk,recjgwpbyodqoihqc,recmp75e1chtpzx3c,recn5sa8gwpqsx15g,recnayu0v8zttjlgf,recqgsfxqqodhjens,recqjfzttushuxz4j,recsvhviava5okg19,rectaxd8eganpl4lw,recug1uijclv7ni4q,recvgrwtebczhn3k8,recyolnajpygz2xeo,reczkg8fvfp1fo3nn
+
+params:
+  engine_params:
+    prompt_cache_5m: true

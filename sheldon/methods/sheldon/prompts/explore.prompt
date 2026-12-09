@@ -29,6 +29,9 @@ You open lines of investigation. You map where {{ 'answers and evidence' if o_sp
 - {{ rule }}
 {% endfor %}
 {% endif %}
+{% if analysed is defined and analysed %}
+- Independent analyses of the data already gave the candidate answers listed under **Candidate answers already held**. They are hypotheses already, and they will be tested this round. Do not propose them again, in any wording. Your {{ n }} hypotheses must be other kinds of answer: other mechanisms, categories or levels that the analyses did not consider.
+{% endif %}
 {% if not first %}
 - Read the evidence on last round's hypotheses and every hypothesis's metrics per part of the task. Do not re-propose what is held.
 - If hypotheses win on different parts, or the best score has stopped improving, at least one proposal must be a combination (name the hypotheses and what it takes from each){% if eligible %} or a `revive` of an eligible shelved hypothesis{% endif %}.
@@ -42,6 +45,14 @@ You open lines of investigation. You map where {{ 'answers and evidence' if o_sp
 {% if seed %}
 
 {{ seed }}
+{% endif %}
+{% if analysed is defined and analysed %}
+
+**Candidate answers already held**
+
+{% for a in analysed %}
+- {{ a }}
+{% endfor %}
 {% endif %}
 {% if not first %}
 

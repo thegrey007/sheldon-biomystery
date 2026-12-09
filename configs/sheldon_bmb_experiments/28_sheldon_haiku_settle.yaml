@@ -1,0 +1,11 @@
+# 20_sheldon_haiku_cli.yaml with the settle stop: after each round one final-stage call gives
+# the interim answer, and the run stops once it is the same after two consecutive rounds.
+extends: 20_sheldon_haiku_cli.yaml
+
+tag: exp128
+notes: >-
+  sheldon staged on claude-haiku-5-5 via claude-cli with settle_rounds 1: the stop when the
+  interim answer is unchanged after one more round.
+
+params:
+  settle_rounds: 1

@@ -93,16 +93,21 @@ def _retrieval_files(run_dir: Path, task_id: str) -> list[Path]:
     return sorted(d.glob("r*.json"), key=key)
 
 
-def _restore_retrievals(run: Run, run_dir: Path) -> int:
+def _restore_retrievals(run: Run, run_dir: Path, limit: int | None = None) -> int:
     """Rebuild `ProbeSet.record` from the files the prior run wrote, and copy
-    them into this run's directory so a shell can still read them back."""
+    them into this run's directory so a shell can still read them back. With
+    `limit`, only the first `limit` of them."""
     tools = run.ctx.tools
     if tools is None:
         return 0
     files = _retrieval_files(run_dir, run.task.id)
+    if limit is not None:
+        files = files[:limit]
     if not files:
         return 0
     target = getattr(tools, "record_dir", None)
+    if target is not None and files and Path(target).resolve() == files[0].parent.resolve():
+        target = None  # the files are already where the shell reads them
     for path in files:
         try:
             entry = json.loads(path.read_text(encoding="utf-8"))
@@ -194,3 +199,82 @@ def apply(run: Run) -> int:
         prior_cost_usd=round(float((row.get("usage") or {}).get("cost_usd") or 0.0), 4),
     )
     return rounds
+
+
+#: the fields of `Run` that a round checkpoint keeps beside the state
+CHECKPOINT_FIELDS = ("exploit_decisions", "analyses_seeded", "analyses_reports")
+
+
+def _checkpoint_files(run: Run) -> list[tuple[int, Path]]:
+    d = getattr(run.ctx, "checkpoint_dir", None)
+    if d is None or not Path(d).is_dir():
+        return []
+    out = []
+    for f in Path(d).glob("round_*.json"):
+        try:
+            out.append((int(f.stem.split("_", 1)[1]), f))
+        except ValueError:
+            continue
+    return sorted(out)
+
+
+def write_checkpoint(run: Run, usage: Any, loop: dict[str, Any]) -> None:
+    """Write `round_<N>.json` for the round that just closed: the state, the plan, the run fields of
+    CHECKPOINT_FIELDS, the number of retrievals, the usage and budget spent so far, and `loop` (the loop's own
+    lists: round costs, interim answers). A task that a later process starts again opens after this round
+    (`apply_checkpoint`). Writes nothing without a checkpoint directory."""
+    d = getattr(run.ctx, "checkpoint_dir", None)
+    if d is None:
+        return
+    tools = run.ctx.tools
+    body = {
+        "round": run.round,
+        "state": run.state.snapshot(),
+        "plan": run.plan.model_dump() if run.plan is not None else None,
+        "fields": {k: getattr(run, k) for k in CHECKPOINT_FIELDS},
+        "workspace_snapshot": run.workspace_snapshot,
+        "retrievals": len(tools.record) if tools is not None else 0,
+        "usage": usage.to_dict(),
+        "budget_spent": run.ctx.budget.spent.to_dict(),
+        "loop": loop,
+    }
+    Path(d).mkdir(parents=True, exist_ok=True)
+    target = Path(d) / f"round_{run.round}.json"
+    part = target.with_suffix(".part")
+    part.write_text(json.dumps(body), encoding="utf-8")
+    part.replace(target)
+
+
+def apply_checkpoint(run: Run) -> tuple[int, dict[str, Any] | None]:
+    """Open an interrupted task after its newest checkpointed round: the round, its state, plan, run fields,
+    retrievals and spend come back. Only when the trace kept that round's events (the runner resumes rounds);
+    else (0, None). Returns (the round, the checkpoint body)."""
+    if run.param("resume_from", None):
+        return 0, None
+    files = _checkpoint_files(run)
+    kept = getattr(getattr(run.ctx, "trace", None), "kept_through_round", None)
+    if not files or kept is None or files[-1][0] != kept:
+        return 0, None
+    rounds, path = files[-1]
+    body = json.loads(path.read_text(encoding="utf-8"))
+    from sheldon.core.types import Usage  # noqa: PLC0415
+    from sheldon.methods.sheldon.schemas import PlanOut  # noqa: PLC0415
+
+    run.state = State.restore(body["state"])
+    run.round = rounds
+    if body.get("plan") is not None:
+        run.plan = PlanOut.model_validate(body["plan"])
+    for k, v in (body.get("fields") or {}).items():
+        if k in CHECKPOINT_FIELDS:
+            setattr(run, k, v)
+    snap = body.get("workspace_snapshot")
+    run.workspace_snapshot = {k: tuple(v) for k, v in snap.items()} if snap else None
+    record_dir = getattr(run.ctx.tools, "record_dir", None)
+    n_retrievals = 0
+    if record_dir is not None:
+        n_retrievals = _restore_retrievals(run, Path(record_dir).parent.parent, int(body.get("retrievals") or 0))
+    run.ctx.budget.spent = Usage(**body.get("budget_spent") or {})
+    run.ctx.trace.log("resume.checkpoint", round=rounds, hypotheses=len(run.state.hypotheses),
+                      observations=len(run.state.observations), retrievals=n_retrievals,
+                      prior_cost_usd=round(float((body.get("usage") or {}).get("cost_usd") or 0.0), 4))
+    return rounds, body

@@ -24,7 +24,7 @@ from typing import Any
 from sheldon.core.registry import methods
 from sheldon.core.types import Prediction, RunContext, Task, Usage
 from sheldon.methods.base import Method, answer_from_text, timer
-from sheldon.methods.sheldon import candidate_analysis, measured_tests, resume, stages
+from sheldon.methods.sheldon import analyses, candidate_analysis, measured_tests, resume, stages
 from sheldon.methods.sheldon.run import Run, staged
 from sheldon.methods.sheldon.state import PENDING
 
@@ -149,9 +149,13 @@ async def round_staged(run: Run) -> tuple[Usage, bool]:
         asked = await staged(run, stages.merge_step(run, spaces))
         usage += asked.usage
         stages.apply_merge(run, asked.parsed, spaces)
-    asked = await staged(run, stages.explore_step(run))
-    usage += asked.usage
-    stages.apply_explore(run, asked.parsed, asked.retrievals)
+    given = stages.given_explore(run)
+    if given is not None:
+        stages.apply_explore(run, given, [])
+    else:
+        asked = await staged(run, stages.explore_step(run))
+        usage += asked.usage
+        stages.apply_explore(run, asked.parsed, asked.retrievals)
     if stages.explore_independent(run):
         usage += await explore_regions(run)
     if stages.select_needed(run):
@@ -261,6 +265,8 @@ class Sheldon(Method):
             raise ValueError(f"sheldon: unknown mode {mode!r}; use staged or session")
         if mode == "session" and stages.switch_text(self.param("measured_tests", "off")) != "off":
             raise ValueError("sheldon: measured_tests runs in staged mode only")
+        if mode == "session" and self.param("resume_explore_statements", None):
+            raise ValueError("sheldon: resume_explore_statements runs in staged mode only")
         run = Run(ctx=ctx, task=task, param=self.param)
         usage = Usage()
         stop = "max_rounds"
@@ -271,26 +277,39 @@ class Sheldon(Method):
             # just restored, and measuring the seed again spends an objective
             # call to learn a number it has.
             done = resume.apply(run)
+            # An interrupted task opens after its newest checkpointed round (`round_<N>.json`).
+            restarted, saved = resume.apply_checkpoint(run) if not done else (0, None)
+            loop_saved = (saved or {}).get("loop") or {}
+            if saved:
+                usage += Usage(**saved.get("usage") or {})
             stages.configure_options(run)
             # `direct_first_agree`: two plain direct runs first; when they give the same answer it is the run's
             # answer and no round opens.
-            if not done and self.param("direct_first_agree", False):
+            if not done and not restarted and self.param("direct_first_agree", False):
                 fallback, u = await direct_first(run)
                 usage += u
                 if fallback is not None:
                     stop = "direct_agree"
-            if not done and fallback is None:
+            if not done and not restarted and fallback is None:
                 usage += await stages.plan(run)
                 await candidate_analysis.measure_seed(run)
                 # `direct_seed`: one plain direct run before round 1; its answer joins the state as a pending
                 # hypothesis, so round 1 tests a reading that the staged explore may never state.
                 if self.param("direct_seed", False):
                     usage += await seed_from_direct(run)
+                # `analyses_seed`: independent analyses before round 1; their distinct leading answers and
+                # rivals join the state as pending hypotheses, and round 1's explore proposes other kinds.
+                if self.param("analyses_seed", False):
+                    usage += await analyses.seed(run)
             cap = 0 if fallback is not None else ctx.budget.max_rounds or int(self.param("rounds", 6))
-            round_costs: list[float] = []
-            interim: list[str] = []
+            round_costs: list[float] = list(loop_saved.get("round_costs") or [])
+            interim: list[str] = list(loop_saved.get("interim") or [])
             # One entry per interim answer after the first: whether it is the same as the one before.
-            unchanged: list[bool] = []
+            unchanged: list[bool] = list(loop_saved.get("unchanged") or [])
+            if restarted:
+                # the rounds left of this task's own cap, counted from its first round
+                cap = max(0, cap - restarted)
+                done = restarted
             settle_key = str(self.param("settle_key", "token_set"))
             if settle_key != MODEL_CHECK and settle_key not in SETTLE_KEYS:
                 raise ValueError(f"sheldon: unknown settle_key {settle_key!r}; use "
@@ -379,6 +398,8 @@ class Sheldon(Method):
                             stop = "settled"
                             break
                         ctx.trace.log("settle.would_stop", round=round_i)
+                resume.write_checkpoint(run, usage, {"round_costs": round_costs, "interim": interim,
+                                                     "unchanged": unchanged})
             if fallback is not None:
                 attempts = list(fallback.attempts or ([fallback.answer] if fallback.answer else []))
             elif stop == "settled" and bool(self.param("settled_keeps_interim", False)) and \
@@ -387,6 +408,9 @@ class Sheldon(Method):
                 attempts = [kept]
                 ctx.trace.log("finalize", source="interim", answer=str(kept), file_path="", stopped_by=None)
             else:
+                # `check_before_finalize`: one analysis compares the candidates; finalize reads its report.
+                if self.param("check_before_finalize", False):
+                    usage += await analyses.check(run)
                 attempts, u = await finalize(run)
                 usage += u
         snapshot = {"round": run.round, "stop_reason": stop, **run.state.snapshot()}

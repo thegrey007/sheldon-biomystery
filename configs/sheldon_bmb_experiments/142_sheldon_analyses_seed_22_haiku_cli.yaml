@@ -1,0 +1,30 @@
+# Config 90 (SHELDON: staged, 4 rounds, no early stop) with `analyses_seed` (sheldon/methods/sheldon/analyses.py):
+# before round 1, three independent analyses from different angles, each in its own folder and blind to the others,
+# as in the multi_angle method of the sheldon-contender repository; one call with no tools collects their distinct
+# leading answers and strongest rivals (at most 4), which are filed as pending round-1 hypotheses, and round 1's
+# explore proposes its 3 hypotheses of other kinds.
+#   check_before_finalize: after the last round, one call with tools (30 tool calls) sees every hypothesis, shelved
+#     ones too, and the analyses' reports, runs the computations that tell the candidates apart and writes a report;
+#     it changes no hypothesis, and finalize reads the report beside the hypotheses and the observations.
+#   analyses_readings: one call with no data lists the readings of the question without choosing one; each
+#     analysis computes the answer under each reading where they differ.
+#   analyses_kinds_first 3: the third analysis lists at least four candidate answers of different kinds and checks
+#     each against the data before it chooses its lead.
+#   analyses_answer_rules: never "cannot be determined"; the level of detail asked.
+# Control: config 90 (exp190 + exp199) on the same 22 problems, per problem.
+extends: 90_sheldon_no_stop_4_rounds_haiku_cli.yaml
+
+tag: exp320
+notes: >-
+  config 90 + analyses_seed (3 independent analyses before round 1; their distinct leads and rivals, at most 4,
+  are round-1 hypotheses), with analyses_readings, analyses_kinds_first 3 and analyses_answer_rules; check_before_finalize (report to finalize, removes nothing).
+
+params:
+  analyses_seed: true
+  analyses_steps: 30
+  analyses_seed_max: 4
+  analyses_readings: true
+  analyses_kinds_first: 3
+  analyses_answer_rules: true
+  check_before_finalize: true
+  check_steps: 30

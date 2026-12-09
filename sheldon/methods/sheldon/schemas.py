@@ -173,6 +173,15 @@ class SameAnswerOut(BaseModel):
     same: bool = Field(default=False, description="True only if the two answers give the same final answer")
 
 
+class ReadingsOut(BaseModel):
+    readings: list[str] = Field(default_factory=list, description="Each reading of the question that gives a different answer")
+
+
+class AnalysesPoolOut(BaseModel):
+    candidates: list[HypothesisDraft] = Field(default_factory=list,
+                                              description="Each distinct candidate answer, most often a leading answer first")
+
+
 SUBMIT_VARIANTS = submit_tool("submit_variants", "Submit the variants of the leading hypothesis. Call once.",
                               DetailVariantsOut)
 SUBMIT_MERGES = submit_tool("submit_merges", "Submit the region merges. Call once, at the end.", MergeOut)
@@ -192,6 +201,8 @@ SUBMIT_CONTROLS = submit_tool("submit_controls", "Submit one control result per 
 SUBMIT_FINAL = submit_tool("submit_final", "Submit the final answer. Call once, at the end.", FinalOut)
 SUBMIT_SAME_ANSWER = submit_tool("submit_same_answer", "Submit whether the two answers are the same. Call once.",
                                  SameAnswerOut)
+SUBMIT_READINGS = submit_tool("submit_readings", "Submit the readings of the question. Call once.", ReadingsOut)
+SUBMIT_CANDIDATES = submit_tool("submit_candidates", "Submit the candidate answers. Call once.", AnalysesPoolOut)
 
 # -- `observation_regions: false`: the same stages with no observation map. The tool names stay, so a
 # fixture that answers by tool name still answers.

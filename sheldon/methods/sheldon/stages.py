@@ -21,6 +21,7 @@ from sheldon.core.probes import Retrieval
 from sheldon.core.types import Usage
 from sheldon.methods.base import answer_format_hint
 from sheldon.methods.retrievals import has_retrievals, render_retrievals
+from sheldon.methods.sheldon import analyses
 from sheldon.methods.sheldon.prompts import render
 from sheldon.methods.sheldon.run import Run, Step
 from sheldon.methods.sheldon.schemas import (
@@ -39,6 +40,7 @@ from sheldon.methods.sheldon.schemas import (
     ExploreOut,
     ExploreRegionOut,
     FinalOut,
+    HypothesisDraft,
     MergeOut,
     ObservationDraft,
     PlanOut,
@@ -237,6 +239,7 @@ def explore_step(run: Run) -> Step:
     ctx = dict(
         run.base_context(), first=first, n=n, map_regions=map_regions, limit=s.region_limit, o_space=s.o_space,
         rules=list(run.param("explore_rules_round1", []) or []) if first else [],
+        analysed=analyses.seeded_statements(run) if first else [],
         full=[space for space in spaces(run) if s.full(space)],
         h_regions=s.render_regions("h"), o_regions=s.render_regions("o"),
         hypotheses=s.render_hypotheses(), observations=s.render_observations(),
@@ -247,6 +250,19 @@ def explore_step(run: Run) -> Step:
     )
     return Step("explore", ctx, *explore_schema(s.o_space), "explore",
                 steps=int(run.param("explore_probe_calls", 8)))
+
+
+def given_explore(run: Run) -> ExploreOut | None:
+    """`resume_explore_statements` ({task id: [statement, ...]}): in the first round after a `resume_from`
+    restore, these statements are the round's explore output and no explore call is made. None otherwise."""
+    given = run.param("resume_explore_statements", None) or {}
+    if not given:
+        return None
+    statements = [str(s).strip() for s in given.get(run.task.id, []) if str(s).strip()]
+    if not statements or not getattr(run, "resumed", 0) or run.round != run.resumed + 1:
+        return None
+    run.ctx.trace.log("explore.given", round=run.round, statements=len(statements))
+    return ExploreOut(hypotheses=[HypothesisDraft(statement=s) for s in statements])
 
 
 def explore_independent(run: Run) -> bool:
@@ -820,6 +836,7 @@ def final_step(run: Run) -> Step:
                     if has_retrievals(record) and not s.attached and finalize_retrievals(run) else ""),
         show_retrievals=finalize_retrievals(run) and not s.attached,
         measured=s.render_measured() if measured_final_mode(run) != "off" else "",
+        check_report=getattr(run, "check_report", ""),
     )
     ctx["required_answer"], listed = measured_decision(run)
     if listed:

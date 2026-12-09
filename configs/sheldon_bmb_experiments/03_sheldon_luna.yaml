@@ -1,0 +1,34 @@
+# BioMysteryBench, sheldon session mode on gpt-5.6-luna (effort high), eight
+# problems that none of 01_sheldon.yaml's eight, hb010 or hb028 overlap: four
+# that some expert solved and four that none did, each at most 405 MB.
+#
+#   .\docker\biomystery\run.ps1 run -c configs/sheldon_bmb_experiments/03_sheldon_luna.yaml
+#
+# Human-solvable: hb012 (trio genotypes), hb044 (mm10 histone ChIP peaks),
+# recqjfzttushuxz4j (yeast reads, knockout), rec6urlqzwqkhmhaj (influenza
+# RNA-seq). Human-difficult: recsvhviava5okg19 (mutational signatures), hb047
+# (ATAC-seq), hb052 (two-platform microarray), recmp75e1chtpzx3c (spike-in reads).
+#
+# provider: openai-responses -- the genie proxy rejects function tools with
+# reasoning effort for gpt-5.x on /v1/chat/completions. Needs OPENAI_BASE_URL
+# and OPENAI_API_KEY in .env. The judge (base.yaml) goes through the same route.
+#
+# Budget, rounds and hypotheses are 01_sheldon.yaml's. The sandbox, the egress
+# proxy and the judge are base.yaml's.
+extends: 01_sheldon.yaml
+
+model: gpt-5.6-luna
+provider: openai-responses
+# Reasoning tokens count against the Responses API's output cap; at effort high
+# 16000 can end a reply before its answer.
+max_tokens: 32000
+tasks: hb012,hb044,recqjfzttushuxz4j,rec6urlqzwqkhmhaj,recsvhviava5okg19,hb047,hb052,recmp75e1chtpzx3c
+# Four tasks at a time in one container. Their data is small, so the Docker VM
+# holds four alignments; the wall-clock figures are not those of a lone task.
+concurrency: 4
+
+tag: exp101
+notes: >-
+  BioMysteryBench 8 tasks (4 human-solvable, 4 human-difficult, none of 01's),
+  sheldon session mode on gpt-5.6-luna through the Responses API, effort high,
+  isolated shell, locked network, $5 and 4 rounds per task, one run each.

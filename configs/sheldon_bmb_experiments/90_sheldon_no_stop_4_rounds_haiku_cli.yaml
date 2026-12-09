@@ -1,0 +1,17 @@
+# 79_sheldon_model_check_stop_haiku_cli.yaml with settle_ends_run false: every interim answer and every
+# same-answer check runs and is logged, but no run stops before the 4-round cap. Each stop rule (the
+# same-answer stop, a cap of 1, 2 or 3 rounds, the round-1 confidence stop) is then read from the same
+# runs against the answer after all 4 rounds.
+#
+# tasks are the 22 development problems on which direct Haiku is not always correct.
+extends: 79_sheldon_model_check_stop_haiku_cli.yaml
+
+tag: exp190
+notes: >-
+  sheldon staged on claude-haiku-5-5 via claude-cli, as config 79, but the settle checks never end the run:
+  all runs go to max_rounds 4.
+
+tasks: hb012,hb024,hb025,hb026,hb028,hb030,hb045,hb047,hb048,hb050,rec5xuqc70ithi19c,rec6urlqzwqkhmhaj,recaikavdwoimjy3b,recartntbrx7kwzkv,reccslfjnjcfdpgak,rece8yuamgclcpj9i,recjgwpbyodqoihqc,recmp75e1chtpzx3c,recn5sa8gwpqsx15g,recnayu0v8zttjlgf,recsvhviava5okg19,rectaxd8eganpl4lw
+
+params:
+  settle_ends_run: false

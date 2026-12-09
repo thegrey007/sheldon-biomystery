@@ -1,0 +1,20 @@
+# Baseline for 03_sheldon_luna.yaml: the same eight problems, model, route,
+# shell, sandbox, egress proxy, judge and budget, with `direct` -- one agent
+# given the question and run_shell, working until it answers -- in place of
+# sheldon's hypothesis loop.
+#
+#   .\docker\biomystery\run.ps1 run -c configs/sheldon_bmb_experiments/04_direct_luna.yaml
+extends: 03_sheldon_luna.yaml
+
+method: direct
+
+tag: exp102
+notes: >-
+  Baseline for 03_sheldon_luna: direct (single agent, run_shell) on gpt-5.6-luna,
+  effort high, same 8 tasks, sandbox, locked network, judge and $5 per task, one run each.
+
+params:
+  engine_params:
+    # As 02_baseline.yaml: toolloop's default of 4 tool calls is far too few here.
+    max_steps: 200
+    finish_on_budget: true

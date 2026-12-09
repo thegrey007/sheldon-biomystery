@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -226,10 +227,21 @@ class BioMysteryBench(Benchmark):
     def egress(self, task: Task, directory: Path) -> TaskEgress | None:
         """Upstream limits network access to `allowed_domains`. With
         `benchmark_opts.egress`, the shell's network is locked to a proxy that
-        lets through those hosts only (`allowed_hosts`) and logs every URL."""
+        lets through those hosts only (`allowed_hosts`) and logs every URL.
+
+        The download cache (`download_cache.py`) keeps downloads in a directory that all tasks and containers
+        share and serves a repeat GET from it; a large file is fetched in parallel ranges. Its directory is
+        `benchmark_opts.download_cache`, else the environment variable `SHELDON_DOWNLOAD_CACHE` (set by
+        `docker/biomystery/run.ps1`), else none (off). A hit returns the same bytes, so the cache changes the
+        time of a run, not what the agent sees, and the variable leaves the run id as it is.
+        `benchmark_opts.download_cache_max_gb` (default 20) is the size at which no more files are stored."""
         if not self.opts.get("egress"):
             return None
-        return TaskEgress(self.allowed_hosts(list(task.payload.get("allowed_domains") or [])), directory)
+        cache_dir = (str(self.opts.get("download_cache") or "").strip()
+                     or os.environ.get("SHELDON_DOWNLOAD_CACHE", "").strip() or None)
+        max_gb = float(self.opts.get("download_cache_max_gb") or 20)
+        return TaskEgress(self.allowed_hosts(list(task.payload.get("allowed_domains") or [])), directory,
+                          cache_dir=cache_dir, cache_max_bytes=int(max_gb * 10**9))
 
     def sandbox(self, task: Task) -> Sandbox | None:
         """The problem's own data, read-only, and nothing else of the harness's.

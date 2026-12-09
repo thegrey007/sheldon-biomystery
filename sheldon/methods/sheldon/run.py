@@ -56,6 +56,12 @@ class Run:
     workspace_snapshot: dict[str, tuple[int, int]] | None = None
     #: the decisions of the last exploit stage ("keep", "repair", "refine", "shelve" to hypothesis ids)
     exploit_decisions: dict[str, list[str]] = field(default_factory=dict)
+    #: the ids of the hypotheses that `analyses_seed` filed before round 1
+    analyses_seeded: list[str] = field(default_factory=list)
+    #: the reports of those analyses, for `check_before_finalize`
+    analyses_reports: list[str] = field(default_factory=list)
+    #: the report of `check_before_finalize`, shown to finalize; empty without it
+    check_report: str = ""
 
     def situation(self) -> str:
         if self.plan is not None and self.plan.situation.strip():

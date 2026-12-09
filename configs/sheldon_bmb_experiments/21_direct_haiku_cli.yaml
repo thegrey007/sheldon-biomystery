@@ -1,0 +1,13 @@
+# direct on claude-haiku-5-5 through the Claude Code CLI: the baseline for
+# 20_sheldon_haiku_cli.yaml on the same problems. Otherwise as 07_direct_sonnet_cli.yaml.
+extends: 07_direct_sonnet_cli.yaml
+
+model: claude-haiku-5-5
+# Opus-12 (the 12 problems where CC ran with both Sonnet and Opus), then the 12 held-out problems.
+tasks: hb012,hb044,hb045,hb047,hb052,rec5xuqc70ithi19c,recartntbrx7kwzkv,reccslfjnjcfdpgak,recnayu0v8zttjlgf,recnquldskiadnpq8,recsvhviava5okg19,recvgrwtebczhn3k8,hb016,hb023,hb024,hb029,hb030,hb031,hb035,hb039,hb049,recaikavdwoimjy3b,recx4bsaa5zoxy3nv,hb025
+concurrency: 2
+
+tag: exp121
+notes: >-
+  direct on claude-haiku-5-5 via claude-cli; same sandbox, egress, Opus 5.5 judge and
+  limits as exp107.

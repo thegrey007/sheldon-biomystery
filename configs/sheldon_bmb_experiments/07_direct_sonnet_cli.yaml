@@ -1,0 +1,40 @@
+# direct on claude-sonnet-5-5 through the Claude Code CLI and its subscription
+# login, on the 16 problems that plain Claude Code ran with the same model
+# (runs/claude_code/harness_task/*/claude-sonnet-5-5).
+#
+#   $env:CLAUDE_CODE_LOGIN = "1"
+#   $env:SHELDON_DATA = "F:\sheldon-biomystery-data"
+#   .\docker\biomystery\run.ps1 run -c configs/sheldon_bmb_experiments/07_direct_sonnet_cli.yaml
+#
+# The pair differs in the harness only. Both get the same task text, sandbox,
+# egress proxy, model, CLI version and turn loop. Plain Claude Code has its own
+# system prompt and tools (a persistent Bash, background jobs, Monitor); here
+# the model has direct's one-sentence system prompt and the stateless run_shell.
+#
+# effort: null passes no --effort, as run_claude_code.py does, so both get the
+# CLI's default. max_seconds is 4 h; plain Claude Code ran up to 1.8 h.
+# The judge is Opus 5.5 through the same CLI; the plain Claude Code trials are
+# graded again with the same judge (scripts/grade_claude_code.py).
+extends: 04_direct_luna.yaml
+
+provider: claude-cli
+engine: claude-cli
+model: claude-sonnet-5-5
+effort: null
+tasks: hb012,hb044,hb045,hb047,hb052,rec5xuqc70ithi19c,rec6urlqzwqkhmhaj,recartntbrx7kwzkv,reccslfjnjcfdpgak,recmp75e1chtpzx3c,recnayu0v8zttjlgf,recnquldskiadnpq8,recqjfzttushuxz4j,recsvhviava5okg19,recv1pkneurxhwpo9,recvgrwtebczhn3k8
+# Plain Claude Code had no spend limit and cost at most $1.11 a trial; this one does not bind.
+max_usd: 20
+max_seconds: 14400
+concurrency: 4
+
+tag: exp107
+notes: >-
+  direct on claude-sonnet-5-5 via the claude-cli engine (subscription), CLI default effort,
+  the 16 problems of plain Claude Code Sonnet, same sandbox and egress, Opus 5.5 judge via CLI,
+  4 h per task, one run each.
+
+params:
+  engine_params:
+    max_steps: 200
+  benchmark_opts:
+    judge_model: claude-opus-5-5

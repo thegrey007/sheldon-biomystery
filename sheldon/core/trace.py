@@ -52,11 +52,14 @@ class Trace:
         self.path = Path(path) if path else None
         self.echo = echo
         self.events: list[dict[str, Any]] = []
+        #: the round whose events this trace kept from an interrupted process (`round_N.json`), else None
+        self.kept_through_round: int | None = None
         self._t0 = time.monotonic()
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             kept = self._kept(keep_through_round)
             self.path.write_text("".join(kept), encoding="utf-8")
+            self.kept_through_round = keep_through_round if kept else None
             if kept:
                 self.log("trace.resumed", kept_events=len(kept), through_round=keep_through_round)
 

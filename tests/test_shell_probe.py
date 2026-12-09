@@ -105,3 +105,24 @@ def test_bounded_run_ends_at_the_timeout():
                     timeout=1.0, keep_bytes=1000, running=running)
     assert time.monotonic() - start < 15.0
     assert not running
+
+
+@pytest.mark.skipif(not hasattr(os, "killpg") or shutil.which("bash") is None, reason="needs POSIX process groups")
+def test_short_command_does_not_wait_behind_many_long_ones(tmp_path):
+    # More long commands than asyncio's default pool has threads (cpu count + 4, at most 32).
+    long_count = min(32, (os.cpu_count() or 1) + 4) + 8
+    probe = ShellProbe(cwd=tmp_path, timeout=60.0)
+
+    async def go():
+        long_runs = [asyncio.create_task(probe.run(command="sleep 6")) for _ in range(long_count)]
+        await asyncio.sleep(0.5)
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        short = await probe.run(command="echo short")
+        waited = loop.time() - started
+        await asyncio.gather(*long_runs)
+        return short, waited
+
+    short, waited = asyncio.run(go())
+    assert "short" in short.summary
+    assert waited < 3.0
